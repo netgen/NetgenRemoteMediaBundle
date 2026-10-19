@@ -16,6 +16,11 @@
 * `@NetgenRemoteMedia/app/interactions.html.twig` no longer takes `location_id`, pass `locations` and add `collectionPayload` to `input_fields`
 * `RemoteResourceService::handleRemoteUpdate()` (CKEditor `location/create` and `location/update`) and `RemoteMediaType` no longer delete a resource which doesn't exist on the remote anymore, the change is stored locally only, a warning with the remote ID is logged and `handleRemoteUpdate()` returns `false`
 * the frontend assets are rebuilt, run `assets:install` again
+* minimum PHP version is now 8.3
+* supported Symfony versions are 5.4, 7.4 and 8.x (6.x is no longer supported)
+* supported Doctrine ORM versions are 2.20+ and 3.6+
+* `cloudinary/cloudinary_php` is now required in version 3.1+
+* data transformers now declare `mixed` parameter and return types
 
 ### Added
 
@@ -67,6 +72,12 @@
 * unused interface labels (`Search for media`, `Cancel`, `next`, `prev` etc.) from the widget and `/configuration` translations, the interface uses the `ngrm.edit.vue.*` keys
 * unused `ngrm.edit.vue.*` labels (`browse.empty_folder`, `browse.empty_folder_hint`, `browse.select`, `browse.load_more`, `interactions.remove_media`, `interactions.quick_upload`, `upload.modal_title` and `upload.button.upload`)
 * the upload modal, uploads go through the upload panel
+* `symfony/proxy-manager-bridge` dependency (it was not used)
+
+### Fixed
+
+* API usage no longer fails when Cloudinary does not return the rate limit reset header
+* bundle configuration no longer defines default values on required nodes (invalid since Symfony 8)
 
 ## 3.1.0
 
