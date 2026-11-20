@@ -320,12 +320,21 @@ export default {
       this.$emit('update-file', fileData.id, { overwrite });
     },
     handleRemove(fileData) {
-      // Revoke preview URL if exists
-      if (this.previewUrls[fileData.id]) {
-        URL.revokeObjectURL(this.previewUrls[fileData.id]);
-        delete this.previewUrls[fileData.id];
-      }
       this.$emit('remove-file', fileData.id);
+    }
+  },
+  watch: {
+    // Rows leave the list in several ways (removed, cleared when completed, replaced
+    // by a new file in a field of one). The preview URL of each of them is released.
+    files(files) {
+      const ids = files.map(fileData => String(fileData.id));
+
+      Object.keys(this.previewUrls).forEach((id) => {
+        if (!ids.includes(id)) {
+          URL.revokeObjectURL(this.previewUrls[id]);
+          delete this.previewUrls[id];
+        }
+      });
     }
   },
   beforeDestroy() {
