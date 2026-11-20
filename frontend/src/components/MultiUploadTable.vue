@@ -19,9 +19,14 @@
           <!-- Preview -->
           <td class="preview-cell">
             <div class="file-preview">
-              <img v-if="isImage(fileData.file)" :src="getPreviewUrl(fileData)" :alt="fileData.filename">
+              <img
+                v-if="hasPreview(fileData)"
+                :src="getPreviewUrl(fileData)"
+                :alt="fileData.filename"
+                @error="handlePreviewError(fileData)"
+              >
               <span v-else class="file-icon">
-                <i class="fa fa-file" aria-hidden="true"></i>
+                <i :class="fileIconClass(fileExtension(fileData.file.name))" aria-hidden="true"></i>
               </span>
             </div>
           </td>
@@ -169,6 +174,7 @@
 import FolderTreeSelect from "./FolderTreeSelect";
 import vSelect from "vue-select";
 import { formatByteSize } from "../utility/utility";
+import { fileExtension, fileIconClass } from "../utility/fileIcons";
 
 export default {
   name: "MultiUploadTable",
@@ -245,7 +251,8 @@ export default {
   },
   data() {
     return {
-      previewUrls: {}
+      previewUrls: {},
+      brokenPreviews: []
     };
   },
   methods: {
@@ -269,6 +276,15 @@ export default {
     isImage(file) {
       return file.type.startsWith('image/');
     },
+    hasPreview(fileData) {
+      return this.isImage(fileData.file) && !this.brokenPreviews.includes(fileData.id);
+    },
+    // An image the browser can't show (eg. HEIC, TIFF, PSD) gets the file icon.
+    handlePreviewError(fileData) {
+      this.brokenPreviews.push(fileData.id);
+    },
+    fileIconClass,
+    fileExtension,
     getPreviewUrl(fileData) {
       if (!this.previewUrls[fileData.id]) {
         this.previewUrls[fileData.id] = URL.createObjectURL(fileData.file);

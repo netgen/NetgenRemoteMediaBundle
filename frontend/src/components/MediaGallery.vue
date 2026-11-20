@@ -14,7 +14,7 @@
            }">
         
         <div v-if="hasPreviewImage(item)" class="media-container">
-          <img :src="getPreviewImageUrl(item)" :alt="getFilename(item)" class="img"/>
+          <img :src="getPreviewImageUrl(item)" :alt="getFilename(item)" class="img" @error="handlePreviewImageError(item)"/>
           <Label class="filename">{{getFilename(item)}}</Label>
           <div class="size-description">
             <i v-if="item.visibility === 'public'" class="fa fa-solid fa-globe">&nbsp;&nbsp;</i>
@@ -26,15 +26,7 @@
         <div v-else class="media-container">
           <span class="file-placeholder">
             <span class="icon-doc">
-                <i v-if="item.format==='pdf'" class="fa fa-file-pdf-o"></i>
-                <i v-else-if="item.format==='zip' || item.format==='rar'" class="fa fa-file-archive-o"></i>
-                <i v-else-if="item.format==='ppt' || item.format==='pptx'" class="fa fa-file-powerpoint-o"></i>
-                <i v-else-if="item.format==='doc' || item.format==='docx'" class="fa fa-file-word-o"></i>
-                <i v-else-if="item.format==='xls' || item.format==='xlsx'" class="fa fa-file-excel-o"></i>
-                <i v-else-if="item.format==='aac' || item.format==='aiff' || item.format==='amr' || item.format==='flac'|| item.format==='m4a'
-                || item.format==='mp3' || item.format==='ogg' || item.format==='opus' || item.format==='wav'" class="fa fa-file-audio-o"></i>
-                <i v-else-if="item.format==='txt'" class="fa fa-lg fa-file-text"></i>
-                <i v-else class="fa fa-file"></i>
+                <i :class="fileIconClass(item.format)"></i>
             </span>
           </span>
           <Label class="filename">{{getFilename(item)}}</Label>
@@ -91,6 +83,7 @@
 
 <script>
 import prettyBytes from "pretty-bytes";
+import { fileIconClass } from "../utility/fileIcons";
 
 export default {
   name: "MediaGallery",
@@ -123,6 +116,7 @@ export default {
   data() {
     return {
       selectedItems: [],
+      brokenPreviews: [],
       notice: null,
       noticeTimer: null,
     };
@@ -172,8 +166,15 @@ export default {
       return item.browseUrl || item.browse_url || item.previewUrl || item.preview_url || item.url || "";
     },
     hasPreviewImage(item) {
-      return (item.type === "image" || item.type === "video") && this.getPreviewImageUrl(item) !== "";
+      return (item.type === "image" || item.type === "video")
+        && this.getPreviewImageUrl(item) !== ""
+        && !this.brokenPreviews.includes(this.getPreviewImageUrl(item));
     },
+    // Eg. a format the browser can't show: the file icon takes the place of the broken image.
+    handlePreviewImageError(item) {
+      this.brokenPreviews.push(this.getPreviewImageUrl(item));
+    },
+    fileIconClass,
     isAdded(remoteId) {
       return remoteId !== "" && this.existingIdSet.has(remoteId);
     },

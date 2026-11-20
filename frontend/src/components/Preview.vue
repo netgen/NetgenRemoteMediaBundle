@@ -57,7 +57,7 @@
 
       <div class="image-wrap">
         <img
-          v-if="resource.type === 'image'"
+          v-if="resource.type === 'image' && !isBrokenImage(resource)"
           :src="getResourceImageUrl(resource)"
           :alt="resource.altTextOverride || resource.alternateText || ''"
           @error="handleResourceImageError($event, resource)"
@@ -69,7 +69,7 @@
         ></video>
         <span v-else class="file-placeholder">
           <span class="icon-doc">
-            <i class="fa fa-file"></i>
+            <i :class="fileIconClass(resource.format)"></i>
           </span>
         </span>
       </div>
@@ -295,6 +295,7 @@
 
 <script>
 import { formatByteSize } from "../utility/utility";
+import { fileIconClass } from "../utility/fileIcons";
 import vSelect from "vue-select";
 import draggable from "vuedraggable";
 
@@ -312,6 +313,7 @@ export default {
   data() {
     return {
       allTags: [],
+      brokenImages: [],
     };
   },
   components: {
@@ -392,13 +394,20 @@ export default {
       return resource.previewUrl || resource.url;
     },
     handleResourceImageError(event, resource) {
-      if (!resource.url || !resource.previewUrl || event.target.dataset.originalFallback === "1") {
+      if (!resource.url || !resource.previewUrl || resource.url === resource.previewUrl || event.target.dataset.originalFallback === "1") {
+        // Neither the preview nor the original can be shown, eg. a format the
+        // browser doesn't know. The file icon takes the place of the broken image.
+        this.brokenImages.push(this.getResourceImageUrl(resource));
         return;
       }
 
       event.target.dataset.originalFallback = "1";
       event.target.src = resource.url;
     },
+    isBrokenImage(resource) {
+      return this.brokenImages.includes(this.getResourceImageUrl(resource));
+    },
+    fileIconClass,
     getInputId(fieldKey, index) {
       return `ngrm-${this.fieldId}-${index}-${fieldKey}`;
     },
