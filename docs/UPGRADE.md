@@ -136,6 +136,17 @@ The index and foreign key names above are the ones Doctrine generates for these 
 * `detail.selectedImage.uploadedResources` holds all resources of the field, in order. The other fields of `selectedImage` still describe the first resource.
 * In form fields the widget posts only the `collectionPayload` input, named `inputFields.collectionPayload` in `detail`. The named inputs of 3.x (`remoteId`, `locationId` etc.) are not rendered anymore. Listeners which read them must read `collectionPayload` or `selectedImage.uploadedResources`. In CKEditor (`mode: 'embed'`) the named inputs stay.
 
+### Markup of the interface
+
+The interface of 3.x had one resource and one row of buttons. Scripts, styles and browser tests which use the following elements must be updated:
+
+* `.ngremotemedia-remove-file`, the button which removed the resource, is gone. Every item of the field has its own `.remove-file-btn` button.
+* `.ngremotemedia-scale`, the button which opened the cropping interface, is gone. Every image of the field has its own `.crop-file-btn` button.
+* `.ngremotemedia-local-file-container` with the `.ngremotemedia-local-file.upload-from-disk` quick upload button and its file input is gone. Files are added in the upload panel, `.multi-upload-inline`, which has an unnamed file input.
+* The `new_file` key of `inputFields` (`input_fields` in the templates) is not read anymore, there is no input of that name.
+* The hidden `input.media-id` inputs with the remote ID and the crop settings are gone. In form fields the value is in the `collectionPayload` input, in CKEditor the named inputs stay, without that class.
+* `.ngremotemedia-remote-file`, the button which opens the media browser, stays.
+
 ### Blocked form submit
 
 * While files in the upload panel are waiting to be uploaded, uploading or failed, the widget blocks the submit of the form it is in. A failed file has to be retried or removed first, so it's not dropped without the editor noticing. It cancels both the click on a submit button and the `submit` event, in the capture phase on `document`, and shows a message above the panel. If the field is not visible, for example in an inactive tab, the message is also shown on top of the page.
