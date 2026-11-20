@@ -38,10 +38,10 @@
               :value="fileData.filename"
               :disabled="!isEditable(fileData)"
               :aria-label="filenameLabel + ': ' + fileData.file.name"
-              :aria-invalid="isFilenameEmpty(fileData) ? 'true' : null"
+              :aria-invalid="isFilenameInvalid(fileData) ? 'true' : null"
               @input="handleFilenameChange(fileData, $event.target.value)"
               @keydown.enter.prevent
-              :class="['filename-input', { 'is-invalid': isFilenameEmpty(fileData) }]"
+              :class="['filename-input', { 'is-invalid': isFilenameInvalid(fileData) }]"
             />
             <div class="file-size">{{ formatByteSize(fileData.file.size) }}</div>
           </td>
@@ -176,6 +176,7 @@ import FolderTreeSelect from "./FolderTreeSelect";
 import vSelect from "vue-select";
 import { formatByteSize } from "../utility/utility";
 import { fileExtension, fileIconClass } from "../utility/fileIcons";
+import { MAX_UPLOAD_PATH_LENGTH, uploadPathLength } from "../utility/uploadPath";
 
 export default {
   name: "MultiUploadTable",
@@ -275,6 +276,12 @@ export default {
     },
     isFilenameEmpty(fileData) {
       return (fileData.filename || '').trim() === '';
+    },
+    // An empty name can't be uploaded at all. A too long one can be tried,
+    // the row then says by how much it has to be shortened.
+    isFilenameInvalid(fileData) {
+      return this.isFilenameEmpty(fileData)
+        || (this.isEditable(fileData) && uploadPathLength(fileData.folder, (fileData.filename || '').trim()) > MAX_UPLOAD_PATH_LENGTH);
     },
     canUploadRow(fileData) {
       return !this.batchUploading && !this.uploadsDisabled && !this.isOverLimit(fileData) && !this.isFilenameEmpty(fileData);

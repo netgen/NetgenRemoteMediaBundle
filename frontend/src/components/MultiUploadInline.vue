@@ -157,6 +157,7 @@ import FolderTreeSelect from "./FolderTreeSelect";
 import vSelect from "vue-select";
 import axios from "axios";
 import { registerUploadPanel, unregisterUploadPanel } from "../utility/uploadPanels";
+import { MAX_UPLOAD_PATH_LENGTH, uploadPathLength } from "../utility/uploadPath";
 
 // An upload is cancelled when nothing happens for this long: no upload progress
 // and no response. A slow but moving upload of a big file is never cut off.
@@ -723,6 +724,16 @@ export default {
       if (filename === '') {
         fileData.status = 'error';
         fileData.error = this.t.multi_upload_error_empty_filename || 'Enter a file name';
+        return null;
+      }
+
+      // The server refuses it as well, but only after the whole file was sent.
+      const pathLength = uploadPathLength(this.normalizeFolderValue(fileData.folder), filename);
+      if (pathLength > MAX_UPLOAD_PATH_LENGTH) {
+        fileData.status = 'error';
+        fileData.error = (this.t.upload_error_name_too_long || 'The folder and the file name are too long together (%length% characters, %max% allowed). Shorten the file name.')
+          .replace('%length%', pathLength)
+          .replace('%max%', MAX_UPLOAD_PATH_LENGTH);
         return null;
       }
 

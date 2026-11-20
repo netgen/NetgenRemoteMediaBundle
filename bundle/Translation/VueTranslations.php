@@ -92,6 +92,7 @@ final class VueTranslations
         'upload_error_existing_resource' => 'ngrm.edit.vue.upload.error.existing_resource',
         'upload_error_existing_resource_in_folder' => 'ngrm.edit.vue.upload.error.existing_resource_in_folder',
         'upload_error_unsupported_resource_type' => 'ngrm.edit.vue.upload.error.unsupported_resource_type',
+        'upload_error_name_too_long' => 'ngrm.edit.vue.upload.error.name_too_long',
         'upload_error_create_folder_failed' => 'ngrm.edit.vue.upload.error.create_folder_failed',
         'multi_upload_drop_zone' => 'ngrm.edit.vue.multi_upload.drop_zone',
         'multi_upload_drop_zone_single' => 'ngrm.edit.vue.multi_upload.drop_zone_single',
