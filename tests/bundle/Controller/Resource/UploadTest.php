@@ -1068,7 +1068,7 @@ final class UploadTest extends TestCase
                 'ngrm.edit.vue.upload.error.name_too_long',
                 [
                     '%length%' => $expectedLength,
-                    '%max%' => 220,
+                    '%max%' => 240,
                 ],
                 'ngremotemedia',
             )
@@ -1086,8 +1086,8 @@ final class UploadTest extends TestCase
 
     public function testUploadLongestAllowedNameIsUploaded(): void
     {
-        // "media/image/" and the file name are 220 characters together.
-        $filename = str_repeat('a', 204) . '.jpg';
+        // "media/image/" and the file name are 240 characters together.
+        $filename = str_repeat('a', 224) . '.jpg';
 
         $request = new Request();
         $request->request->add([
@@ -1111,7 +1111,7 @@ final class UploadTest extends TestCase
             ->willReturn('a522f23sf81aa0afd03387c37e2b6eax');
 
         $resource = new RemoteResource(
-            remoteId: 'upload|image|media/image/' . str_repeat('a', 204),
+            remoteId: 'upload|image|media/image/' . str_repeat('a', 224),
             type: 'image',
             url: 'https://cloudinary.com/test/upload/image/media/image/long.jpg',
             md5: 'a522f23sf81aa0afd03387c37e2b6eax',
@@ -1140,24 +1140,24 @@ final class UploadTest extends TestCase
     {
         return [
             'file name sent by the interface' => [
-                ['folder' => 'media/image', 'filename' => str_repeat('a', 205) . '.jpg'],
+                ['folder' => 'media/image', 'filename' => str_repeat('a', 225) . '.jpg'],
                 'sample_image.jpg',
-                221,
+                241,
             ],
             'original file name' => [
                 ['folder' => 'media/image'],
-                str_repeat('a', 205) . '.jpg',
-                221,
+                str_repeat('a', 225) . '.jpg',
+                241,
             ],
             'no folder' => [
-                ['folder' => '(root)', 'filename' => str_repeat('a', 217) . '.jpg'],
+                ['folder' => '(root)', 'filename' => str_repeat('a', 237) . '.jpg'],
                 'sample_image.jpg',
-                221,
+                241,
             ],
             'multibyte characters are counted once' => [
-                ['folder' => 'media/šđ', 'filename' => str_repeat('č', 208) . '.jpg'],
+                ['folder' => 'media/šđ', 'filename' => str_repeat('č', 228) . '.jpg'],
                 'sample_image.jpg',
-                221,
+                241,
             ],
         ];
     }

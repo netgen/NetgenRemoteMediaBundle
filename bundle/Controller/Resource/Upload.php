@@ -43,15 +43,15 @@ final class Upload extends AbstractController
      * Highest number of characters the folder and the file name of an upload
      * can have together.
      *
-     * The remote ID of the uploaded resource is built out of them, as
-     * "<type>|<resource type>|<folder>/<file name>", and is stored in a column
-     * of 255 characters. The rest is kept for the longest prefix
-     * ("authenticated|image|") and for what the provider can add to the name
-     * (the suffix of unique file names, the appended extension).
+     * They become the public ID of the resource on Cloudinary, as
+     * "<folder>/<file name>", which can have at most 255 characters. For
+     * images and videos the public ID has no extension, here it is counted
+     * in. The rest is kept for what can be added to the name: the suffix of
+     * unique file names and the appended extension.
      *
      * The upload panel checks the same limit before it sends a file.
      */
-    public const MAX_PATH_LENGTH = 220;
+    public const MAX_PATH_LENGTH = 240;
 
     private FileHashFactoryInterface $fileHashFactory;
 
