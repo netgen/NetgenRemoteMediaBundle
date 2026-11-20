@@ -144,6 +144,7 @@ ngrm:
                     actions: 'Handlinger'
                     upload_file: 'Last opp denne filen'
                     remove_file: 'Fjern fil'
+                    cancel_upload: 'Avbryt opplastingen'
                 status:
                     pending: 'Venter'
                     success: 'Fullført'

@@ -144,6 +144,7 @@ ngrm:
                     actions: 'Radnje'
                     upload_file: 'Učitaj ovu datoteku'
                     remove_file: 'Ukloni datoteku'
+                    cancel_upload: 'Prekini učitavanje'
                 status:
                     pending: 'Na čekanju'
                     success: 'Uspješno'

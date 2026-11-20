@@ -153,15 +153,16 @@
             >
               <i class="fa fa-link" aria-hidden="true"></i> {{ useExistingLabel }}
             </button>
+            <!-- The row which is uploading can be removed, that cancels its upload -->
             <button
               type="button"
               class="btn btn-sm btn-danger"
               @click="handleRemove(fileData)"
-              :disabled="fileData.status === 'uploading' || batchUploading"
-              :title="removeFileLabel"
-              :aria-label="removeFileLabel + ': ' + fileData.file.name"
+              :disabled="batchUploading && fileData.status !== 'uploading'"
+              :title="fileData.status === 'uploading' ? cancelUploadLabel : removeFileLabel"
+              :aria-label="(fileData.status === 'uploading' ? cancelUploadLabel : removeFileLabel) + ': ' + fileData.file.name"
             >
-              <i class="fa fa-trash" aria-hidden="true"></i>
+              <i :class="fileData.status === 'uploading' ? 'fa fa-times' : 'fa fa-trash'" aria-hidden="true"></i>
             </button>
           </td>
         </tr>
@@ -239,6 +240,9 @@ export default {
     },
     removeFileLabel() {
       return this.t.multi_upload_table_remove_file || 'Remove file';
+    },
+    cancelUploadLabel() {
+      return this.t.multi_upload_table_cancel_upload || 'Cancel upload';
     },
     useExistingLabel() {
       return this.t.multi_upload_use_existing || 'Use existing file';

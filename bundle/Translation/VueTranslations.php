@@ -114,6 +114,7 @@ final class VueTranslations
         'multi_upload_table_actions' => 'ngrm.edit.vue.multi_upload.table.actions',
         'multi_upload_table_upload_file' => 'ngrm.edit.vue.multi_upload.table.upload_file',
         'multi_upload_table_remove_file' => 'ngrm.edit.vue.multi_upload.table.remove_file',
+        'multi_upload_table_cancel_upload' => 'ngrm.edit.vue.multi_upload.table.cancel_upload',
         'multi_upload_use_existing' => 'ngrm.edit.vue.multi_upload.use_existing',
         'multi_upload_retry' => 'ngrm.edit.vue.multi_upload.retry',
         'multi_upload_duplicate_file' => 'ngrm.edit.vue.multi_upload.duplicate_file',

@@ -144,6 +144,7 @@ ngrm:
                     actions: 'Actions'
                     upload_file: 'Upload this file'
                     remove_file: 'Remove file'
+                    cancel_upload: 'Cancel upload'
                 status:
                     pending: 'Pending'
                     success: 'Success'

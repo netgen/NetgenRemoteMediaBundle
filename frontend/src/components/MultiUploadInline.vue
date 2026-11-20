@@ -162,6 +162,7 @@ import axios from "axios";
 const UPLOAD_IDLE_TIMEOUT_MS = 180000;
 const UPLOAD_TIMEOUT_REASON = 'ngrm-upload-timeout';
 const UPLOAD_DESTROYED_REASON = 'ngrm-upload-destroyed';
+const UPLOAD_REMOVED_REASON = 'ngrm-upload-removed';
 const SUBMIT_CONTROL_SELECTOR = 'button:not([type]), button[type=submit], input[type=submit], input[type=image]';
 // Submit controls with one of these attributes (eg. Cancel, Delete draft) are never blocked.
 const SUBMIT_BLOCK_SKIP_ATTRIBUTES = ['formnovalidate', 'data-ngrm-skip-submit-block'];
@@ -538,10 +539,18 @@ export default {
         Object.assign(fileData, updates);
       }
     },
+    // Removing a row which is uploading aborts its request, and nothing of that
+    // upload is added to the field. A file the server already received may still
+    // end up on the remote, as when the panel is destroyed.
     handleFileRemove(fileId) {
       const index = this.files.findIndex(f => f.id === fileId);
-      if (index !== -1 && this.files[index].status !== 'uploading') {
-        this.files.splice(index, 1);
+      if (index === -1) return;
+
+      this.files.splice(index, 1);
+
+      const cancelSource = this.cancelSourcesByFileId.get(fileId);
+      if (cancelSource) {
+        cancelSource.cancel(UPLOAD_REMOVED_REASON);
       }
     },
     // Failed rows stay: they can still be retried or, after a 409, attached as they are.
@@ -707,6 +716,7 @@ export default {
 
       const cancelSource = axios.CancelToken.source();
       this.cancelSources.add(cancelSource);
+      this.cancelSourcesByFileId.set(fileData.id, cancelSource);
       let idleTimer = null;
       const restartIdleTimer = () => {
         clearTimeout(idleTimer);
@@ -740,6 +750,11 @@ export default {
           }
         });
 
+        // The row was removed while the response was on its way.
+        if (!this.files.includes(fileData)) {
+          return null;
+        }
+
         const allowedTypes = this.config.allowedTypes || [];
         if (allowedTypes.length > 0 && allowedTypes.indexOf(response.data.type) === -1) {
           fileData.status = 'error';
@@ -751,6 +766,10 @@ export default {
         this.markSucceeded(fileData, response.data);
         return response.data;
       } catch (error) {
+        if (!this.files.includes(fileData)) {
+          return null;
+        }
+
         fileData.status = 'error';
         fileData.progress = 0;
         fileData.error = this.describeUploadError(error, fileData);
@@ -758,6 +777,7 @@ export default {
       } finally {
         clearTimeout(idleTimer);
         this.cancelSources.delete(cancelSource);
+        this.cancelSourcesByFileId.delete(fileData.id);
       }
     },
     // Unfinished uploads would end up in the remote storage but not in the saved
@@ -877,6 +897,7 @@ export default {
   created() {
     // Not reactive: only needed to cancel the requests and clean up.
     this.cancelSources = new Set();
+    this.cancelSourcesByFileId = new Map();
     this.isDestroyed = false;
     this.floatingNotice = null;
     this.floatingNoticeTimer = null;
