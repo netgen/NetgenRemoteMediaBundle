@@ -46,8 +46,10 @@
       :current-count="currentFileCount"
       :existing-ids="fieldResourceIds"
       :field-id="fieldId"
+      :facets-loading="facetsLoading"
       @all-uploaded="handleMultiResourcesUploaded"
       @queue-change="queuedUploadCount = $event"
+      @facets-needed="ensureFacets"
     >
     </multi-upload-inline>
 
@@ -167,7 +169,8 @@ export default {
       types: [],
       tags: [],
       visibilities: [],
-      facetsLoading: true,
+      facetsLoading: false,
+      facetsRequested: false,
       cropTargetIndex: 0,
       limitNotice: null,
       limitNoticeTimer: null,
@@ -447,7 +450,16 @@ export default {
       this.cropModalOpen = true;
       this.prepareDomForModal();
     },
+    // The facets are loaded when they are first needed, not for every field on the page:
+    // when the media browser opens (every time, as its lists can change) and when the
+    // first file is added to the upload panel (once, for the visibilities).
+    ensureFacets() {
+      if (!this.facetsRequested) {
+        this.fetchFacets();
+      }
+    },
     async fetchFacets() {
+      this.facetsRequested = true;
       this.facetsLoading = true;
 
       try {
@@ -522,9 +534,6 @@ export default {
 
       document.body.prepend(modalPortal);
     });
-
-    // Fetch facets on mount (always needed for browse functionality)
-    this.fetchFacets();
   },
   beforeDestroy() {
     if (this.limitNoticeTimer) clearTimeout(this.limitNoticeTimer);

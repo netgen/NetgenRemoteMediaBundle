@@ -190,6 +190,11 @@ export default {
     batchUploading: {
       type: Boolean,
       default: false
+    },
+    // Set while the panel can't upload yet, eg. the visibilities are still loading.
+    uploadsDisabled: {
+      type: Boolean,
+      default: false
     }
   },
   computed: {
@@ -268,7 +273,7 @@ export default {
       return (fileData.filename || '').trim() === '';
     },
     canUploadRow(fileData) {
-      return !this.batchUploading && !this.isOverLimit(fileData) && !this.isFilenameEmpty(fileData);
+      return !this.batchUploading && !this.uploadsDisabled && !this.isOverLimit(fileData) && !this.isFilenameEmpty(fileData);
     },
     getInputId(fileData, field) {
       return `ngrm-upload-${this._uid}-${fileData.id}-${field}`;

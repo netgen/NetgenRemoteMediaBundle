@@ -105,6 +105,7 @@
       :visibilities="visibilities"
       :over-limit-ids="overLimitIds"
       :batch-uploading="uploading"
+      :uploads-disabled="facetsLoading"
       @update-file="handleFileUpdate"
       @remove-file="handleFileRemove"
       @upload-single="uploadRow"
@@ -191,6 +192,12 @@ export default {
     fieldId: {
       type: String,
       default: ''
+    },
+    // The visibilities are loaded when the first file is added. Nothing is
+    // uploaded until they are known, a file would go up with the wrong one.
+    facetsLoading: {
+      type: Boolean,
+      default: false
     }
   },
   components: {
@@ -450,6 +457,8 @@ export default {
       let filesArray = this.filterDuplicateFiles(Array.from(files));
       if (filesArray.length === 0) return;
 
+      this.$emit('facets-needed');
+
       if (this.isSingleFileMode) {
         // One file replaces whatever is waiting in the list; the upload then
         // replaces the item in the field.
@@ -488,7 +497,7 @@ export default {
       });
     },
     canUpload() {
-      return !this.isOverLimit && this.files.some(f => f.status === 'pending');
+      return !this.facetsLoading && !this.isOverLimit && this.files.some(f => f.status === 'pending');
     },
     normalizeFolderValue(folder) {
       if (folder === null || typeof folder === 'undefined' || folder === '(root)' || folder === 'null') {
@@ -558,7 +567,7 @@ export default {
       return this.currentCount + alreadyUploaded < this.uploadLimit;
     },
     async uploadRow(fileData) {
-      if (this.uploading) return;
+      if (this.uploading || this.facetsLoading) return;
 
       if (this.overLimitIds.includes(fileData.id) || !this.hasRoomFor()) {
         this.showLimitReachedNotice();
@@ -568,7 +577,7 @@ export default {
       await this.runUploads([fileData.id]);
     },
     async uploadAll() {
-      if (this.uploading) return;
+      if (this.uploading || this.facetsLoading) return;
 
       await this.runUploads(
         this.files
