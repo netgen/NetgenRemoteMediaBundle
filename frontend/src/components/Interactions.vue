@@ -394,9 +394,10 @@ export default {
       if (resources.length === 0) {
         this.localSelectedImage = {
           ...this.getEmptyImageState(),
-          // With a limit of 1 the watermark text outlives the item: the next one
-          // picked or uploaded takes it over, also after the item was removed.
-          watermarkText: this.isSingleMode ? this.localSelectedImage.watermarkText || "" : "",
+          // In a form field with a limit of 1 the watermark text outlives the item:
+          // the next one picked or uploaded takes it over, also after the item was
+          // removed. Not in a CKEditor embed, a removed embed leaves nothing behind.
+          watermarkText: this.isSingleMode && this.config.mode !== "embed" ? this.localSelectedImage.watermarkText || "" : "",
         };
         return;
       }
