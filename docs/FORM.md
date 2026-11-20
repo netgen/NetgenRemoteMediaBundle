@@ -275,6 +275,14 @@ Files are uploaded in the upload panel below the field, one after the other, bef
 * A file which is uploading can be removed from the panel. That cancels its upload and nothing of it is added to the field. If the server already received the whole file, the file can still end up on the remote, it's only not used.
 * An upload is cancelled with a timeout message when nothing was sent for 3 minutes. Once the browser has sent the whole file, the panel waits for the response of the server for up to 30 minutes, because the server is still passing the file on to the remote and there is no progress to watch. Make sure the timeouts of your web server and PHP (`max_execution_time`, proxy read timeouts) allow the uploads you expect.
 
+### Saving while files are not uploaded
+
+Files which are still in the upload panel when the form is saved would not be in the saved value. So the widget blocks the submit of its form while it has unfinished files, shows a message above the panel (also on top of the page if the field is not visible) and dispatches the bubbling `ngrm-submit-blocked` browser event. The `detail` of the event has `form` and `message`.
+
+* Submit buttons with the `formnovalidate` or the `data-ngrm-skip-submit-block` attribute are never blocked. Use the latter for buttons which leave the form without saving.
+* If your application saves without a form submit, for example through AJAX, call `window.ngrmBlockSubmitIfUploadsPending(root)` before saving and stop when it returns `true`. `root` is the element to look for upload panels in, the whole document if it's left out. A panel with unfinished files shows its message and dispatches `ngrm-submit-blocked`, where `form` is the closest form of the panel or `null`.
+* Every upload panel (`.multi-upload-inline`) carries the number of its unfinished files in the `data-ngrm-uploads-pending` attribute.
+
 ## Add CSS and JS files for the interface
 
 Form field uses a custom interface implemented in Vue.js, so we need to include Javascript and CSS files needed for the interface. Ideally you want to include this only when you need it (eg. on create/edit pages for the entity where you have Remote Resource field).

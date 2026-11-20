@@ -7,6 +7,7 @@ import Interactions from './components/Interactions';
 import { initDirective } from './utility/directives';
 import './utility/polyfills';
 import SelectFolderInteraction from "./components/SelectFolderInteraction.vue";
+import { blockSubmitIfUploadsPending } from './utility/uploadPanels';
 
 Vue.config.productionTip = false;
 Vue.use(PortalVue);
@@ -15,6 +16,13 @@ Vue.use(vueDebounce);
 // The CKEditor plugin renders a widget again on every change, which throws away
 // the DOM of the previous instance. That instance is destroyed, otherwise its
 // document listeners keep the whole component tree alive.
+// For hosts which save without a form submit (eg. through AJAX): the submit
+// event the upload panels block never happens there. Called before saving, it
+// returns true when an upload panel inside the root (the document by default)
+// has unfinished files, and the save must not go on. The panels show their
+// message and dispatch "ngrm-submit-blocked", as for a blocked form submit.
+window.ngrmBlockSubmitIfUploadsPending = (root) => blockSubmitIfUploadsPending(root);
+
 const destroyDetachedInstance = (key) => {
     const instance = window[key];
     if (instance && instance.$el && !document.documentElement.contains(instance.$el)) {

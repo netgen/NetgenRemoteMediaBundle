@@ -1,5 +1,5 @@
 <template>
-  <div class="multi-upload-inline">
+  <div class="multi-upload-inline" :data-ngrm-uploads-pending="unfinishedFilesCount">
     <!-- Shown when a form submit was blocked because files are not uploaded yet -->
     <div
       v-if="submitBlockedMessage"
@@ -156,6 +156,7 @@ import MultiUploadTable from "./MultiUploadTable";
 import FolderTreeSelect from "./FolderTreeSelect";
 import vSelect from "vue-select";
 import axios from "axios";
+import { registerUploadPanel, unregisterUploadPanel } from "../utility/uploadPanels";
 
 // An upload is cancelled when nothing happens for this long: no upload progress
 // and no response. A slow but moving upload of a big file is never cut off.
@@ -338,8 +339,12 @@ export default {
     uploadFailedMessage() {
       return this.t.multi_upload_error_failed || 'Upload failed';
     },
+    // Files which block saving: nothing of them would be in the saved value.
+    unfinishedFilesCount() {
+      return this.files.filter(f => f.status === 'pending' || f.status === 'uploading').length;
+    },
     hasUnfinishedFiles() {
-      return this.files.some(f => f.status === 'pending' || f.status === 'uploading');
+      return this.unfinishedFilesCount > 0;
     },
     limitMessage() {
       if (!this.hasLimit) return '';
@@ -825,6 +830,20 @@ export default {
       event.preventDefault();
       event.stopImmediatePropagation();
 
+      this.announceBlockedSubmit(form);
+    },
+    // Called through window.ngrmBlockSubmitIfUploadsPending() by hosts which save
+    // without a form submit. Returns whether the save has to be blocked.
+    blockHostSubmit() {
+      if (!this.hasUnfinishedFiles || !this.$el) {
+        return false;
+      }
+
+      this.announceBlockedSubmit(this.$el.closest('form'));
+
+      return true;
+    },
+    announceBlockedSubmit(form) {
       this.submitBlockedMessage = this.files.some(f => f.status === 'uploading')
         ? (this.t.multi_upload_submit_blocked_uploading || 'Wait until the upload has finished before saving.')
         : (this.t.multi_upload_submit_blocked_pending || 'Some files are not uploaded yet. Upload or remove them before saving.');
@@ -916,12 +935,14 @@ export default {
     this.submitClickListener = (event) => this.handleSubmitClick(event);
     document.addEventListener('submit', this.formSubmitListener, true);
     document.addEventListener('click', this.submitClickListener, true);
+    registerUploadPanel(this);
   },
   beforeDestroy() {
     // Eg. CKEditor re-renders the widget while a file uploads. Nothing could add the
     // result anymore, so the requests are aborted and no rows are updated or emitted.
     // A request the server already received may still finish there.
     this.isDestroyed = true;
+    unregisterUploadPanel(this);
     this.cancelSources.forEach(source => source.cancel(UPLOAD_DESTROYED_REASON));
     this.removeFloatingNotice();
     if (this.noticeTimer) clearTimeout(this.noticeTimer);
