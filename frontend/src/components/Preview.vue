@@ -301,6 +301,10 @@ import draggable from "vuedraggable";
 
 export default {
   name: "Preview",
+  created() {
+    // Not reactive: only kept to enable the inputs again when the widget is destroyed.
+    this.serverRenderedPayloadInputs = [];
+  },
   props: {
     config: Object,
     fieldId: String,
@@ -456,6 +460,24 @@ export default {
     dispatchChangeEvent(inputField) {
       this.$emit("preview-change", inputField);
     },
+    // The form theme renders the payload input as well, so the field keeps its value
+    // when the widget doesn't load. Once the widget is there, its own input is the one
+    // to submit: the one rendered on the server is disabled, and the field is posted once.
+    disableServerRenderedPayload() {
+      const name = this.config.inputFields.collectionPayload;
+      if (!this.isCollectionMode || !name || this._isDestroyed) {
+        return;
+      }
+
+      const scope = this.$el.closest('form') || document;
+
+      scope.querySelectorAll('input[type="hidden"]').forEach((input) => {
+        if (input.name === name && !input.disabled && !input.closest('.ngremotemedia-container')) {
+          input.disabled = true;
+          this.serverRenderedPayloadInputs.push(input);
+        }
+      });
+    },
     collectTags() {
       return [
         ...new Set(
@@ -469,6 +491,13 @@ export default {
   },
   mounted() {
     this.allTags = this.collectTags();
+    // The input names are known once the configuration of the widget is read.
+    this.$nextTick(() => this.disableServerRenderedPayload());
+  },
+  beforeDestroy() {
+    this.serverRenderedPayloadInputs.forEach((input) => {
+      input.disabled = false;
+    });
   },
   watch: {
     selectedImage: function() {

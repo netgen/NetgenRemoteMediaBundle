@@ -226,7 +226,7 @@ The widget submits the whole selection as one hidden JSON field, `collectionPayl
 * If the same `locationId` is sent twice, only the first entry is used.
 * A resource can be added to a field only once, as in the interface. An entry without `locationId` is ignored if an earlier entry, or any entry with a `locationId`, has the same `remoteId`. Stored locations of the same resource are kept.
 * If `collectionPayload` is not submitted at all (eg. the widget didn't load), the field keeps its current value. Only an empty list, `[]`, clears the field. The kept value is still checked against `upload_limit`.
-* The form theme renders `collectionPayload` with the current value, so a form submitted without the widget doesn't change the field.
+* The form theme renders `collectionPayload` with the current value, so a form submitted without the widget doesn't change the field. Once the widget is loaded, it disables that input and posts its own, so the field is posted once.
 * A resource which is added to the field and is not stored locally yet (eg. picked in the media browser for the first time) is looked up on the remote when the form is submitted, with one API call each. A field without `upload_limit` accepts at most 100 such resources in one submission (`RemoteMediaCollectionTransformer::MAX_REMOTE_LOOKUPS`). With more of them the form is invalid and shows the `ngrm.form.remote_lookups_exceeded` message from the `validators` translation domain, and nothing is looked up. Uploaded resources and resources already stored locally don't count.
 * After an invalid submission, the widget shows the submitted selection again, not the stored one. Only resources stored locally are shown: one picked in the media browser and not saved yet is left out.
 

@@ -2,7 +2,8 @@
     {# Rendered on the server with the current value, so a submit without the
        widget (it failed to load, JavaScript is off) leaves the field as it is.
        The widget prints its own input with the same name further down in the
-       document and, being the later of the two, that is the value PHP reads. #}
+       document and disables this one, so the field is posted once. Should both
+       be posted, the widget's is the later of the two and the value PHP reads. #}
     {{ form_widget(form.collectionPayload) }}
 
     {% set input_fields = {
