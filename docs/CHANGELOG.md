@@ -29,6 +29,7 @@
 * Doctrine migration `Version040000` which adds the `position` column to `ngrm_remote_resource_location`
 * `ngrm_vue_translations()` TWIG function which returns the translated labels of the interface, the templates and the `/configuration` endpoint build the labels from the same list
 * `validators` translation domain with the `ngrm.form.upload_limit_exceeded` message (en, hr and no), it says how many resources are over the limit (`{{ excess }}`)
+* a resource can be added to a `RemoteMediaType` field only once: a `collectionPayload` entry without `locationId` is ignored if an earlier entry, or any entry with a `locationId`, has the same `remoteId`, stored locations of the same resource are kept
 * a submission of a `RemoteMediaType` field without `upload_limit` can add at most 100 resources which are not stored locally yet (`RemoteMediaCollectionTransformer::MAX_REMOTE_LOOKUPS`), each of them is an API call, with more the form is invalid and shows the `ngrm.form.remote_lookups_exceeded` message
 * `config` in the `detail` of the `ngrm-change` browser event, and `selectedImage.uploadedResources` with all resources of the field
 * the form blocks the submit while files are waiting to be uploaded, uploading or failed, and dispatches the `ngrm-submit-blocked` browser event

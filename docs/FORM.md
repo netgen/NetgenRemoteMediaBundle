@@ -97,7 +97,7 @@ Alt text and caption entered in the interface are stored on the resource in the 
 
 The form field and the CKEditor 5 plugin show the inputs for the cloud values and for the overrides next to each other, for every item. An emptied override input removes the override.
 
-The same resource can be in several fields of one page. When its alt text, caption or tags from the cloud are edited in one field, the inputs of the other fields take over the new value, so every field shows and posts the same. The overrides are not shared, each field keeps its own.
+The same resource can be in several fields of one page. When its alt text, caption or tags from the cloud are edited in one field, the fields which hold the resource at that moment show the edited value in their inputs and post it too. A field which gets the resource later (picked or uploaded after the edit) shows the value from the cloud until the form is saved. Nothing is lost in that case either: every field posts the values it loaded (`loaded`, see [How the field is submitted](#how-the-field-is-submitted)), and only a value which differs from them is written. The overrides are not shared, each field keeps its own.
 
 `RemoteResourceLocation::getAltText()` and `RemoteResourceLocation::getCaption()` return the override when it's set and the value from the cloud otherwise, so use them (eg. `location.caption` in TWIG) instead of the ones on the resource when rendering a location:
 
@@ -282,6 +282,7 @@ Files are uploaded in the upload panel below the field, one after the other, bef
 
 Files which are still in the upload panel when the form is saved would not be in the saved value. So the widget blocks the submit of its form while it has unfinished files (waiting, uploading or failed, a failed file has to be retried or removed), shows a message above the panel (also on top of the page if the field is not visible) and dispatches the bubbling `ngrm-submit-blocked` browser event. The `detail` of the event has `form` and `message`.
 
+* Every submit control of the form is blocked: `button[type=submit]`, `input[type=submit]`, `input[type=image]` and also a `<button>` without a `type`, which submits a form by default. That goes for failed files as for waiting ones. Give a button which must not submit `type="button"`.
 * Submit buttons with the `formnovalidate` or the `data-ngrm-skip-submit-block` attribute are never blocked. Use the latter for buttons which leave the form without saving.
 * If your application saves without a form submit, for example through AJAX, call `window.ngrmBlockSubmitIfUploadsPending(root)` before saving and stop when it returns `true`. `root` is the element to look for upload panels in, the whole document if it's left out. A panel with unfinished files shows its message and dispatches `ngrm-submit-blocked`, where `form` is the closest form of the panel or `null`.
 * Every upload panel (`.multi-upload-inline`) carries the number of its unfinished files in the `data-ngrm-uploads-pending` attribute.
