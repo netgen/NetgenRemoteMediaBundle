@@ -97,6 +97,8 @@ Alt text and caption entered in the interface are stored on the resource in the 
 
 The form field and the CKEditor 5 plugin show the inputs for the cloud values and for the overrides next to each other, for every item. An emptied override input removes the override.
 
+The same resource can be in several fields of one page. When its alt text, caption or tags from the cloud are edited in one field, the inputs of the other fields take over the new value, so every field shows and posts the same. The overrides are not shared, each field keeps its own.
+
 `RemoteResourceLocation::getAltText()` and `RemoteResourceLocation::getCaption()` return the override when it's set and the value from the cloud otherwise, so use them (eg. `location.caption` in TWIG) instead of the ones on the resource when rendering a location:
 
 ```twig

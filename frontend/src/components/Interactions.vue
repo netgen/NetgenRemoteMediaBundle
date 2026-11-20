@@ -97,6 +97,13 @@ import MediaModal from "./MediaModal";
 import CropModal from "./CropModal";
 import MultiUploadInline from "./MultiUploadInline";
 
+// The alt text, caption and tags of a resource are stored in the cloud, once for
+// all its locations. Fields on the page showing the same resource tell each other
+// about a change with this event on the document, so they show and post the same.
+const CLOUD_VALUES_EVENT = "ngrm-cloud-values-sync";
+const CLOUD_VALUE_FIELDS = ["alternateText", "caption", "tags"];
+const CLOUD_VALUES_CHANGE_DELAY_MS = 500;
+
 let resourceUidCounter = 0;
 const nextResourceUid = () => `ngrm-r-${Date.now().toString(36)}-${++resourceUidCounter}`;
 const createEmptyImageState = (source = null) => ({
@@ -206,6 +213,45 @@ export default {
         i === index ? { ...resource, [field]: value } : resource
       );
       this.setResources(resources);
+      this.announceCloudValue(resources[index], field, value);
+    },
+
+    // CKEditor embeds stay out of it: they store a change right away, so a value
+    // taken over from a form field would be saved before the form is.
+    announceCloudValue(resource, field, value) {
+      if (this.config.mode === "embed" || !resource.id || !CLOUD_VALUE_FIELDS.includes(field)) {
+        return;
+      }
+
+      document.dispatchEvent(
+        new CustomEvent(CLOUD_VALUES_EVENT, {
+          detail: { source: this, remoteId: resource.id, field, value },
+        })
+      );
+    },
+
+    // Takes over a value edited in another field. The values loaded by this field
+    // (`loaded`) stay as they are, so the server sees the new value as a change here too.
+    handleCloudValueAnnounced(event) {
+      const { source, remoteId, field, value } = event.detail;
+      if (source === this || this.config.mode === "embed" || !this.resources.some((resource) => resource.id === remoteId)) {
+        return;
+      }
+
+      this.setResources(
+        this.resources.map((resource) =>
+          resource.id === remoteId ? { ...resource, [field]: Array.isArray(value) ? [...value] : value } : resource
+        )
+      );
+
+      // Hosts which listen to the change event get one, when the typing has stopped.
+      // The changed field is named as the preview names it for its own inputs.
+      const index = this.resources.findIndex((resource) => resource.id === remoteId);
+      const fieldKey = { alternateText: "altText", caption: "caption", tags: "tags][" }[field];
+      const changedField = `${this.config.inputFields._collection || this.fieldId}[${index}][${fieldKey}]`;
+
+      clearTimeout(this.cloudValuesChangeTimer);
+      this.cloudValuesChangeTimer = setTimeout(() => this.dispatchVanillaChangeEvent(changedField), CLOUD_VALUES_CHANGE_DELAY_MS);
     },
 
     // Embed-level settings (CSS class, variation) live on the image, not on a resource.
@@ -532,6 +578,9 @@ export default {
   mounted() {
     this.normalizeSelectedImageForCollectionMode();
 
+    this.cloudValuesListener = (event) => this.handleCloudValueAnnounced(event);
+    document.addEventListener(CLOUD_VALUES_EVENT, this.cloudValuesListener);
+
     this.$nextTick(function() {
       const modalPortal = document.querySelector(
         `.ngrm-model-portal-${this.fieldId}`
@@ -542,6 +591,8 @@ export default {
   },
   beforeDestroy() {
     if (this.limitNoticeTimer) clearTimeout(this.limitNoticeTimer);
+    clearTimeout(this.cloudValuesChangeTimer);
+    document.removeEventListener(CLOUD_VALUES_EVENT, this.cloudValuesListener);
   },
 };
 </script>
