@@ -1,3 +1,4 @@
 ngrm:
     form:
         upload_limit_exceeded: 'Odabrano je previše datoteka ({{ count }}). Najveći dopušteni broj je {{ limit }}, uklonite barem {{ excess }}.'
+        remote_lookups_exceeded: 'Odjednom je dodano previše novih datoteka ({{ count }}). Dodajte ih najviše {{ limit }}, spremite pa dodajte ostale.'

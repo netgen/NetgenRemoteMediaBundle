@@ -98,7 +98,7 @@ final class RemoteMediaType extends AbstractType
         ]);
 
         $builder->addModelTransformer(
-            new RemoteMediaCollectionTransformer($this->transformer, $options['upload_limit'], $locationSource),
+            new RemoteMediaCollectionTransformer($this->transformer, $options['upload_limit'], $locationSource, $this->provider),
         );
 
         $builder->addEventListener(FormEvents::PRE_SUBMIT, static function (FormEvent $event) use ($locationSource): void {

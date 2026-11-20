@@ -57,6 +57,13 @@ final class RemoteMediaTypeTest extends TypeTestCase
      */
     private array $locations = [];
 
+    /**
+     * Resources which exist on the remote only, by remote ID.
+     *
+     * @var array<string, RemoteResource>
+     */
+    private array $remoteResources = [];
+
     private Translator $translator;
 
     private int $loadFromRemoteCalls = 0;
@@ -77,7 +84,7 @@ final class RemoteMediaTypeTest extends TypeTestCase
                 function (string $remoteId): RemoteResource {
                     ++$this->loadFromRemoteCalls;
 
-                    throw new RemoteResourceNotFoundException($remoteId);
+                    return $this->remoteResources[$remoteId] ?? throw new RemoteResourceNotFoundException($remoteId);
                 },
             );
 
@@ -582,6 +589,72 @@ final class RemoteMediaTypeTest extends TypeTestCase
         self::assertCount(0, $parentForm->getErrors());
     }
 
+    public function testSubmitTakesAPickedResourceNotStoredLocallyFromTheRemote(): void
+    {
+        $this->addResource('upload|image|stored.jpg');
+        $this->remoteResources['upload|image|picked.jpg'] = new RemoteResource(
+            remoteId: 'upload|image|picked.jpg',
+            type: RemoteResource::TYPE_IMAGE,
+            url: 'https://example.test/picked.jpg',
+            md5: 'md5',
+        );
+
+        $form = $this->factory->create(RemoteMediaType::class);
+
+        $form->submit([
+            'collectionPayload' => json_encode([
+                ['remoteId' => 'upload|image|stored.jpg'],
+                ['remoteId' => 'upload|image|picked.jpg'],
+            ]),
+        ]);
+
+        self::assertTrue($form->isValid());
+        self::assertSame(1, $this->loadFromRemoteCalls);
+        self::assertSame(
+            ['upload|image|stored.jpg', 'upload|image|picked.jpg'],
+            array_map(
+                static fn (RemoteResourceLocation $location): string => $location->getRemoteResource()->getRemoteId(),
+                $form->getData()->toArray(),
+            ),
+        );
+    }
+
+    #[DataProvider('remoteLookupsExceededMessageDataProvider')]
+    public function testSubmitWithTooManyResourcesToLookUpOnTheRemoteIsInvalid(string $locale, string $expectedMessage): void
+    {
+        $this->translator->setLocale($locale);
+
+        $entries = [];
+        for ($i = 1; $i <= 101; ++$i) {
+            $entries[] = ['remoteId' => 'upload|image|unknown-' . $i . '.jpg'];
+        }
+
+        $form = $this->factory->create(RemoteMediaType::class);
+
+        $form->submit(['collectionPayload' => json_encode($entries)]);
+
+        self::assertFalse($form->isValid());
+        self::assertSame([$expectedMessage], self::errorMessages($form));
+        self::assertSame(0, $this->loadFromRemoteCalls);
+    }
+
+    public function testSubmitLooksUpAsManyResourcesOnTheRemoteAsTheLimitAllows(): void
+    {
+        $entries = [];
+        for ($i = 1; $i <= 100; ++$i) {
+            $entries[] = ['remoteId' => 'upload|image|unknown-' . $i . '.jpg'];
+        }
+
+        $form = $this->factory->create(RemoteMediaType::class);
+
+        $form->submit(['collectionPayload' => json_encode($entries)]);
+
+        // None of them exists, so they are left out of the value.
+        self::assertTrue($form->isValid());
+        self::assertCount(0, $form->getData());
+        self::assertSame(100, $this->loadFromRemoteCalls);
+    }
+
     /**
      * A field can hold more locations than its limit, eg. when the limit was
      * lowered later. Nothing is dropped silently: every submission is rejected
@@ -1068,6 +1141,15 @@ final class RemoteMediaTypeTest extends TypeTestCase
             ],
             'no payload' => [[]],
             'field not submitted at all' => [null],
+        ];
+    }
+
+    public static function remoteLookupsExceededMessageDataProvider(): iterable
+    {
+        return [
+            ['en', 'Too many new files added at once (101). Add at most 100, save and then add the rest.'],
+            ['hr', 'Odjednom je dodano previše novih datoteka (101). Dodajte ih najviše 100, spremite pa dodajte ostale.'],
+            ['no', 'For mange nye filer er lagt til samtidig (101). Legg til maksimalt 100, lagre og legg deretter til resten.'],
         ];
     }
 

@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Netgen\RemoteMedia\Form\DataTransformer;
 
 use Doctrine\Common\Collections\ArrayCollection;
+use Netgen\RemoteMedia\API\ProviderInterface;
 use Netgen\RemoteMedia\API\Values\RemoteResourceLocation;
+use Netgen\RemoteMedia\Exception\RemoteResourceNotFoundException;
 use Symfony\Component\Form\DataTransformerInterface;
 use Symfony\Component\Form\Exception\TransformationFailedException;
 
@@ -39,14 +41,33 @@ final class RemoteMediaCollectionTransformer implements DataTransformerInterface
     public const LIMIT_EXCEEDED_MESSAGE = 'ngrm.form.upload_limit_exceeded';
 
     /**
+     * Highest number of resources one submission of a field without an upload
+     * limit can make the provider look up on the remote. A resource is looked
+     * up there when it's added to the field and not stored locally yet, eg.
+     * picked in the media browser for the first time. Each lookup is a call to
+     * the remote API.
+     *
+     * A field with an upload limit never has more entries than its limit, so
+     * the limit also bounds its lookups.
+     */
+    public const MAX_REMOTE_LOOKUPS = 100;
+
+    /**
+     * Shown when a submission would need more remote lookups than allowed.
+     */
+    public const REMOTE_LOOKUPS_EXCEEDED_MESSAGE = 'ngrm.form.remote_lookups_exceeded';
+
+    /**
      * @param DataTransformerInterface<mixed, mixed> $inner
      * @param int|null $uploadLimit Highest number of entries accepted, null for no limit
      * @param string|null $defaultSource Source of the entries submitted without one
+     * @param ProviderInterface|null $provider Used to limit the remote lookups, they are not limited without it
      */
     public function __construct(
         private DataTransformerInterface $inner,
         private ?int $uploadLimit = null,
         private ?string $defaultSource = null,
+        private ?ProviderInterface $provider = null,
     ) {}
 
     /**
@@ -142,6 +163,8 @@ final class RemoteMediaCollectionTransformer implements DataTransformerInterface
             );
         }
 
+        $this->assertRemoteLookupsWithinLimit($entries);
+
         $locations = [];
         foreach ($entries as $entry) {
             $location = $this->inner->reverseTransform($entry);
@@ -151,5 +174,52 @@ final class RemoteMediaCollectionTransformer implements DataTransformerInterface
         }
 
         return new ArrayCollection($locations);
+    }
+
+    /**
+     * Only an entry without a location can need a lookup on the remote: the
+     * resource of a stored location is stored as well. The form type drops
+     * the IDs of locations which are not in the field, before this runs.
+     *
+     * The local storage is asked only when there are more such entries than
+     * allowed lookups, so a usual submission costs nothing here.
+     *
+     * @param array<int, array<string, mixed>> $entries
+     */
+    private function assertRemoteLookupsWithinLimit(array $entries): void
+    {
+        if (!$this->provider instanceof ProviderInterface || $this->uploadLimit !== null) {
+            return;
+        }
+
+        $newRemoteIds = [];
+        foreach ($entries as $entry) {
+            if ($entry['locationId'] === null) {
+                $newRemoteIds[] = $entry['remoteId'];
+            }
+        }
+
+        if (count($newRemoteIds) <= self::MAX_REMOTE_LOOKUPS) {
+            return;
+        }
+
+        $lookups = 0;
+        foreach ($newRemoteIds as $remoteId) {
+            try {
+                $this->provider->loadByRemoteId($remoteId);
+            } catch (RemoteResourceNotFoundException) {
+                ++$lookups;
+            }
+        }
+
+        if ($lookups > self::MAX_REMOTE_LOOKUPS) {
+            throw new TransformationFailedException(
+                sprintf('The remote media collection has %d resources to look up on the remote, the limit is %d.', $lookups, self::MAX_REMOTE_LOOKUPS),
+                0,
+                null,
+                self::REMOTE_LOOKUPS_EXCEEDED_MESSAGE,
+                ['{{ count }}' => (string) $lookups, '{{ limit }}' => (string) self::MAX_REMOTE_LOOKUPS],
+            );
+        }
     }
 }

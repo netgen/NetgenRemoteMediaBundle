@@ -1,3 +1,4 @@
 ngrm:
     form:
         upload_limit_exceeded: 'Too many files selected ({{ count }}). The maximum allowed is {{ limit }}, remove at least {{ excess }}.'
+        remote_lookups_exceeded: 'Too many new files added at once ({{ count }}). Add at most {{ limit }}, save and then add the rest.'
