@@ -1129,13 +1129,16 @@ export default {
   background-color: $white;
   box-shadow: inset 1px 0 0 0 $mercury, 0 -1px 0 0 $mercury;
   display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
   justify-content: space-between;
   align-items: center;
   margin-top: 20px;
 
   .upload-summary {
     display: flex;
-    gap: 15px;
+    flex-wrap: wrap;
+    gap: 5px 15px;
     font-size: 14px;
 
     .pending-count {
@@ -1153,8 +1156,6 @@ export default {
   }
 
   button {
-    margin-left: 10px;
-
     &:first-of-type {
       margin-left: auto;
     }

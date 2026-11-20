@@ -1,5 +1,5 @@
 <template>
-  <div class="multi-upload-table">
+  <div class="multi-upload-table" :class="{ 'is-narrow': isNarrow }">
     <table>
       <thead>
         <tr>
@@ -47,7 +47,7 @@
           </td>
 
           <!-- Folder -->
-          <td class="folder-cell">
+          <td class="folder-cell" :data-label="folderLabel">
             <!-- A folder forced by the field configuration cannot be changed per file -->
             <span v-if="config.folder" class="folder-fixed">
               <i class="fa fa-lock" aria-hidden="true"></i>
@@ -68,7 +68,7 @@
           </td>
 
           <!-- Visibility -->
-          <td class="visibility-cell" v-if="showVisibility">
+          <td class="visibility-cell" v-if="showVisibility" :data-label="visibilityLabel">
             <v-select
               v-if="isEditable(fileData)"
               :input-id="getInputId(fileData, 'visibility')"
@@ -86,7 +86,7 @@
           </td>
 
           <!-- Overwrite -->
-          <td class="overwrite-cell">
+          <td class="overwrite-cell" :data-label="overwriteLabel">
             <input
               type="checkbox"
               :checked="fileData.overwrite"
@@ -98,7 +98,7 @@
           </td>
 
           <!-- Status -->
-          <td class="status-cell">
+          <td class="status-cell" :data-label="statusLabel">
             <div class="status-indicator">
               <span v-if="fileData.status === 'pending'" class="status-badge status-pending">
                 <i class="fa fa-clock-o" aria-hidden="true"></i> {{ pendingLabel }}
@@ -177,6 +177,11 @@ import vSelect from "vue-select";
 import { formatByteSize } from "../utility/utility";
 import { fileExtension, fileIconClass } from "../utility/fileIcons";
 import { MAX_UPLOAD_PATH_LENGTH, uploadPathLength } from "../utility/uploadPath";
+
+// Width in pixels the columns need next to each other. In a narrower container
+// (eg. a form column) every file is shown as a block with its fields stacked.
+const WIDTH_WITH_VISIBILITY = 900;
+const WIDTH_WITHOUT_VISIBILITY = 780;
 
 export default {
   name: "MultiUploadTable",
@@ -262,7 +267,9 @@ export default {
   data() {
     return {
       previewUrls: {},
-      brokenPreviews: []
+      brokenPreviews: [],
+      // Set when the columns don't fit next to each other, the rows are stacked then.
+      isNarrow: false
     };
   },
   methods: {
@@ -328,9 +335,33 @@ export default {
     },
     handleRemove(fileData) {
       this.$emit('remove-file', fileData.id);
+    },
+    updateLayout() {
+      if (this.$el) {
+        this.isNarrow = this.$el.clientWidth < (this.showVisibility ? WIDTH_WITH_VISIBILITY : WIDTH_WITHOUT_VISIBILITY);
+      }
+    },
+    // In the next frame, so the observer is not asked to report the layout change it caused.
+    scheduleLayoutUpdate() {
+      cancelAnimationFrame(this.layoutFrame);
+      this.layoutFrame = requestAnimationFrame(() => this.updateLayout());
+    }
+  },
+  mounted() {
+    this.updateLayout();
+
+    this.layoutListener = () => this.scheduleLayoutUpdate();
+    if (typeof ResizeObserver !== 'undefined') {
+      this.resizeObserver = new ResizeObserver(this.layoutListener);
+      this.resizeObserver.observe(this.$el);
+    } else {
+      window.addEventListener('resize', this.layoutListener);
     }
   },
   watch: {
+    showVisibility() {
+      this.updateLayout();
+    },
     // Rows leave the list in several ways (removed, cleared when completed, replaced
     // by a new file in a field of one). The preview URL of each of them is released.
     files(files) {
@@ -345,6 +376,13 @@ export default {
     }
   },
   beforeDestroy() {
+    cancelAnimationFrame(this.layoutFrame);
+    if (this.resizeObserver) {
+      this.resizeObserver.disconnect();
+    } else {
+      window.removeEventListener('resize', this.layoutListener);
+    }
+
     // Cleanup all preview URLs
     Object.values(this.previewUrls).forEach(url => {
       URL.revokeObjectURL(url);
@@ -447,6 +485,7 @@ export default {
   min-width: 200px;
 
   .filename-input {
+    box-sizing: border-box;
     width: 100%;
     padding: 6px 8px;
     border: 1px solid $mercury;
@@ -574,12 +613,85 @@ export default {
 .actions-cell {
   min-width: 100px;
   text-align: center;
-  white-space: nowrap;
 
   .btn {
     padding: 6px 10px;
     font-size: 12px;
-    margin: 0 2px;
+    margin: 2px;
+  }
+}
+
+// Stacked layout for a container which can't fit the columns.
+.multi-upload-table.is-narrow {
+  overflow-x: visible;
+
+  table,
+  tbody {
+    display: block;
+  }
+
+  thead {
+    display: none;
+  }
+
+  table tbody tr {
+    display: grid;
+    grid-template-columns: 60px minmax(0, 1fr);
+    gap: 10px 12px;
+    padding: 12px 8px;
+  }
+
+  table tbody td {
+    display: block;
+    width: auto;
+    min-width: 0;
+    padding: 0;
+    text-align: left;
+  }
+
+  td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 4px;
+    font-size: 11px;
+    font-weight: 600;
+    color: $dusty-gray;
+  }
+
+  .preview-cell {
+    grid-column: 1;
+  }
+
+  .filename-cell {
+    grid-column: 2;
+  }
+
+  .folder-cell,
+  .visibility-cell,
+  .overwrite-cell,
+  .status-cell,
+  .actions-cell {
+    grid-column: 1 / -1;
+  }
+
+  table tbody td.overwrite-cell {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+
+    &::before {
+      margin-bottom: 0;
+    }
+  }
+
+  table tbody td.actions-cell {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+
+    .btn {
+      margin: 0;
+    }
   }
 }
 </style>
