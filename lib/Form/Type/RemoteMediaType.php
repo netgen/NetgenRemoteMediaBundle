@@ -54,9 +54,9 @@ final class RemoteMediaType extends AbstractType
      * @param DataTransformerInterface<mixed, mixed> $transformer Transformer of a single RemoteResourceLocation
      */
     public function __construct(
-        private DataTransformerInterface $transformer,
-        private ProviderInterface $provider,
-        private RemoteResourceService $service,
+        private readonly DataTransformerInterface $transformer,
+        private readonly ProviderInterface $provider,
+        private readonly RemoteResourceService $service,
     ) {}
 
     public function configureOptions(OptionsResolver $resolver): void
