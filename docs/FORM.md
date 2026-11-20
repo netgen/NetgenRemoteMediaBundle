@@ -196,6 +196,18 @@ The limit changes the interface: with `'upload_limit' => 1`, the picker selects 
 
 The message says how many resources have to be removed. A field can already hold more resources than its limit, for example when the limit was lowered later. The interface then shows all of them and nothing is removed automatically, but the form can't be saved until the editor removes the surplus. A submission without `collectionPayload` is rejected as well in that case, because it submits the stored value.
 
+#### Required field
+
+The data of an empty field is an empty collection, so the `NotBlank` and `NotNull` constraints don't make the field required: both accept an empty collection. Use `Count` to require at least one resource:
+
+```php
+use Symfony\Component\Validator\Constraints\Count;
+
+$builder->add('images', RemoteMediaType::class, [
+    'constraints' => [new Count(min: 1)],
+]);
+```
+
 #### How the field is submitted
 
 The widget submits the whole selection as one hidden JSON field, `collectionPayload`. It's a list of objects, one per resource, in the chosen order:

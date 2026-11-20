@@ -29,6 +29,10 @@ use Symfony\Component\Form\Test\TypeTestCase;
 use Symfony\Component\OptionsResolver\Exception\InvalidOptionsException;
 use Symfony\Component\Translation\Loader\YamlFileLoader;
 use Symfony\Component\Translation\Translator;
+use Symfony\Component\Validator\Constraint;
+use Symfony\Component\Validator\Constraints\Count;
+use Symfony\Component\Validator\Constraints\NotBlank;
+use Symfony\Component\Validator\Constraints\NotNull;
 use Symfony\Component\Validator\Validation;
 
 use function array_column;
@@ -589,6 +593,36 @@ final class RemoteMediaTypeTest extends TypeTestCase
         self::assertCount(0, $parentForm->getErrors());
     }
 
+    public function testCountConstraintMakesTheFieldRequired(): void
+    {
+        $this->addResource('upload|image|first.jpg');
+
+        $form = $this->factory->create(RemoteMediaType::class, null, ['constraints' => [new Count(min: 1)]]);
+        $form->submit(['collectionPayload' => '[]']);
+
+        self::assertTrue($form->isSynchronized());
+        self::assertFalse($form->isValid());
+
+        $form = $this->factory->create(RemoteMediaType::class, null, ['constraints' => [new Count(min: 1)]]);
+        $form->submit(['collectionPayload' => json_encode([['remoteId' => 'upload|image|first.jpg']])]);
+
+        self::assertTrue($form->isValid());
+    }
+
+    /**
+     * The data is a collection also when the field is empty, and an empty
+     * collection is neither blank nor null. UPGRADE.md and FORM.md say so.
+     */
+    #[DataProvider('constraintNotEnforcingRequiredFieldDataProvider')]
+    public function testNotBlankAndNotNullDoNotMakeTheFieldRequired(Constraint $constraint): void
+    {
+        $form = $this->factory->create(RemoteMediaType::class, null, ['constraints' => [$constraint]]);
+        $form->submit(['collectionPayload' => '[]']);
+
+        self::assertTrue($form->isValid());
+        self::assertTrue($form->getData()->isEmpty());
+    }
+
     public function testSubmitTakesAPickedResourceNotStoredLocallyFromTheRemote(): void
     {
         $this->addResource('upload|image|stored.jpg');
@@ -1141,6 +1175,14 @@ final class RemoteMediaTypeTest extends TypeTestCase
             ],
             'no payload' => [[]],
             'field not submitted at all' => [null],
+        ];
+    }
+
+    public static function constraintNotEnforcingRequiredFieldDataProvider(): iterable
+    {
+        return [
+            'NotBlank' => [new NotBlank()],
+            'NotNull' => [new NotNull()],
         ];
     }
 

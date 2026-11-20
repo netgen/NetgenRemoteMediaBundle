@@ -7,6 +7,7 @@
 * `generateLocationHtmlTag()` is added to `ProviderInterface` (it was declared with `@method` since 3.1), custom providers which don't extend `AbstractProvider` must implement it, the TWIG runtime no longer falls back to `generateHtmlTag()`
 * `RemoteMediaType` data is always an `ArrayCollection` of `RemoteResourceLocation` objects, also with `'upload_limit' => 1` (0 or 1 items), entities need a to-many relation instead of a single `RemoteResourceLocation`, see [UPGRADE.md](UPGRADE.md)
 * `RemoteMediaType` throws a `TransformationFailedException` when its data is a single `RemoteResourceLocation`
+* an empty `RemoteMediaType` field is an empty collection instead of `null`, the `NotBlank` and `NotNull` constraints no longer make the field required, use `Count(min: 1)`
 * `RemoteMediaType` has a single child, the JSON `collectionPayload` field, the `locationId`, `remoteId`, `type`, `altText`, `caption`, `altTextOverride`, `captionOverride`, `watermarkText`, `tags`, `cropSettings` and `source` children are removed, custom form themes which render them must be updated
 * old named fields (`remoteId`, `locationId` etc.) posted for a `RemoteMediaType` field make the form invalid with an "extra fields" error
 * `RemoteMediaType` constructor takes the `RemoteResourceService` as the 3rd argument and `RemoteResourceService` takes an optional logger as the 2nd argument

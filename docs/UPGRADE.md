@@ -39,6 +39,18 @@ Upgrade from 3.1 to 4.0
     ```
 
 * Every entity property used by a `RemoteMediaType` field must be a to-many relation. A field bound to a single `RemoteResourceLocation` fails with a `TransformationFailedException`. See below how to migrate a `OneToOne` relation.
+* An empty field is now an empty collection, not `null`. The `NotBlank` and `NotNull` constraints accept an empty collection, so they no longer make the field required. Replace them with `Count`:
+
+    ```php
+    use Symfony\Component\Validator\Constraints\Count;
+
+    $builder->add('images', RemoteMediaType::class, [
+        'upload_limit' => 1,
+        'constraints' => [new Count(min: 1)],
+    ]);
+    ```
+
+    The same goes for constraints on the entity property (`#[Assert\Count(min: 1)]` instead of `#[Assert\NotBlank]` or `#[Assert\NotNull]`), and for code which checks the value against `null`.
 * `RemoteMediaType` has only one child now, the hidden JSON field `collectionPayload`. The children `locationId`, `remoteId`, `type`, `altText`, `caption`, `altTextOverride`, `captionOverride`, `watermarkText`, `tags`, `cropSettings` and `source` are removed. Custom form themes which render them, and code which submits them (tests, import scripts), must use `collectionPayload` instead. Its format is described in [FORM.md](FORM.md#how-the-field-is-submitted).
 * A submission without `collectionPayload` keeps the field's value. Send an empty list, `[]`, to clear the field.
 * If a resource no longer exists on the remote, the form and the CKEditor `location/create` and `location/update` endpoints keep it. The change is stored locally and a warning with the remote ID is logged. In 3.x the resource was deleted together with all its locations. `RemoteResourceService::handleRemoteUpdate()` returns `false` in that case. The Cloudinary notification callback and `netgen:remote_media:refresh --delete` still delete such resources.
