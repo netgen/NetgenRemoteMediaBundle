@@ -223,12 +223,7 @@
 .ngremotemedia-buttons {
   margin-top: 20px;
 
-  .ngremotemedia-local-file-container {
-    margin: 10px 0 10px 0;
-  }
-
-  input[type="button"],
-  .ngremotemedia-local-file.btn.upload-from-disk {
+  input[type="button"] {
     border-radius: 4px;
     text-align: center;
     font-size: 14px!important;
@@ -240,10 +235,6 @@
     color: $mine-shaft;
     font-weight: 400;
     font-family: Arial, Helvetica, sans-serif;
-  }
-
-  .ngremotemedia-local-file.btn.upload-from-disk {
-    background: $white;
   }
 }
 
