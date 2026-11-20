@@ -48,6 +48,7 @@ ngrm:
                 size: 'Veličina'
             browse:
                 title: 'Odaberi resurs'
+                error: 'Učitavanje resursa nije uspjelo. Pokušajte ponovno.'
                 facets:
                     select_type: 'Odaberi tip'
                     loading_types: 'Učitavanje tipova...'
@@ -94,6 +95,7 @@ ngrm:
                     no_children: 'Nema podmapa'
                     no_options: 'Nema mapa'
                     no_results: 'Nije pronađena nijedna mapa'
+                    load_failed: 'Učitavanje mapa nije uspjelo.'
                     retry: 'Pokušati ponovno?'
                     retry_title: 'Kliknite za ponovni pokušaj'
                     clear: 'Očisti mapu'

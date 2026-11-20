@@ -21,6 +21,7 @@ final class VueTranslations
      */
     public const MESSAGES = [
         'browse_title' => 'ngrm.edit.vue.browse.title',
+        'browse_error' => 'ngrm.edit.vue.browse.error',
         'browse_select_type' => 'ngrm.edit.vue.browse.facets.select_type',
         'browse_loading_types' => 'ngrm.edit.vue.browse.facets.loading_types',
         'browse_all_types' => 'ngrm.edit.vue.browse.facets.all_types',
@@ -84,6 +85,7 @@ final class VueTranslations
         'upload_folder_select_no_children' => 'ngrm.edit.vue.upload.folder_select.no_children',
         'upload_folder_select_no_options' => 'ngrm.edit.vue.upload.folder_select.no_options',
         'upload_folder_select_no_results' => 'ngrm.edit.vue.upload.folder_select.no_results',
+        'upload_folder_select_load_failed' => 'ngrm.edit.vue.upload.folder_select.load_failed',
         'upload_folder_select_retry' => 'ngrm.edit.vue.upload.folder_select.retry',
         'upload_folder_select_retry_title' => 'ngrm.edit.vue.upload.folder_select.retry_title',
         'upload_folder_select_clear' => 'ngrm.edit.vue.upload.folder_select.clear',

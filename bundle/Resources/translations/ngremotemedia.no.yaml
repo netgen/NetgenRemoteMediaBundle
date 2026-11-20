@@ -48,6 +48,7 @@ ngrm:
                 size: 'Størrelse'
             browse:
                 title: 'Velg media'
+                error: 'Kunne ikke laste mediene. Prøv igjen.'
                 facets:
                     select_type: 'Velg type'
                     loading_types: 'Laster inn typer...'
@@ -94,6 +95,7 @@ ngrm:
                     no_children: 'Ingen undermapper'
                     no_options: 'Ingen mapper'
                     no_results: 'Fant ingen mapper'
+                    load_failed: 'Kunne ikke laste mappene.'
                     retry: 'Prøve igjen?'
                     retry_title: 'Klikk for å prøve igjen'
                     clear: 'Tøm mappen'

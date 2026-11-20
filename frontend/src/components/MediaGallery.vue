@@ -1,7 +1,11 @@
 <template>
   <div class="media-gallery">
     <div :class="loading ? 'items loading' : 'items'">
-      <div v-if="!media.length" class="folder-empty">
+      <div v-if="error" class="limit-indicator limit-exceeded load-error" role="alert">
+        <i class="fa fa-exclamation-triangle" aria-hidden="true"></i>
+        <span>{{ error }}</span>
+      </div>
+      <div v-if="!media.length && !error" class="folder-empty">
         <span class="ngrm-icon-folder"></span>
         <span><strong>{{ this.translations.media_gallery_empty_folder }}</strong>{{ this.translations.media_gallery_upload_media }}</span>
       </div>
@@ -94,6 +98,11 @@ export default {
     onLoadMore: Function,
     selectedMediaId: String,
     loading: Boolean,
+    // Message shown when the list could not be loaded.
+    error: {
+      type: String,
+      default: null
+    },
     multiSelect: {
       type: Boolean,
       default: false

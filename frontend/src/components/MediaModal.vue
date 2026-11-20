@@ -7,6 +7,7 @@
         :canLoadMore="canLoadMore"
         :selectedMediaId="selectedMediaId"
         :loading="loading"
+        :error="loadError"
         :multi-select="multiSelect"
         :selection-limit="selectionLimit"
         :current-count="currentCount"
@@ -76,6 +77,7 @@ export default {
       canLoadMore: false,
       nextCursor: null,
       loading: true,
+      loadError: null,
       facets: {
         folder: folder,
         type: "",
@@ -157,17 +159,34 @@ export default {
         const response = await fetch(url, {
           signal: this.abortController.signal
         });
+        if (!response.ok) {
+          throw new Error(`Loading the media failed with status ${response.status}`);
+        }
+
+        // Fails for a body which is not JSON, eg. the HTML of an error page.
         const media = await response.json();
+        if (!media || !Array.isArray(media.hits)) {
+          throw new Error('Unexpected list of media');
+        }
 
         this.media = patch ? this.media.concat(media.hits) : media.hits;
         this.canLoadMore = media.load_more;
         this.nextCursor = media.next_cursor;
+        this.loadError = null;
         this.loading = false;
       } catch (err) {
-        //user aborted request
-        if (err.code !== 20) {
-          throw err;
+        // The request was aborted by a newer one, which is still loading.
+        if (err.name === 'AbortError' || err.code === 20) {
+          return;
         }
+
+        // What is already listed stays when loading more of it fails.
+        if (!patch) {
+          this.media = [];
+          this.canLoadMore = false;
+        }
+        this.loadError = this.config.translations.browse_error || 'Loading the media failed. Try again.';
+        this.loading = false;
       }
     },
     handleLoadMore() {

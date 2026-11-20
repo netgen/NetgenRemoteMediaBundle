@@ -159,6 +159,7 @@ export default {
         noChildren: t.upload_folder_select_no_children || 'No subfolders',
         noOptions: t.upload_folder_select_no_options || 'No folders',
         noResults: t.upload_folder_select_no_results || 'No folders found',
+        loadFailed: t.upload_folder_select_load_failed || 'Loading the folders failed.',
         retry: t.upload_folder_select_retry || 'Retry?',
         retryTitle: t.upload_folder_select_retry_title || 'Click to retry',
         clear: t.upload_folder_select_clear || 'Clear the folder',
@@ -273,8 +274,24 @@ export default {
         folder: node.id === FOLDER_ROOT || node.id === '(root)' ? '' : node.id,
       };
 
-      const response = await fetch(this.config.paths.load_folders + '?' + encodeQueryData(query));
-      const subfolders = await response.json();
+      let subfolders;
+      try {
+        const response = await fetch(this.config.paths.load_folders + '?' + encodeQueryData(query));
+        if (!response.ok) {
+          throw new Error(`Loading the folders failed with status ${response.status}`);
+        }
+
+        // Fails for a body which is not JSON, eg. the HTML of an error page.
+        subfolders = await response.json();
+        if (!Array.isArray(subfolders)) {
+          throw new Error('Unexpected list of folders');
+        }
+      } catch (error) {
+        // The treeselect shows the message with a link which loads the folders again.
+        data.callback(new Error(this.treeselectTexts.loadFailed));
+
+        return;
+      }
 
       // Transform subfolders to include children property for lazy loading
       const folderNodes = subfolders.map(folder => ({

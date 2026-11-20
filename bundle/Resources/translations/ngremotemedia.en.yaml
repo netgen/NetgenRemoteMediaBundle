@@ -48,6 +48,7 @@ ngrm:
                 size: 'Size'
             browse:
                 title: 'Select media'
+                error: 'Loading the media failed. Try again.'
                 facets:
                     select_type: 'Select type'
                     loading_types: 'Loading types...'
@@ -94,6 +95,7 @@ ngrm:
                     no_children: 'No subfolders'
                     no_options: 'No folders'
                     no_results: 'No folders found'
+                    load_failed: 'Loading the folders failed.'
                     retry: 'Retry?'
                     retry_title: 'Click to retry'
                     clear: 'Clear the folder'
