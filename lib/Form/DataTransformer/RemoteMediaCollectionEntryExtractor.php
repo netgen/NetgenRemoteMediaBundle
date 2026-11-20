@@ -36,7 +36,10 @@ final class RemoteMediaCollectionEntryExtractor
     /**
      * Entries without a remote ID are skipped. Of the entries repeating a
      * location ID only the first one is kept, as a location can be in the
-     * collection only once.
+     * collection only once. An entry without a location ID adds a resource to
+     * the collection, and is kept only if no other entry before it, and no
+     * entry with a location ID, has the same remote ID: the interface doesn't
+     * let a resource be added twice either.
      *
      * @return array<int, array<string, mixed>>
      *
@@ -52,7 +55,7 @@ final class RemoteMediaCollectionEntryExtractor
             }
         }
 
-        return self::removeRepeatedLocations($entries);
+        return self::removeRepeatedEntries($entries);
     }
 
     /**
@@ -82,7 +85,7 @@ final class RemoteMediaCollectionEntryExtractor
             }
         }
 
-        return self::removeRepeatedLocations($entries);
+        return self::removeRepeatedEntries($entries);
     }
 
     /**
@@ -149,11 +152,17 @@ final class RemoteMediaCollectionEntryExtractor
      *
      * @return array<int, array<string, mixed>>
      */
-    private static function removeRepeatedLocations(array $entries): array
+    private static function removeRepeatedEntries(array $entries): array
     {
         $seenLocationIds = [];
-        $uniqueEntries = [];
+        $seenRemoteIds = [];
+        foreach ($entries as $entry) {
+            if ($entry['locationId'] !== null) {
+                $seenRemoteIds[$entry['remoteId']] = true;
+            }
+        }
 
+        $uniqueEntries = [];
         foreach ($entries as $entry) {
             $locationId = $entry['locationId'];
             if ($locationId !== null) {
@@ -162,8 +171,16 @@ final class RemoteMediaCollectionEntryExtractor
                 }
 
                 $seenLocationIds[$locationId] = true;
+                $uniqueEntries[] = $entry;
+
+                continue;
             }
 
+            if (array_key_exists($entry['remoteId'], $seenRemoteIds)) {
+                continue;
+            }
+
+            $seenRemoteIds[$entry['remoteId']] = true;
             $uniqueEntries[] = $entry;
         }
 

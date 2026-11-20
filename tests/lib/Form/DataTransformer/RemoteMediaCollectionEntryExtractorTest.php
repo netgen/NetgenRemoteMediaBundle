@@ -123,15 +123,54 @@ final class RemoteMediaCollectionEntryExtractorTest extends TestCase
             ['locationId' => 6, 'remoteId' => 'r1', 'caption' => 'first'],
             ['locationId' => 7, 'remoteId' => 'r2'],
             ['locationId' => '6', 'remoteId' => 'r1', 'caption' => 'repeated'],
-            ['locationId' => null, 'remoteId' => 'r1', 'caption' => 'new location of the same resource'],
-            ['locationId' => '', 'remoteId' => 'r1', 'caption' => 'another new location'],
         ]));
 
-        self::assertSame([6, 7, null, null], array_column($entries, 'locationId'));
+        self::assertSame([6, 7], array_column($entries, 'locationId'));
+        self::assertSame(['first', null], array_column($entries, 'caption'));
+    }
+
+    /**
+     * The interface doesn't let the same resource be added to a field twice,
+     * so a new entry repeating a resource of the payload is left out.
+     */
+    public function testFromPayloadKeepsOnlyOneNewEntryOfAResource(): void
+    {
+        $entries = RemoteMediaCollectionEntryExtractor::fromPayload(json_encode([
+            ['remoteId' => 'r1', 'caption' => 'new, r1 has a location further down'],
+            ['locationId' => 6, 'remoteId' => 'r1', 'caption' => 'location of r1'],
+            ['locationId' => null, 'remoteId' => 'r1', 'caption' => 'new, r1 has a location'],
+            ['remoteId' => 'r2', 'caption' => 'first new entry of r2'],
+            ['locationId' => '', 'remoteId' => 'r2', 'caption' => 'second new entry of r2'],
+            ['remoteId' => 'r3', 'caption' => 'only entry of r3'],
+        ]));
+
         self::assertSame(
-            ['first', null, 'new location of the same resource', 'another new location'],
+            ['location of r1', 'first new entry of r2', 'only entry of r3'],
             array_column($entries, 'caption'),
         );
+    }
+
+    /**
+     * Two stored locations of the same resource (eg. from before the interface
+     * prevented it) are both kept.
+     */
+    public function testFromPayloadKeepsStoredLocationsOfTheSameResource(): void
+    {
+        $entries = RemoteMediaCollectionEntryExtractor::fromPayload(json_encode([
+            ['locationId' => 6, 'remoteId' => 'r1'],
+            ['locationId' => 7, 'remoteId' => 'r1'],
+        ]));
+
+        self::assertSame([6, 7], array_column($entries, 'locationId'));
+    }
+
+    #[DataProvider('acceptedEntryDataProvider')]
+    public function testFromPayloadAcceptsEntry(array $entry, string $field, mixed $expectedValue): void
+    {
+        $entries = RemoteMediaCollectionEntryExtractor::fromPayload(json_encode([$entry]));
+
+        self::assertCount(1, $entries);
+        self::assertSame($expectedValue, $entries[0][$field]);
     }
 
     #[DataProvider('invalidPayloadDataProvider')]
@@ -191,9 +230,80 @@ final class RemoteMediaCollectionEntryExtractorTest extends TestCase
         ];
     }
 
+    public static function acceptedEntryDataProvider(): iterable
+    {
+        return [
+            'location ID as a numeric string' => [
+                ['remoteId' => 'r1', 'locationId' => '12'],
+                'locationId',
+                12,
+            ],
+            'location ID as an empty string' => [
+                ['remoteId' => 'r1', 'locationId' => ''],
+                'locationId',
+                null,
+            ],
+            'missing crop settings' => [
+                ['remoteId' => 'r1'],
+                'cropSettings',
+                '{}',
+            ],
+            'empty crop settings' => [
+                ['remoteId' => 'r1', 'cropSettings' => ''],
+                'cropSettings',
+                '{}',
+            ],
+            // Twig prints an empty array of crop settings as a list.
+            'crop settings as an empty list' => [
+                ['remoteId' => 'r1', 'cropSettings' => '[]'],
+                'cropSettings',
+                '[]',
+            ],
+            // Anything but the coordinates of a variation is ignored when the crop settings are resolved.
+            'crop settings as a list' => [
+                ['remoteId' => 'r1', 'cropSettings' => '[1,2]'],
+                'cropSettings',
+                '[1,2]',
+            ],
+            'variation which is not an object' => [
+                ['remoteId' => 'r1', 'cropSettings' => '{"hero":"wide","small":{"x":1,"y":2,"w":3,"h":4}}'],
+                'cropSettings',
+                '{"hero":"wide","small":{"x":1,"y":2,"w":3,"h":4}}',
+            ],
+        ];
+    }
+
     public static function invalidEntryDataProvider(): iterable
     {
         return [
+            'location ID is negative' => [
+                ['remoteId' => 'r1', 'locationId' => -6],
+                'The "locationId" field of a remote media collection entry must be a positive integer, int given',
+            ],
+            'location ID is a negative numeric string' => [
+                ['remoteId' => 'r1', 'locationId' => '-6'],
+                'The "locationId" field of a remote media collection entry must be a positive integer, string given',
+            ],
+            'location ID is a float' => [
+                ['remoteId' => 'r1', 'locationId' => 6.5],
+                'The "locationId" field of a remote media collection entry must be a positive integer, float given',
+            ],
+            'location ID is a float string' => [
+                ['remoteId' => 'r1', 'locationId' => '6.0'],
+                'The "locationId" field of a remote media collection entry must be a positive integer, string given',
+            ],
+            'location ID is a zero string' => [
+                ['remoteId' => 'r1', 'locationId' => '0'],
+                'The "locationId" field of a remote media collection entry must be a positive integer, int given',
+            ],
+            'crop coordinate is a float' => [
+                ['remoteId' => 'r1', 'cropSettings' => '{"hero":{"x":1.5,"y":2,"w":3,"h":4}}'],
+                'The "cropSettings" field of a remote media collection entry must be a JSON string with integer crop coordinates, float given',
+            ],
+            'crop settings are a JSON scalar' => [
+                ['remoteId' => 'r1', 'cropSettings' => '5'],
+                'The "cropSettings" field of a remote media collection entry must be a JSON string holding an object, int given',
+            ],
             'entry is a string' => [
                 'r1',
                 'entry must be a JSON object, string given',
