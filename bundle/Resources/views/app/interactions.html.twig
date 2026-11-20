@@ -80,6 +80,9 @@
         }}) %}
     {% endfor %}
 
+    {# The interface loads an empty alt text or caption as an empty string, so the loaded values are given the same way. #}
+    {% set loaded_value = loaded_values[loop.index0] ?? null %}
+
     {% set selected_resources = selected_resources|merge([{
         'id': location.remoteResource.remoteId ? location.remoteResource.remoteId : '',
         'locationId': location.id ? location.id : '',
@@ -100,7 +103,11 @@
         'height': location.remoteResource.metadata.height is defined ? location.remoteResource.metadata.height : 0,
         'width': location.remoteResource.metadata.width is defined ? location.remoteResource.metadata.width : 0,
         'source': location.source ? location.source : location_source,
-    }|merge((loaded_values[loop.index0] ?? null) ? {'loaded': loaded_values[loop.index0]} : {})]) %}
+    }|merge(loaded_value ? {'loaded': {
+        'altText': loaded_value.altText ?? '',
+        'caption': loaded_value.caption ?? '',
+        'tags': loaded_value.tags ?? [],
+    }} : {})]) %}
 {% endfor %}
 
 {% set first_resource = selected_resources|length > 0 ? selected_resources|first : null %}
@@ -127,7 +134,9 @@
     'uploadedResources': []
 } %}
 
-{% set encoded_selected_image = selected_image|json_encode %}
+{# Crop settings are an object for the interface, but an empty array is encoded as a list. The quotes
+   of a string value are escaped in JSON, so only the key of empty crop settings can match. #}
+{% set encoded_selected_image = selected_image|json_encode|replace({'"variations":[]': '"variations":{}'}) %}
 
 <div
     class="ngremotemedia-container"

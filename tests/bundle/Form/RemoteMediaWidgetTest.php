@@ -216,6 +216,86 @@ final class RemoteMediaWidgetTest extends TestCase
         self::assertSame(['hero' => ['x' => 9, 'y' => 8, 'w' => 70, 'h' => 60]], $resources[1]['variations']);
     }
 
+    /**
+     * An empty PHP array is a JSON list, but the interface reads the crop settings as an object.
+     */
+    public function testWidgetRendersEmptyCropSettingsAsObject(): void
+    {
+        $form = $this->formFactory->createNamed('gallery', RemoteMediaType::class, new ArrayCollection($this->locations));
+
+        $selectedImage = self::container($this->renderWidget($form))->getAttribute('v-init:selected-image');
+
+        self::assertStringContainsString('"variations":{"hero":{"x":1,"y":2,"w":300,"h":200}}', $selectedImage);
+        self::assertStringContainsString('"variations":{}', $selectedImage);
+        self::assertStringNotContainsString('"variations":[]', $selectedImage);
+
+        $emptyForm = $this->formFactory->createNamed('gallery', RemoteMediaType::class);
+
+        self::assertStringContainsString(
+            '"variations":{}',
+            self::container($this->renderWidget($emptyForm))->getAttribute('v-init:selected-image'),
+        );
+    }
+
+    public function testWidgetRendersResourceNamedLikeTheEmptyCropSettingsUntouched(): void
+    {
+        $location = new RemoteResourceLocation(
+            new RemoteResource(
+                remoteId: 'upload|image|"variations":[].jpg',
+                type: RemoteResource::TYPE_IMAGE,
+                url: 'https://example.test/odd.jpg',
+                md5: 'md5',
+                name: '"variations":[]',
+            ),
+            id: 9,
+        );
+
+        $form = $this->formFactory->createNamed('gallery', RemoteMediaType::class, new ArrayCollection([$location]));
+
+        $resources = json_decode(self::container($this->renderWidget($form))->getAttribute('v-init:selected-image'), true)['uploadedResources'];
+
+        self::assertSame('upload|image|"variations":[].jpg', $resources[0]['id']);
+        self::assertSame('"variations":[]', $resources[0]['name']);
+    }
+
+    /**
+     * The widget loads an empty alt text or caption as an empty string. The
+     * loaded values of a submission shown again must not differ from that,
+     * the interface would send them back as changed.
+     */
+    public function testWidgetAfterRejectedSubmissionRendersEmptyLoadedValuesAsEmptyStrings(): void
+    {
+        $form = $this->formFactory->createNamed('gallery', RemoteMediaType::class, new ArrayCollection($this->locations), [
+            'upload_limit' => 1,
+        ]);
+
+        $form->submit([
+            'collectionPayload' => json_encode([
+                [
+                    'locationId' => 6,
+                    'remoteId' => 'upload|image|6.jpg',
+                    'altText' => '',
+                    'caption' => 'Edited caption',
+                    'loaded' => ['altText' => '', 'caption' => '', 'tags' => []],
+                ],
+                [
+                    'locationId' => 7,
+                    'remoteId' => 'upload|image|7.jpg',
+                    'loaded' => ['altText' => 'Loaded alt', 'caption' => '', 'tags' => ['one']],
+                ],
+            ]),
+        ]);
+
+        self::assertFalse($form->isValid());
+
+        $resources = json_decode(self::container($this->renderWidget($form))->getAttribute('v-init:selected-image'), true)['uploadedResources'];
+
+        self::assertSame(['altText' => '', 'caption' => '', 'tags' => []], $resources[0]['loaded']);
+        self::assertSame('', $resources[0]['alternateText']);
+        self::assertSame('Edited caption', $resources[0]['caption']);
+        self::assertSame(['altText' => 'Loaded alt', 'caption' => '', 'tags' => ['one']], $resources[1]['loaded']);
+    }
+
     private function createTwig(): Environment
     {
         $loader = new FilesystemLoader();
