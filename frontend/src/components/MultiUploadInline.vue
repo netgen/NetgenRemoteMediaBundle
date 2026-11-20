@@ -704,7 +704,7 @@ export default {
 
           return this.config.folderScopedUploads && folder && this.t.upload_error_existing_resource_in_folder
             ? this.t.upload_error_existing_resource_in_folder.replace('%folder%', folder)
-            : this.t.upload_error_existing_resource;
+            : (this.t.upload_error_existing_resource || 'Different resource with same name already exists! Rename it, use overwrite or use existing resource:');
         }
 
         return this.serverErrorMessage(error.response)
@@ -789,7 +789,8 @@ export default {
         if (allowedTypes.length > 0 && allowedTypes.indexOf(response.data.type) === -1) {
           fileData.status = 'error';
           fileData.progress = 0;
-          fileData.error = this.t.upload_error_unsupported_resource_type + allowedTypes.join(', ');
+          fileData.error = (this.t.upload_error_unsupported_resource_type || "Resource has been uploaded but its type is not supported so it can't be used here! Supported types: ")
+            + allowedTypes.join(', ');
           return null;
         }
 
