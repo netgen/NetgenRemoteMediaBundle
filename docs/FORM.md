@@ -268,6 +268,13 @@ class MyFormType extends AbstractType
 
 This will show only protected files in folder `media/products/files` and you will be able to upload only to this folder. The field accepts one file, and `files` is a to-many relation as in the entity example above.
 
+## Uploading files in the form
+
+Files are uploaded in the upload panel below the field, one after the other, before the form is saved. Some details:
+
+* A file which is uploading can be removed from the panel. That cancels its upload and nothing of it is added to the field. If the server already received the whole file, the file can still end up on the remote, it's only not used.
+* An upload is cancelled with a timeout message when nothing was sent for 3 minutes. Once the browser has sent the whole file, the panel waits for the response of the server for up to 30 minutes, because the server is still passing the file on to the remote and there is no progress to watch. Make sure the timeouts of your web server and PHP (`max_execution_time`, proxy read timeouts) allow the uploads you expect.
+
 ## Add CSS and JS files for the interface
 
 Form field uses a custom interface implemented in Vue.js, so we need to include Javascript and CSS files needed for the interface. Ideally you want to include this only when you need it (eg. on create/edit pages for the entity where you have Remote Resource field).

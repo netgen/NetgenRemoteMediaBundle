@@ -160,6 +160,11 @@ import axios from "axios";
 // An upload is cancelled when nothing happens for this long: no upload progress
 // and no response. A slow but moving upload of a big file is never cut off.
 const UPLOAD_IDLE_TIMEOUT_MS = 180000;
+// Once the browser has sent the whole file there is no more progress to watch,
+// while the server still passes the file on to the remote. That can take long
+// for a big file, so the response gets much more time. A cancelled request
+// would not stop the server anyway, and the retry would find the file there.
+const UPLOAD_RESPONSE_TIMEOUT_MS = 1800000;
 const UPLOAD_TIMEOUT_REASON = 'ngrm-upload-timeout';
 const UPLOAD_DESTROYED_REASON = 'ngrm-upload-destroyed';
 const UPLOAD_REMOVED_REASON = 'ngrm-upload-removed';
@@ -718,9 +723,9 @@ export default {
       this.cancelSources.add(cancelSource);
       this.cancelSourcesByFileId.set(fileData.id, cancelSource);
       let idleTimer = null;
-      const restartIdleTimer = () => {
+      const restartIdleTimer = (timeout = UPLOAD_IDLE_TIMEOUT_MS) => {
         clearTimeout(idleTimer);
-        idleTimer = setTimeout(() => cancelSource.cancel(UPLOAD_TIMEOUT_REASON), UPLOAD_IDLE_TIMEOUT_MS);
+        idleTimer = setTimeout(() => cancelSource.cancel(UPLOAD_TIMEOUT_REASON), timeout);
       };
 
       try {
@@ -743,7 +748,8 @@ export default {
           cancelToken: cancelSource.token,
           headers: { Accept: 'application/json' },
           onUploadProgress: (progressEvent) => {
-            restartIdleTimer();
+            const allSent = progressEvent.total > 0 && progressEvent.loaded >= progressEvent.total;
+            restartIdleTimer(allSent ? UPLOAD_RESPONSE_TIMEOUT_MS : UPLOAD_IDLE_TIMEOUT_MS);
             fileData.progress = progressEvent.total
               ? Math.min(100, Math.round((progressEvent.loaded * 100) / progressEvent.total))
               : 0;
