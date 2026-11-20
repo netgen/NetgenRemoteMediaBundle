@@ -365,7 +365,7 @@ final class RemoteMediaCollectionTransformerTest extends AbstractTestCase
             self::fail('The collection over the upload limit was accepted.');
         } catch (TransformationFailedException $exception) {
             self::assertSame('ngrm.form.upload_limit_exceeded', $exception->getInvalidMessage());
-            self::assertSame(['{{ count }}' => '3', '{{ limit }}' => '2'], $exception->getInvalidMessageParameters());
+            self::assertSame(['{{ count }}' => '3', '{{ limit }}' => '2', '{{ excess }}' => '1'], $exception->getInvalidMessageParameters());
         }
     }
 

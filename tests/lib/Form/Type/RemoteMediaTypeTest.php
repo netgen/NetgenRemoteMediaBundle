@@ -582,6 +582,52 @@ final class RemoteMediaTypeTest extends TypeTestCase
         self::assertCount(0, $parentForm->getErrors());
     }
 
+    /**
+     * A field can hold more locations than its limit, eg. when the limit was
+     * lowered later. Nothing is dropped silently: every submission is rejected
+     * until the editor removes the surplus, also one without the payload, as
+     * that submits the stored value.
+     */
+    #[DataProvider('storedOverLimitSubmissionDataProvider')]
+    public function testFieldStoredOverTheLimitIsRejectedUntilTrimmed(mixed $submittedData): void
+    {
+        $locations = $this->storeGallery();
+
+        $this->providerMock
+            ->expects(self::never())
+            ->method('updateOnRemote');
+
+        $form = $this->factory->create(RemoteMediaType::class, new ArrayCollection($locations), ['upload_limit' => 1]);
+
+        // The stored locations are all shown, so the editor can pick what to remove.
+        self::assertSame($locations, $form->createView()->vars['remote_media_locations']);
+
+        $form->submit($submittedData);
+
+        self::assertFalse($form->isValid());
+        self::assertSame(
+            ['Too many files selected (3). The maximum allowed is 1, remove at least 2.'],
+            self::errorMessages($form),
+        );
+        self::assertCount(3, $form->createView()->vars['remote_media_locations']);
+    }
+
+    public function testFieldStoredOverTheLimitIsAcceptedOnceTrimmed(): void
+    {
+        $locations = $this->storeGallery();
+
+        $form = $this->factory->create(RemoteMediaType::class, new ArrayCollection($locations), ['upload_limit' => 1]);
+
+        $form->submit([
+            'collectionPayload' => json_encode([
+                ['locationId' => 7, 'remoteId' => 'upload|image|7.jpg'],
+            ]),
+        ]);
+
+        self::assertTrue($form->isValid());
+        self::assertSame([$locations[1]], $form->getData()->toArray());
+    }
+
     public function testBuildViewAfterRejectedSubmissionShowsWhatWasSubmitted(): void
     {
         $locations = $this->storeGallery();
@@ -1010,12 +1056,27 @@ final class RemoteMediaTypeTest extends TypeTestCase
         ];
     }
 
+    public static function storedOverLimitSubmissionDataProvider(): iterable
+    {
+        return [
+            'stored value submitted as it is' => [
+                ['collectionPayload' => json_encode([
+                    ['locationId' => 6, 'remoteId' => 'upload|image|6.jpg'],
+                    ['locationId' => 7, 'remoteId' => 'upload|image|7.jpg'],
+                    ['locationId' => 8, 'remoteId' => 'upload|image|8.jpg'],
+                ])],
+            ],
+            'no payload' => [[]],
+            'field not submitted at all' => [null],
+        ];
+    }
+
     public static function limitExceededMessageDataProvider(): iterable
     {
         return [
-            ['en', 'Too many files selected (3). The maximum allowed is 2.'],
-            ['hr', 'Odabrano je previše datoteka (3). Najveći dopušteni broj je 2.'],
-            ['no', 'For mange filer er valgt (3). Maksimalt tillatt antall er 2.'],
+            ['en', 'Too many files selected (3). The maximum allowed is 2, remove at least 1.'],
+            ['hr', 'Odabrano je previše datoteka (3). Najveći dopušteni broj je 2, uklonite barem 1.'],
+            ['no', 'For mange filer er valgt (3). Maksimalt tillatt antall er 2, fjern minst 1.'],
         ];
     }
 

@@ -134,7 +134,11 @@ final class RemoteMediaCollectionTransformer implements DataTransformerInterface
                 0,
                 null,
                 self::LIMIT_EXCEEDED_MESSAGE,
-                ['{{ count }}' => (string) count($entries), '{{ limit }}' => (string) $this->uploadLimit],
+                [
+                    '{{ count }}' => (string) count($entries),
+                    '{{ limit }}' => (string) $this->uploadLimit,
+                    '{{ excess }}' => (string) (count($entries) - $this->uploadLimit),
+                ],
             );
         }
 

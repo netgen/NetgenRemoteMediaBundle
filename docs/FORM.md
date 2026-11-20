@@ -194,6 +194,8 @@ The field data is always a Doctrine `ArrayCollection` of `RemoteResourceLocation
 
 The limit changes the interface: with `'upload_limit' => 1`, the picker selects one resource and a new upload or selection replaces the current one. The limit is also checked on the server. If a submission contains more resources than the limit, the form is invalid and shows the `ngrm.form.upload_limit_exceeded` message from the `validators` translation domain.
 
+The message says how many resources have to be removed. A field can already hold more resources than its limit, for example when the limit was lowered later. The interface then shows all of them and nothing is removed automatically, but the form can't be saved until the editor removes the surplus. A submission without `collectionPayload` is rejected as well in that case, because it submits the stored value.
+
 #### How the field is submitted
 
 The widget submits the whole selection as one hidden JSON field, `collectionPayload`. It's a list of objects, one per resource, in the chosen order:
@@ -210,7 +212,7 @@ The widget submits the whole selection as one hidden JSON field, `collectionPayl
 * `altText`, `caption` and `tags` are the values of the resource in the cloud. If they differ from the stored ones, the resource is updated in the cloud. An empty or missing `altText`, `caption`, `altTextOverride` or `captionOverride` is stored as `null`, so code which submits the field must send the current `altText`, `caption` and `tags` to keep them. Missing `tags` are read as an empty list.
 * `loaded` holds the `altText`, `caption` and `tags` the widget loaded, before the editor changed them. If it's sent, only the values which differ from it are written, the others keep the current value of the resource. That's needed when the same resource is in several fields of one form: each field submits the values, and a field the editor didn't touch would otherwise undo a change made in another one. The widget always sends it.
 * If the same `locationId` is sent twice, only the first entry is used.
-* If `collectionPayload` is not submitted at all (eg. the widget didn't load), the field keeps its current value. Only an empty list, `[]`, clears the field.
+* If `collectionPayload` is not submitted at all (eg. the widget didn't load), the field keeps its current value. Only an empty list, `[]`, clears the field. The kept value is still checked against `upload_limit`.
 * The form theme renders `collectionPayload` with the current value, so a form submitted without the widget doesn't change the field.
 * After an invalid submission, the widget shows the submitted selection again, not the stored one. Only resources stored locally are shown: one picked in the media browser and not saved yet is left out.
 

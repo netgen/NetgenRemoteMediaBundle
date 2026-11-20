@@ -25,7 +25,7 @@
 * `position` on `RemoteResourceLocation` (`getPosition()` and `setPosition()`), the form sets it to the index of the location in the collection, use `#[ORM\OrderBy(['position' => 'ASC'])]` to load the collection in that order
 * Doctrine migration `Version040000` which adds the `position` column to `ngrm_remote_resource_location`
 * `ngrm_vue_translations()` TWIG function which returns the translated labels of the interface, the templates and the `/configuration` endpoint build the labels from the same list
-* `validators` translation domain with the `ngrm.form.upload_limit_exceeded` message (en, hr and no)
+* `validators` translation domain with the `ngrm.form.upload_limit_exceeded` message (en, hr and no), it says how many resources are over the limit (`{{ excess }}`)
 * `config` in the `detail` of the `ngrm-change` browser event, and `selectedImage.uploadedResources` with all resources of the field
 * the form blocks the submit while files are waiting to be uploaded or uploading, and dispatches the `ngrm-submit-blocked` browser event
 * `loaded` in the `collectionPayload` entries, the alt text, caption and tags the widget loaded, `RemoteMediaType` writes to the cloud only the values which differ from them, so the same resource in several fields of one form doesn't lose a change made in one of them
