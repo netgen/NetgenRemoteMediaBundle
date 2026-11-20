@@ -88,9 +88,11 @@
 <script>
 import prettyBytes from "pretty-bytes";
 import { fileIconClass } from "../utility/fileIcons";
+import brokenImages from "../utility/brokenImages";
 
 export default {
   name: "MediaGallery",
+  mixins: [brokenImages],
   props: {
     translations: Object,
     media: Array,
@@ -125,7 +127,6 @@ export default {
   data() {
     return {
       selectedItems: [],
-      brokenPreviews: [],
       notice: null,
       noticeTimer: null,
     };
@@ -177,11 +178,11 @@ export default {
     hasPreviewImage(item) {
       return (item.type === "image" || item.type === "video")
         && this.getPreviewImageUrl(item) !== ""
-        && !this.brokenPreviews.includes(this.getPreviewImageUrl(item));
+        && !this.isBrokenImageUrl(this.getPreviewImageUrl(item));
     },
     // Eg. a format the browser can't show: the file icon takes the place of the broken image.
     handlePreviewImageError(item) {
-      this.brokenPreviews.push(this.getPreviewImageUrl(item));
+      this.markBrokenImageUrl(this.getPreviewImageUrl(item));
     },
     fileIconClass,
     isAdded(remoteId) {

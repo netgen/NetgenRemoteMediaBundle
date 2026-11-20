@@ -319,11 +319,13 @@
 <script>
 import { formatByteSize } from "../utility/utility";
 import { fileIconClass } from "../utility/fileIcons";
+import brokenImages from "../utility/brokenImages";
 import vSelect from "vue-select";
 import draggable from "vuedraggable";
 
 export default {
   name: "Preview",
+  mixins: [brokenImages],
   created() {
     // Not reactive: only kept to enable the inputs again when the widget is destroyed.
     this.serverRenderedPayloadInputs = [];
@@ -340,7 +342,6 @@ export default {
   data() {
     return {
       allTags: [],
-      brokenImages: [],
       compactView: false,
     };
   },
@@ -440,7 +441,7 @@ export default {
       if (!resource.url || !resource.previewUrl || resource.url === resource.previewUrl || event.target.dataset.originalFallback === "1") {
         // Neither the preview nor the original can be shown, eg. a format the
         // browser doesn't know. The file icon takes the place of the broken image.
-        this.brokenImages.push(this.getResourceImageUrl(resource));
+        this.markBrokenImageUrl(this.getResourceImageUrl(resource));
         return;
       }
 
@@ -448,7 +449,7 @@ export default {
       event.target.src = resource.url;
     },
     isBrokenImage(resource) {
-      return this.brokenImages.includes(this.getResourceImageUrl(resource));
+      return this.isBrokenImageUrl(this.getResourceImageUrl(resource));
     },
     fileIconClass,
     getInputId(fieldKey, index) {
