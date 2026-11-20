@@ -7,6 +7,7 @@ namespace Netgen\RemoteMedia\Tests\Service;
 use Netgen\RemoteMedia\API\ProviderInterface;
 use Netgen\RemoteMedia\API\Values\CropSettings;
 use Netgen\RemoteMedia\API\Values\RemoteResource;
+use Netgen\RemoteMedia\API\Values\RemoteResourceLocation;
 use Netgen\RemoteMedia\Exception\RemoteResourceNotFoundException;
 use Netgen\RemoteMedia\Service\RemoteResourceService;
 use Netgen\RemoteMedia\Tests\AbstractTestCase;
@@ -120,6 +121,98 @@ final class RemoteResourceServiceTest extends AbstractTestCase
         self::assertSame('New alt', $resource->getAltText());
         self::assertSame('New caption', $resource->getCaption());
         self::assertSame([], $resource->getTags());
+    }
+
+    #[DataProvider('persistDataProvider')]
+    public function testHandleLocationUpdateSetsTheLocationValues(bool $persist): void
+    {
+        $location = new RemoteResourceLocation(
+            remoteResource: self::createResource(),
+            source: 'old_source',
+            cropSettings: [new CropSettings('old', 1, 2, 3, 4)],
+            watermarkText: 'Old watermark',
+            altTextOverride: 'Old local alt',
+            captionOverride: 'Old local caption',
+        );
+
+        $this->providerMock
+            ->expects($persist ? self::once() : self::never())
+            ->method('storeLocation')
+            ->with($location);
+
+        $this->providerMock
+            ->expects(self::never())
+            ->method('updateOnRemote');
+
+        $this->service->handleLocationUpdate(
+            $location,
+            [
+                'source' => 'new_source',
+                'watermarkText' => 'New watermark',
+                'altTextOverride' => 'New local alt',
+                'captionOverride' => 'New local caption',
+                'cropSettings' => json_encode(['hero' => ['x' => 10, 'y' => 20, 'w' => 300, 'h' => 400]]),
+                // Values of the resource are not the location's to change.
+                'altText' => 'New alt',
+            ],
+            $persist,
+        );
+
+        self::assertSame('new_source', $location->getSource());
+        self::assertSame('New watermark', $location->getWatermarkText());
+        self::assertSame('New local alt', $location->getAltTextOverride());
+        self::assertSame('New local caption', $location->getCaptionOverride());
+        self::assertCount(1, $location->getCropSettings());
+        self::assertCropSettingsSame(new CropSettings('hero', 10, 20, 300, 400), $location->getCropSettings()[0]);
+        self::assertSame('Old alt', $location->getRemoteResource()->getAltText());
+    }
+
+    public function testHandleLocationUpdateClearsTheValuesMissingInTheData(): void
+    {
+        $location = new RemoteResourceLocation(
+            remoteResource: self::createResource(),
+            source: 'old_source',
+            cropSettings: [new CropSettings('old', 1, 2, 3, 4)],
+            watermarkText: 'Old watermark',
+            altTextOverride: 'Old local alt',
+            captionOverride: 'Old local caption',
+        );
+
+        $this->providerMock
+            ->expects(self::never())
+            ->method('storeLocation');
+
+        $this->service->handleLocationUpdate($location, []);
+
+        self::assertNull($location->getSource());
+        self::assertNull($location->getWatermarkText());
+        self::assertNull($location->getAltTextOverride());
+        self::assertNull($location->getCaptionOverride());
+        self::assertSame([], $location->getCropSettings());
+    }
+
+    public function testLogMissingResourceLogsAWarningWithTheRemoteId(): void
+    {
+        $this->loggerMock
+            ->expects(self::once())
+            ->method('warning')
+            ->with(
+                self::stringContains('exists neither locally nor on the remote'),
+                ['remoteId' => 'upload|image|missing.jpg'],
+            );
+
+        $this->service->logMissingResource('upload|image|missing.jpg');
+    }
+
+    public function testServiceWorksWithoutALogger(): void
+    {
+        $service = new RemoteResourceService($this->providerMock);
+
+        $this->loggerMock
+            ->expects(self::never())
+            ->method('warning');
+
+        $service->logMissingResource('upload|image|missing.jpg');
     }
 
     public function testResolveCropSettingsSkipsUnsetCropSizes(): void

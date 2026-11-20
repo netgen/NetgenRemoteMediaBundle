@@ -989,6 +989,31 @@ final class RemoteMediaTypeTest extends TypeTestCase
         self::assertCount(1, $data->getImages());
     }
 
+    #[DataProvider('unreadableSubmissionDataProvider')]
+    public function testFieldWithUnreadableSubmissionIsInvalidAndNotEmpty(mixed $submittedData): void
+    {
+        $form = $this->factory->create(RemoteMediaType::class);
+
+        $form->submit($submittedData);
+
+        self::assertFalse($form->isValid());
+        self::assertFalse($form->isEmpty());
+    }
+
+    public function testSubmittingAScalarForTheFieldKeepsTheStoredLocations(): void
+    {
+        $locations = $this->storeGallery();
+
+        $form = $this->factory->create(RemoteMediaType::class, new ArrayCollection($locations));
+
+        // Not an array, so there is no payload to read or to fill in.
+        $form->submit('upload|image|6.jpg');
+
+        self::assertFalse($form->isValid());
+        self::assertSame([0, 1, 2], array_map(static fn (RemoteResourceLocation $location): ?int => $location->getPosition(), $locations));
+        self::assertSame(0, $this->loadFromRemoteCalls);
+    }
+
     public function testBlockPrefix(): void
     {
         self::assertContains('remote_media', $this->factory->create(RemoteMediaType::class)->createView()->vars['block_prefixes']);
@@ -999,6 +1024,14 @@ final class RemoteMediaTypeTest extends TypeTestCase
         return [
             'no data' => [null],
             'empty collection' => [new ArrayCollection()],
+        ];
+    }
+
+    public static function unreadableSubmissionDataProvider(): iterable
+    {
+        return [
+            'malformed JSON' => [['collectionPayload' => '{"remoteId":']],
+            'JSON object' => [['collectionPayload' => '{"remoteId":"upload|image|6.jpg"}']],
         ];
     }
 
