@@ -105,7 +105,7 @@
       :visibilities="visibilities"
       :over-limit-ids="overLimitIds"
       :batch-uploading="uploading"
-      :uploads-disabled="facetsLoading"
+      :uploads-disabled="!facetsReady"
       @update-file="handleFileUpdate"
       @remove-file="handleFileRemove"
       @upload-single="uploadRow"
@@ -201,11 +201,12 @@ export default {
       type: String,
       default: ''
     },
-    // The visibilities are loaded when the first file is added. Nothing is
-    // uploaded until they are known, a file would go up with the wrong one.
-    facetsLoading: {
+    // The visibilities are loaded when the first file is added. Nothing is uploaded
+    // until the first answer is there (also a failed one), a file would go up with
+    // the wrong visibility. Later reloads, eg. by the media browser, don't block.
+    facetsReady: {
       type: Boolean,
-      default: false
+      default: true
     }
   },
   components: {
@@ -517,7 +518,7 @@ export default {
       });
     },
     canUpload() {
-      return !this.facetsLoading && !this.isOverLimit && this.files.some(f => f.status === 'pending');
+      return this.facetsReady && !this.isOverLimit && this.files.some(f => f.status === 'pending');
     },
     normalizeFolderValue(folder) {
       if (folder === null || typeof folder === 'undefined' || folder === '(root)' || folder === 'null') {
@@ -595,7 +596,7 @@ export default {
       return this.currentCount + alreadyUploaded < this.uploadLimit;
     },
     async uploadRow(fileData) {
-      if (this.uploading || this.facetsLoading) return;
+      if (this.uploading || !this.facetsReady) return;
 
       if (this.overLimitIds.includes(fileData.id) || !this.hasRoomFor()) {
         this.showLimitReachedNotice();
@@ -605,7 +606,7 @@ export default {
       await this.runUploads([fileData.id]);
     },
     async uploadAll() {
-      if (this.uploading || this.facetsLoading) return;
+      if (this.uploading || !this.facetsReady) return;
 
       await this.runUploads(
         this.files

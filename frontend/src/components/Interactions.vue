@@ -46,7 +46,7 @@
       :current-count="currentFileCount"
       :existing-ids="fieldResourceIds"
       :field-id="fieldId"
-      :facets-loading="facetsLoading"
+      :facets-ready="facetsLoaded"
       @all-uploaded="handleMultiResourcesUploaded"
       @queue-change="queuedUploadCount = $event"
       @facets-needed="ensureFacets"
@@ -103,6 +103,7 @@ import MultiUploadInline from "./MultiUploadInline";
 const CLOUD_VALUES_EVENT = "ngrm-cloud-values-sync";
 const CLOUD_VALUE_FIELDS = ["alternateText", "caption", "tags"];
 const CLOUD_VALUES_CHANGE_DELAY_MS = 500;
+const FACETS_TIMEOUT_MS = 15000;
 
 let resourceUidCounter = 0;
 const nextResourceUid = () => `ngrm-r-${Date.now().toString(36)}-${++resourceUidCounter}`;
@@ -178,6 +179,8 @@ export default {
       visibilities: [],
       facetsLoading: false,
       facetsRequested: false,
+      // Set by the first answer of the facets, also a failed one. Uploads wait for it only.
+      facetsLoaded: false,
       cropTargetIndex: 0,
       limitNotice: null,
       limitNoticeTimer: null,
@@ -513,8 +516,13 @@ export default {
       this.facetsRequested = true;
       this.facetsLoading = true;
 
+      // An endpoint which doesn't answer is given up on, the lists then come from
+      // the configuration of the field, as when the request fails.
+      const abortController = new AbortController();
+      const abortTimer = setTimeout(() => abortController.abort(), FACETS_TIMEOUT_MS);
+
       try {
-        const response = await fetch(this.config.paths.load_facets);
+        const response = await fetch(this.config.paths.load_facets, { signal: abortController.signal });
         const data = await response.json();
 
         this.types = [];
@@ -543,7 +551,9 @@ export default {
         this.tags = this.config.allowedTags.map((id) => ({ id, name: id }));
         this.visibilities = this.config.allowedVisibilities.map((id) => ({ id, name: id }));
       } finally {
+        clearTimeout(abortTimer);
         this.facetsLoading = false;
+        this.facetsLoaded = true;
       }
     },
     async handleBrowseMediaClicked() {

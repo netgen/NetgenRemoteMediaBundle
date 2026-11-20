@@ -198,7 +198,7 @@ export default {
       type: Boolean,
       default: false
     },
-    // Set while the panel can't upload yet, eg. the visibilities are still loading.
+    // Set while the panel can't upload yet: the visibilities were not loaded a first time.
     uploadsDisabled: {
       type: Boolean,
       default: false
