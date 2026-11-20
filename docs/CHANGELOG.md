@@ -37,6 +37,7 @@
 ### Changed
 
 * the upload endpoint returns `400` with the translated message in `detail` for a missing file, an unsupported visibility and a failed file upload, instead of throwing an `InvalidArgumentException` (`500`)
+* the upload endpoint returns `400` with the translated message in `detail` when the folder and the file name have more than 220 characters together (`Upload::MAX_PATH_LENGTH`), the remote ID built out of them would not fit its column of 255 characters
 * `RemoteMediaType` errors (eg. over the upload limit) are attached to the field instead of the parent form, `error_bubbling` is `false`
 * `RemoteMediaType` without resources is empty for Symfony (`FormInterface::isEmpty()`), also with the `[]` payload, so an optional embedded form whose fields are all empty gets no object created out of its `empty_data`
 * `/configuration` returns all translations of the interface, so the CKEditor plugin also gets the labels of the upload panel and the media picker

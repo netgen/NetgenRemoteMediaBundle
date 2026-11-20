@@ -133,6 +133,7 @@ The index and foreign key names above are the ones Doctrine generates for these 
 ### Upload endpoint
 
 * The upload endpoint answers a missing file, an unsupported visibility and a failed file upload with `400 Bad Request` and the translated message in `detail` of a JSON body. In 3.x it threw an `InvalidArgumentException`, which ended in a `500` response.
+* The upload endpoint refuses a file whose folder path and file name have more than 220 characters together, with `400 Bad Request` and the message in `detail`. The remote ID is built out of them (`<type>|<resource type>|<folder>/<file name>`) and is stored in a column of 255 characters. In 3.x such a file was uploaded, and saving the form failed later. The upload panel shows the same error on the file's row before it uploads anything, the file can be renamed there.
 
 Upgrade from 3.0.3 to 3.1.0
 ---------------------------

@@ -108,6 +108,7 @@ ngrm:
                     unsupported_resource_type: "Resource has been uploaded but its type is not supported so it can't be used here! Supported types: "
                     invalid_visibility: 'Invalid visibility option "%visibility%", supported options: "%supported_visibilities%"'
                     file_upload_failed: 'File upload failed; the file might be too big or corrupted. Check your server file upload size settings.'
+                    name_too_long: 'The folder and the file name are too long together (%length% characters, %max% allowed). Shorten the file name.'
                     create_folder_failed: 'Failed to create folder'
             multi_upload:
                 drop_zone: 'Drop files here or click to browse'

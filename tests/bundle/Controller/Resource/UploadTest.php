@@ -30,6 +30,7 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 use function file_put_contents;
 use function json_decode;
 use function json_encode;
+use function str_repeat;
 use function sys_get_temp_dir;
 use function tempnam;
 use function unlink;
@@ -1038,6 +1039,127 @@ final class UploadTest extends TestCase
             ['detail' => 'Missing file to upload'],
             json_decode((string) $response->getContent(), true),
         );
+    }
+
+    #[DataProvider('tooLongNameDataProvider')]
+    public function testUploadTooLongNameIsRejectedBeforeUploading(array $postData, string $originalName, int $expectedLength): void
+    {
+        $request = new Request();
+        $request->request->add($postData);
+
+        $uploadedFileMock = $this->createMock(UploadedFile::class);
+        $uploadedFileMock->method('isFile')->willReturn(true);
+        $uploadedFileMock->method('getRealPath')->willReturn('/var/www/project/media/images/sample_image.jpg');
+        $uploadedFileMock->method('getClientOriginalName')->willReturn($originalName);
+        $uploadedFileMock->method('getClientOriginalExtension')->willReturn('jpg');
+
+        $request->files->add([
+            'file' => $uploadedFileMock,
+        ]);
+
+        $this->providerMock
+            ->expects(self::never())
+            ->method('upload');
+
+        $this->translatorMock
+            ->expects(self::once())
+            ->method('trans')
+            ->with(
+                'ngrm.edit.vue.upload.error.name_too_long',
+                [
+                    '%length%' => $expectedLength,
+                    '%max%' => 220,
+                ],
+                'ngremotemedia',
+            )
+            ->willReturn('The folder and the file name are too long.');
+
+        $response = $this->controller->__invoke($request);
+
+        self::assertInstanceOf(JsonResponse::class, $response);
+        self::assertSame(Response::HTTP_BAD_REQUEST, $response->getStatusCode());
+        self::assertSame(
+            ['detail' => 'The folder and the file name are too long.'],
+            json_decode((string) $response->getContent(), true),
+        );
+    }
+
+    public function testUploadLongestAllowedNameIsUploaded(): void
+    {
+        // "media/image/" and the file name are 220 characters together.
+        $filename = str_repeat('a', 204) . '.jpg';
+
+        $request = new Request();
+        $request->request->add([
+            'folder' => 'media/image',
+            'filename' => $filename,
+        ]);
+
+        $uploadedFileMock = $this->createMock(UploadedFile::class);
+        $uploadedFileMock->method('isFile')->willReturn(true);
+        $uploadedFileMock->method('getRealPath')->willReturn('/var/www/project/media/images/sample_image.jpg');
+        $uploadedFileMock->method('getClientOriginalName')->willReturn('sample_image.jpg');
+        $uploadedFileMock->method('getClientOriginalExtension')->willReturn('jpg');
+
+        $request->files->add([
+            'file' => $uploadedFileMock,
+        ]);
+
+        $this->fileHashFactoryMock
+            ->expects(self::once())
+            ->method('createHash')
+            ->willReturn('a522f23sf81aa0afd03387c37e2b6eax');
+
+        $resource = new RemoteResource(
+            remoteId: 'upload|image|media/image/' . str_repeat('a', 204),
+            type: 'image',
+            url: 'https://cloudinary.com/test/upload/image/media/image/long.jpg',
+            md5: 'a522f23sf81aa0afd03387c37e2b6eax',
+        );
+
+        $this->providerMock
+            ->expects(self::once())
+            ->method('upload')
+            ->willReturn($resource);
+
+        $this->providerMock
+            ->expects(self::exactly(2))
+            ->method('buildVariation')
+            ->willReturn(new RemoteResourceVariation($resource, 'https://cloudinary.com/test/variation.jpg'));
+
+        $this->translatorMock
+            ->expects(self::never())
+            ->method('trans');
+
+        $response = $this->controller->__invoke($request);
+
+        self::assertSame(Response::HTTP_OK, $response->getStatusCode());
+    }
+
+    public static function tooLongNameDataProvider(): iterable
+    {
+        return [
+            'file name sent by the interface' => [
+                ['folder' => 'media/image', 'filename' => str_repeat('a', 205) . '.jpg'],
+                'sample_image.jpg',
+                221,
+            ],
+            'original file name' => [
+                ['folder' => 'media/image'],
+                str_repeat('a', 205) . '.jpg',
+                221,
+            ],
+            'no folder' => [
+                ['folder' => '(root)', 'filename' => str_repeat('a', 217) . '.jpg'],
+                'sample_image.jpg',
+                221,
+            ],
+            'multibyte characters are counted once' => [
+                ['folder' => 'media/šđ', 'filename' => str_repeat('č', 208) . '.jpg'],
+                'sample_image.jpg',
+                221,
+            ],
+        ];
     }
 
     public static function rootFolderSentinelDataProvider(): iterable

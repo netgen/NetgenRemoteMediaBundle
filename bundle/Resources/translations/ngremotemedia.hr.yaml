@@ -108,6 +108,7 @@ ngrm:
                     unsupported_resource_type: 'Resurs je uspješno učitan no njegov tip nije podržan na ovome mjestu! Podržani tipovi: '
                     invalid_visibility: 'Odabrana je nepodržana vidljivost "%visibility%", podržane vidljivosti: "%supported_visibilities%"'
                     file_upload_failed: 'Učitavanje datoteke neuspješno; datoteka je možda prevelika ili neispravna. Provjerite postavke servera za učitavanje datoteka.'
+                    name_too_long: 'Mapa i naziv datoteke zajedno su predugi (%length% znakova, dopušteno je %max%). Skratite naziv datoteke.'
                     create_folder_failed: 'Kreiranje mape nije uspjelo'
             multi_upload:
                 drop_zone: 'Ispustite datoteke ovdje ili kliknite za odabir'

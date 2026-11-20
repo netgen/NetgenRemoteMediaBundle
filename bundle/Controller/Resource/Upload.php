@@ -28,6 +28,7 @@ use function is_array;
 use function is_file;
 use function is_readable;
 use function is_string;
+use function mb_strlen;
 use function preg_match;
 use function strpos;
 use function strrpos;
@@ -38,6 +39,20 @@ use const SEEK_END;
 
 final class Upload extends AbstractController
 {
+    /**
+     * Highest number of characters the folder and the file name of an upload
+     * can have together.
+     *
+     * The remote ID of the uploaded resource is built out of them, as
+     * "<type>|<resource type>|<folder>/<file name>", and is stored in a column
+     * of 255 characters. The rest is kept for the longest prefix
+     * ("authenticated|image|") and for what the provider can add to the name
+     * (the suffix of unique file names, the appended extension).
+     *
+     * The upload panel checks the same limit before it sends a file.
+     */
+    public const MAX_PATH_LENGTH = 220;
+
     private FileHashFactoryInterface $fileHashFactory;
 
     private TranslatorInterface $translator;
@@ -101,8 +116,26 @@ final class Upload extends AbstractController
             );
         }
 
-        $md5 = $this->fileHashFactory->createHash($file->getRealPath());
         $fileStruct = FileStruct::fromUploadedFile($file);
+
+        $filename = $request->request->get('filename');
+        $path = ($folder instanceof Folder ? $folder->getPath() . '/' : '')
+            . (is_string($filename) && $filename !== '' ? $filename : $fileStruct->getOriginalFilename());
+
+        if (mb_strlen($path) > self::MAX_PATH_LENGTH) {
+            return $this->createErrorResponse(
+                $this->translator->trans(
+                    'ngrm.edit.vue.upload.error.name_too_long',
+                    [
+                        '%length%' => mb_strlen($path),
+                        '%max%' => self::MAX_PATH_LENGTH,
+                    ],
+                    'ngremotemedia',
+                ),
+            );
+        }
+
+        $md5 = $this->fileHashFactory->createHash($file->getRealPath());
 
         $resourceType = $this->isEncryptedPdf($file) ? 'raw' : 'auto';
         $resourceStruct = new ResourceStruct(
