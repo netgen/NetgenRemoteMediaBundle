@@ -339,9 +339,10 @@ export default {
     uploadFailedMessage() {
       return this.t.multi_upload_error_failed || 'Upload failed';
     },
-    // Files which block saving: nothing of them would be in the saved value.
+    // Files which block saving: nothing of them would be in the saved value. A failed
+    // file counts too, it would be dropped without a word; it's retried or removed first.
     unfinishedFilesCount() {
-      return this.files.filter(f => f.status === 'pending' || f.status === 'uploading').length;
+      return this.queuedFiles.length;
     },
     hasUnfinishedFiles() {
       return this.unfinishedFilesCount > 0;
@@ -474,6 +475,13 @@ export default {
         // One file replaces whatever is waiting in the list; the upload then
         // replaces the item in the field.
         this.files = this.files.filter(f => f.status === 'uploading');
+        if (filesArray.length > 1) {
+          // The other files are not taken, say so instead of dropping them silently.
+          this.showNotice(
+            (this.t.limit_reached || 'File limit reached (%limit% maximum)').replace('%limit%', this.uploadLimit),
+            'info'
+          );
+        }
         filesArray = [filesArray[0]];
       } else if (this.hasLimit) {
         const availableSlots = this.queueCapacity - this.pendingFilesCount;
@@ -844,9 +852,13 @@ export default {
       return true;
     },
     announceBlockedSubmit(form) {
-      this.submitBlockedMessage = this.files.some(f => f.status === 'uploading')
-        ? (this.t.multi_upload_submit_blocked_uploading || 'Wait until the upload has finished before saving.')
-        : (this.t.multi_upload_submit_blocked_pending || 'Some files are not uploaded yet. Upload or remove them before saving.');
+      if (this.files.some(f => f.status === 'uploading')) {
+        this.submitBlockedMessage = this.t.multi_upload_submit_blocked_uploading || 'Wait until the upload has finished before saving.';
+      } else if (this.files.some(f => f.status === 'pending')) {
+        this.submitBlockedMessage = this.t.multi_upload_submit_blocked_pending || 'Some files are not uploaded yet. Upload or remove them before saving.';
+      } else {
+        this.submitBlockedMessage = this.t.multi_upload_submit_blocked_failed || 'Some files failed to upload. Retry or remove them before saving.';
+      }
 
       // Lets the host undo its own submit state (spinners, disabled buttons).
       this.$el.dispatchEvent(new CustomEvent('ngrm-submit-blocked', {

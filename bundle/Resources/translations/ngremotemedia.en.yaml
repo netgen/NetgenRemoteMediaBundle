@@ -131,6 +131,7 @@ ngrm:
                 submit_blocked:
                     pending: 'Some files are not uploaded yet. Upload or remove them before saving.'
                     uploading: 'Wait until the upload has finished before saving.'
+                    failed: 'Some files failed to upload. Retry or remove them before saving.'
                 error:
                     empty_filename: 'Enter a file name'
                     timeout: 'The upload timed out. Try again.'

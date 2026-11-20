@@ -131,6 +131,7 @@ ngrm:
                 submit_blocked:
                     pending: 'Noen filer er ikke lastet opp ennå. Last dem opp eller fjern dem før du lagrer.'
                     uploading: 'Vent til opplastingen er ferdig før du lagrer.'
+                    failed: 'Noen filer kunne ikke lastes opp. Prøv igjen eller fjern dem før du lagrer.'
                 error:
                     empty_filename: 'Skriv inn et filnavn'
                     timeout: 'Opplastingen tok for lang tid. Prøv igjen.'

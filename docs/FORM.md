@@ -277,7 +277,7 @@ Files are uploaded in the upload panel below the field, one after the other, bef
 
 ### Saving while files are not uploaded
 
-Files which are still in the upload panel when the form is saved would not be in the saved value. So the widget blocks the submit of its form while it has unfinished files, shows a message above the panel (also on top of the page if the field is not visible) and dispatches the bubbling `ngrm-submit-blocked` browser event. The `detail` of the event has `form` and `message`.
+Files which are still in the upload panel when the form is saved would not be in the saved value. So the widget blocks the submit of its form while it has unfinished files (waiting, uploading or failed, a failed file has to be retried or removed), shows a message above the panel (also on top of the page if the field is not visible) and dispatches the bubbling `ngrm-submit-blocked` browser event. The `detail` of the event has `form` and `message`.
 
 * Submit buttons with the `formnovalidate` or the `data-ngrm-skip-submit-block` attribute are never blocked. Use the latter for buttons which leave the form without saving.
 * If your application saves without a form submit, for example through AJAX, call `window.ngrmBlockSubmitIfUploadsPending(root)` before saving and stop when it returns `true`. `root` is the element to look for upload panels in, the whole document if it's left out. A panel with unfinished files shows its message and dispatches `ngrm-submit-blocked`, where `form` is the closest form of the panel or `null`.

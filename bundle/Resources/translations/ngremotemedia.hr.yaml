@@ -131,6 +131,7 @@ ngrm:
                 submit_blocked:
                     pending: 'Neke datoteke još nisu učitane. Učitajte ih ili ih uklonite prije spremanja.'
                     uploading: 'Pričekajte da učitavanje završi prije spremanja.'
+                    failed: 'Neke datoteke nisu uspješno učitane. Pokušajte ponovno ili ih uklonite prije spremanja.'
                 error:
                     empty_filename: 'Unesite naziv datoteke'
                     timeout: 'Učitavanje je predugo trajalo. Pokušajte ponovno.'

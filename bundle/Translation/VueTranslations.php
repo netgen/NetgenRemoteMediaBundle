@@ -121,6 +121,7 @@ final class VueTranslations
         'multi_upload_already_added' => 'ngrm.edit.vue.multi_upload.already_added',
         'multi_upload_submit_blocked_pending' => 'ngrm.edit.vue.multi_upload.submit_blocked.pending',
         'multi_upload_submit_blocked_uploading' => 'ngrm.edit.vue.multi_upload.submit_blocked.uploading',
+        'multi_upload_submit_blocked_failed' => 'ngrm.edit.vue.multi_upload.submit_blocked.failed',
         'multi_upload_error_empty_filename' => 'ngrm.edit.vue.multi_upload.error.empty_filename',
         'multi_upload_error_timeout' => 'ngrm.edit.vue.multi_upload.error.timeout',
         'multi_upload_error_failed' => 'ngrm.edit.vue.multi_upload.error.failed',
