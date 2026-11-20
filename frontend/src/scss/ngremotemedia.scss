@@ -303,3 +303,9 @@
   white-space: nowrap;
   border: 0;
 }
+
+// Set on <html> while a gallery item is dragged, see Preview.vue.
+.ngrm-dragging,
+.ngrm-dragging * {
+  user-select: none !important;
+}

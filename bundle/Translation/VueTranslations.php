@@ -132,6 +132,8 @@ final class VueTranslations
         'multi_upload_status_success' => 'ngrm.edit.vue.multi_upload.status.success',
         'multi_upload_status_error' => 'ngrm.edit.vue.multi_upload.status.error',
         'multi_gallery_remove' => 'ngrm.edit.vue.multi_gallery_remove',
+        'multi_gallery_compact_view' => 'ngrm.edit.vue.multi_gallery_compact_view',
+        'multi_gallery_detailed_view' => 'ngrm.edit.vue.multi_gallery_detailed_view',
         'multi_select_add_selected' => 'ngrm.edit.vue.multi_select_add_selected',
         'multi_select_deselect' => 'ngrm.edit.vue.multi_select_deselect',
         'multi_select_selected' => 'ngrm.edit.vue.multi_select_selected',

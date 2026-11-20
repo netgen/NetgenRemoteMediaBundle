@@ -24,7 +24,7 @@
 * a file which is uploading can be removed from the upload panel, that cancels its upload
 * an upload times out after 3 minutes without progress, once the whole file is sent the upload panel waits up to 30 minutes for the response
 * selecting several resources at once in the media picker, resources already in the field are marked as added
-* reordering of the field's resources by drag and drop
+* reordering of the field's resources by drag and drop, with buttons and in a compact view with small tiles for long galleries, the page scrolls while an item is dragged to its edge
 * `position` on `RemoteResourceLocation` (`getPosition()` and `setPosition()`), the form sets it to the index of the location in the collection, use `#[ORM\OrderBy(['position' => 'ASC'])]` to load the collection in that order
 * Doctrine migration `Version040000` which adds the `position` column to `ngrm_remote_resource_location`
 * `ngrm_vue_translations()` TWIG function which returns the translated labels of the interface, the templates and the `/configuration` endpoint build the labels from the same list

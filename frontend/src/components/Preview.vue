@@ -10,13 +10,36 @@
     <div
       v-if="resources.length > 0"
       class="ngremotemedia-multi-gallery"
+      :class="{ 'is-compact': isCompact }"
     >
+      <!-- Small tiles make a long gallery easier to reorder -->
+      <div v-if="resources.length > 1" class="gallery-toolbar">
+        <button
+          type="button"
+          class="btn btn-default btn-sm gallery-view-toggle"
+          :aria-pressed="compactView ? 'true' : 'false'"
+          @click="compactView = !compactView"
+        >
+          <i class="fa fa-bars" aria-hidden="true"></i>
+          {{ compactView ? detailedViewLabel : compactViewLabel }}
+        </button>
+      </div>
+
+      <!-- Dragging is done by the library itself (force-fallback), not by the drag and
+           drop of the browser, so the page scrolls while an item is dragged to its edge -->
       <draggable
         :value="resources"
         @input="handleDraggableInput"
+        @start="setDragging(true)"
+        @end="setDragging(false)"
         handle=".drag-handle"
         :animation="200"
         :disabled="resources.length <= 1"
+        :force-fallback="true"
+        :scroll="true"
+        :scroll-sensitivity="120"
+        :scroll-speed="25"
+        :bubble-scroll="true"
         class="gallery-draggable-container"
       >
       <div
@@ -318,6 +341,7 @@ export default {
     return {
       allTags: [],
       brokenImages: [],
+      compactView: false,
     };
   },
   components: {
@@ -354,6 +378,16 @@ export default {
     removeLabel() {
       return this.config.translations.multi_gallery_remove || "Remove";
     },
+    compactViewLabel() {
+      return this.config.translations.multi_gallery_compact_view || "Compact view";
+    },
+    detailedViewLabel() {
+      return this.config.translations.multi_gallery_detailed_view || "Detailed view";
+    },
+    // A single item has nothing to reorder, it is always shown with its fields.
+    isCompact() {
+      return this.compactView && this.resources.length > 1;
+    },
     collectionFieldName() {
       return this.config.inputFields._collection || this.fieldId;
     },
@@ -378,6 +412,11 @@ export default {
     },
   },
   methods: {
+    // Without the drag and drop of the browser, moving the mouse with the button
+    // down would select the text of the page.
+    setDragging(dragging) {
+      document.documentElement.classList.toggle("ngrm-dragging", dragging);
+    },
     handleDraggableInput(newList) {
       this.$emit('reorder-resources', newList);
     },
@@ -495,6 +534,7 @@ export default {
     this.$nextTick(() => this.disableServerRenderedPayload());
   },
   beforeDestroy() {
+    this.setDragging(false);
     this.serverRenderedPayloadInputs.forEach((input) => {
       input.disabled = false;
     });
@@ -529,6 +569,73 @@ export default {
     gap: 24px;
     align-items: start;
     justify-content: start;
+  }
+
+  .gallery-toolbar {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: 12px;
+
+    .gallery-view-toggle {
+      padding: 6px 12px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      background-color: #fff;
+      font-size: 13px;
+      cursor: pointer;
+
+      &[aria-pressed="true"] {
+        border-color: #4a90e2;
+        color: #4a90e2;
+      }
+
+      i {
+        margin-right: 5px;
+      }
+    }
+  }
+
+  // Compact view: only what is needed to tell the items apart and to reorder them.
+  &.is-compact {
+    .gallery-draggable-container {
+      grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+      gap: 12px;
+    }
+
+    .ngremotemedia-image {
+      padding: 8px;
+
+      .image-header {
+        margin-bottom: 8px;
+        padding-bottom: 8px;
+      }
+
+      .image-wrap {
+        height: 110px;
+        margin-bottom: 8px;
+        padding: 6px;
+
+        .file-placeholder {
+          height: 98px;
+        }
+      }
+
+      .image-meta {
+        .title {
+          margin-bottom: 0;
+          font-size: 13px;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+
+        p,
+        .image-meta-data,
+        .image-actions {
+          display: none;
+        }
+      }
+    }
   }
 
   .ngremotemedia-image {

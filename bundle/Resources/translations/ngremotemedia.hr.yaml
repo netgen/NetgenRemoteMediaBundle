@@ -153,6 +153,8 @@ ngrm:
                     success: 'Uspješno'
                     error: 'Greška'
             multi_gallery_remove: 'Ukloni'
+            multi_gallery_compact_view: 'Sažeti prikaz'
+            multi_gallery_detailed_view: 'Detaljni prikaz'
             multi_select_add_selected: 'Dodaj odabrano (%count%)'
             multi_select_deselect: 'Poništi odabir'
             multi_select_selected: 'Odabrano: %count%'

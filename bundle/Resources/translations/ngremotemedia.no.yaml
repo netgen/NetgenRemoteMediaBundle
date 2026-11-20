@@ -153,6 +153,8 @@ ngrm:
                     success: 'Fullført'
                     error: 'Feil'
             multi_gallery_remove: 'Fjern'
+            multi_gallery_compact_view: 'Kompakt visning'
+            multi_gallery_detailed_view: 'Detaljert visning'
             multi_select_add_selected: 'Legg til valgte (%count%)'
             multi_select_deselect: 'Fjern markering'
             multi_select_selected: '%count% valgt'
