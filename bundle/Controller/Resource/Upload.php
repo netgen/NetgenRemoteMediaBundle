@@ -10,6 +10,7 @@ use Netgen\RemoteMedia\API\Upload\FileStruct;
 use Netgen\RemoteMedia\API\Upload\ResourceStruct;
 use Netgen\RemoteMedia\API\Values\Folder;
 use Netgen\RemoteMedia\API\Values\RemoteResource;
+use Netgen\RemoteMedia\Core\Provider\Cloudinary\CloudinaryProvider;
 use Netgen\RemoteMedia\Exception\RemoteResourceExistsException;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -44,7 +45,8 @@ final class Upload extends AbstractController
      * can have together.
      *
      * They become the public ID of the resource on Cloudinary, as
-     * "<folder>/<file name>", which can have at most 255 characters. For
+     * "<folder>/<file name>", which can have at most 255 characters. Where
+     * the folder is not part of the public ID, only the file name counts. For
      * images and videos the public ID has no extension, here it is counted
      * in. The rest is kept for what can be added to the name: the suffix of
      * unique file names and the appended extension.
@@ -57,15 +59,24 @@ final class Upload extends AbstractController
 
     private TranslatorInterface $translator;
 
+    /**
+     * Whether the folder of an upload is part of its public ID. In the dynamic
+     * folder mode it is only the asset folder, unless it's used as the prefix.
+     */
+    private bool $folderInPublicId;
+
     public function __construct(
         ProviderInterface $provider,
         FileHashFactoryInterface $fileHashFactory,
         TranslatorInterface $translator,
+        string $folderMode = CloudinaryProvider::FOLDER_MODE_FIXED,
+        bool $useAssetFolderAsPublicIdPrefix = false,
     ) {
         parent::__construct($provider);
 
         $this->fileHashFactory = $fileHashFactory;
         $this->translator = $translator;
+        $this->folderInPublicId = $folderMode === CloudinaryProvider::FOLDER_MODE_FIXED || $useAssetFolderAsPublicIdPrefix;
     }
 
     public function __invoke(Request $request): Response
@@ -119,7 +130,7 @@ final class Upload extends AbstractController
         $fileStruct = FileStruct::fromUploadedFile($file);
 
         $filename = $request->request->get('filename');
-        $path = ($folder instanceof Folder ? $folder->getPath() . '/' : '')
+        $path = ($folder instanceof Folder && $this->folderInPublicId ? $folder->getPath() . '/' : '')
             . (is_string($filename) && $filename !== '' ? $filename : $fileStruct->getOriginalFilename());
 
         if (mb_strlen($path) > self::MAX_PATH_LENGTH) {

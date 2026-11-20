@@ -58,6 +58,7 @@ Upgrade from 3.1 to 4.0
     * `RemoteMediaType` takes the `RemoteResourceService` as the 3rd argument.
     * `RemoteResourceService` takes an optional logger as the 2nd argument.
     * The `Configuration` controller takes `VueTranslations` instead of `TranslatorInterface` as the 2nd argument.
+    * The `Upload` controller takes the folder mode and `use_asset_folder_as_public_id_prefix` as the optional 4th and 5th argument.
 
 ### Migrate a `OneToOne` relation to a collection
 
@@ -166,7 +167,7 @@ The interface of 3.x had one resource and one row of buttons. Scripts, styles an
 ### Upload endpoint
 
 * The upload endpoint answers a missing file, an unsupported visibility and a failed file upload with `400 Bad Request` and the translated message in `detail` of a JSON body. In 3.x it threw an `InvalidArgumentException`, which ended in a `500` response.
-* The upload endpoint refuses a file whose folder path and file name have more than 240 characters together, with `400 Bad Request` and the message in `detail`. They become the public ID of the resource on Cloudinary (`<folder>/<file name>`), which can have at most 255 characters, the rest is kept for the suffix of unique file names and an appended extension. The upload panel shows the same error on the file's row before it uploads anything, the file can be renamed there.
+* The upload endpoint refuses a file whose folder path and file name have more than 240 characters together, with `400 Bad Request` and the message in `detail`. They become the public ID of the resource on Cloudinary (`<folder>/<file name>`), which can have at most 255 characters, the rest is kept for the suffix of unique file names and an appended extension. In the dynamic folder mode without `use_asset_folder_as_public_id_prefix` the folder is not part of the public ID, so only the file name is counted. The upload panel shows the same error on the file's row before it uploads anything, the file can be renamed there.
 
 Upgrade from 3.0.3 to 3.1.0
 ---------------------------

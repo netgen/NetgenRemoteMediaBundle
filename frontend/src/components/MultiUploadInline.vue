@@ -728,7 +728,7 @@ export default {
       }
 
       // The server refuses it as well, but only after the whole file was sent.
-      const pathLength = uploadPathLength(this.normalizeFolderValue(fileData.folder), filename);
+      const pathLength = uploadPathLength(this.normalizeFolderValue(fileData.folder), filename, this.config.folderScopedUploads !== false);
       if (pathLength > MAX_UPLOAD_PATH_LENGTH) {
         fileData.status = 'error';
         fileData.error = (this.t.upload_error_name_too_long || 'The folder and the file name are too long together (%length% characters, %max% allowed). Shorten the file name.')

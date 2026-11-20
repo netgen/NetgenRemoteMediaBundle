@@ -16,6 +16,7 @@ use Netgen\RemoteMedia\API\Values\Folder;
 use Netgen\RemoteMedia\API\Values\RemoteResource;
 use Netgen\RemoteMedia\API\Values\RemoteResourceLocation;
 use Netgen\RemoteMedia\API\Values\RemoteResourceVariation;
+use Netgen\RemoteMedia\Core\Provider\Cloudinary\CloudinaryProvider;
 use Netgen\RemoteMedia\Exception\RemoteResourceExistsException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -1082,6 +1083,127 @@ final class UploadTest extends TestCase
             ['detail' => 'The folder and the file name are too long.'],
             json_decode((string) $response->getContent(), true),
         );
+    }
+
+    /**
+     * The folder counts only where it is part of the public ID: not in the
+     * dynamic folder mode, unless the asset folder is used as the prefix.
+     */
+    #[DataProvider('folderOutsideOfPublicIdDataProvider')]
+    public function testFolderIsCountedOnlyWhenItIsPartOfThePublicId(string $folderMode, bool $useAssetFolderAsPublicIdPrefix, bool $expectedRejected): void
+    {
+        $controller = new UploadController(
+            $this->providerMock,
+            $this->fileHashFactoryMock,
+            $this->translatorMock,
+            $folderMode,
+            $useAssetFolderAsPublicIdPrefix,
+        );
+
+        // The file name alone fits, with the folder it's too long.
+        $request = new Request();
+        $request->request->add([
+            'folder' => 'media/image',
+            'filename' => str_repeat('a', 236) . '.jpg',
+        ]);
+
+        $uploadedFileMock = $this->createMock(UploadedFile::class);
+        $uploadedFileMock->method('isFile')->willReturn(true);
+        $uploadedFileMock->method('getRealPath')->willReturn('/var/www/project/media/images/sample_image.jpg');
+        $uploadedFileMock->method('getClientOriginalName')->willReturn('sample_image.jpg');
+        $uploadedFileMock->method('getClientOriginalExtension')->willReturn('jpg');
+
+        $request->files->add([
+            'file' => $uploadedFileMock,
+        ]);
+
+        $resource = new RemoteResource(
+            remoteId: 'upload|image|' . str_repeat('a', 236),
+            type: 'image',
+            url: 'https://cloudinary.com/test/upload/image/long.jpg',
+            md5: 'a522f23sf81aa0afd03387c37e2b6eax',
+        );
+
+        $this->fileHashFactoryMock
+            ->expects($expectedRejected ? self::never() : self::once())
+            ->method('createHash')
+            ->willReturn('a522f23sf81aa0afd03387c37e2b6eax');
+
+        $this->providerMock
+            ->expects($expectedRejected ? self::never() : self::once())
+            ->method('upload')
+            ->willReturn($resource);
+
+        $this->providerMock
+            ->expects($expectedRejected ? self::never() : self::exactly(2))
+            ->method('buildVariation')
+            ->willReturn(new RemoteResourceVariation($resource, 'https://cloudinary.com/test/variation.jpg'));
+
+        $this->translatorMock
+            ->expects($expectedRejected ? self::once() : self::never())
+            ->method('trans')
+            ->with(
+                'ngrm.edit.vue.upload.error.name_too_long',
+                ['%length%' => 252, '%max%' => 240],
+                'ngremotemedia',
+            )
+            ->willReturn('The folder and the file name are too long.');
+
+        $response = $controller->__invoke($request);
+
+        self::assertSame($expectedRejected ? Response::HTTP_BAD_REQUEST : Response::HTTP_OK, $response->getStatusCode());
+    }
+
+    public function testNameAloneIsStillLimitedWhenTheFolderIsNotPartOfThePublicId(): void
+    {
+        $controller = new UploadController(
+            $this->providerMock,
+            $this->fileHashFactoryMock,
+            $this->translatorMock,
+            CloudinaryProvider::FOLDER_MODE_DYNAMIC,
+            false,
+        );
+
+        $request = new Request();
+        $request->request->add([
+            'folder' => 'media/image',
+            'filename' => str_repeat('a', 237) . '.jpg',
+        ]);
+
+        $uploadedFileMock = $this->createMock(UploadedFile::class);
+        $uploadedFileMock->method('isFile')->willReturn(true);
+        $uploadedFileMock->method('getRealPath')->willReturn('/var/www/project/media/images/sample_image.jpg');
+        $uploadedFileMock->method('getClientOriginalName')->willReturn('sample_image.jpg');
+        $uploadedFileMock->method('getClientOriginalExtension')->willReturn('jpg');
+
+        $request->files->add([
+            'file' => $uploadedFileMock,
+        ]);
+
+        $this->providerMock
+            ->expects(self::never())
+            ->method('upload');
+
+        $this->translatorMock
+            ->expects(self::once())
+            ->method('trans')
+            ->with(
+                'ngrm.edit.vue.upload.error.name_too_long',
+                ['%length%' => 241, '%max%' => 240],
+                'ngremotemedia',
+            )
+            ->willReturn('The file name is too long.');
+
+        self::assertSame(Response::HTTP_BAD_REQUEST, $controller->__invoke($request)->getStatusCode());
+    }
+
+    public static function folderOutsideOfPublicIdDataProvider(): iterable
+    {
+        return [
+            'fixed folder mode' => [CloudinaryProvider::FOLDER_MODE_FIXED, false, true],
+            'dynamic folder mode with the asset folder as the prefix' => [CloudinaryProvider::FOLDER_MODE_DYNAMIC, true, true],
+            'dynamic folder mode' => [CloudinaryProvider::FOLDER_MODE_DYNAMIC, false, false],
+        ];
     }
 
     public function testUploadLongestAllowedNameIsUploaded(): void

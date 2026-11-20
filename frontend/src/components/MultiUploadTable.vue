@@ -288,7 +288,7 @@ export default {
     // the row then says by how much it has to be shortened.
     isFilenameInvalid(fileData) {
       return this.isFilenameEmpty(fileData)
-        || (this.isEditable(fileData) && uploadPathLength(fileData.folder, (fileData.filename || '').trim()) > MAX_UPLOAD_PATH_LENGTH);
+        || (this.isEditable(fileData) && uploadPathLength(fileData.folder, (fileData.filename || '').trim(), this.config.folderScopedUploads !== false) > MAX_UPLOAD_PATH_LENGTH);
     },
     canUploadRow(fileData) {
       return !this.batchUploading && !this.uploadsDisabled && !this.isOverLimit(fileData) && !this.isFilenameEmpty(fileData);
