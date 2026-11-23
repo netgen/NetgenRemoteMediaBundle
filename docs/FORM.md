@@ -289,6 +289,22 @@ Files which are still in the upload panel when the form is saved would not be in
 * If your application saves without a form submit, for example through AJAX, call `window.ngrmBlockSubmitIfUploadsPending(root)` before saving and stop when it returns `true`. `root` is the element to look for upload panels in, the whole document if it's left out. A panel with unfinished files shows its message and dispatches `ngrm-submit-blocked`, where `form` is the closest form of the panel or `null`.
 * Every upload panel (`.multi-upload-inline`) carries the number of its unfinished files in the `data-ngrm-uploads-pending` attribute.
 
+### Reading the value from the `ngrm-change` event
+
+In a form the widget keeps the `collectionPayload` input up to date as the editor types, the submit always posts the current value. Applications which read the value from the bubbling `ngrm-change` browser event instead (for example to save it through AJAX) get it late from the text inputs: the alt text, caption, overrides, watermark text and CSS class send the event only once the typing has stopped for 500 ms, so CKEditor doesn't render the widget again after every key. A value read right after typing, for example on a click on Save, is the old one.
+
+Call `window.ngrmFlushPendingChanges(root)` before you read the value. Every widget inside `root` (the whole document if it's left out) sends the events which wait for the delay at once, so your `ngrm-change` listeners have the current value when the function returns. It returns `true` if it sent an event. The delay itself stays as it is.
+
+```js
+window.ngrmFlushPendingChanges && window.ngrmFlushPendingChanges(formElement);
+
+if (window.ngrmBlockSubmitIfUploadsPending && window.ngrmBlockSubmitIfUploadsPending(formElement)) {
+    return;
+}
+
+save();
+```
+
 ## Add CSS and JS files for the interface
 
 Form field uses a custom interface implemented in Vue.js, so we need to include Javascript and CSS files needed for the interface. Ideally you want to include this only when you need it (eg. on create/edit pages for the entity where you have Remote Resource field).

@@ -97,6 +97,7 @@ import Preview from "./Preview";
 import MediaModal from "./MediaModal";
 import CropModal from "./CropModal";
 import MultiUploadInline from "./MultiUploadInline";
+import { registerWidget, unregisterWidget } from "../utility/widgets";
 
 // The alt text, caption and tags of a resource are stored in the cloud, once for
 // all its locations. Fields on the page showing the same resource tell each other
@@ -276,7 +277,11 @@ export default {
       const changedField = `${this.config.inputFields._collection || this.fieldId}[${index}][${fieldKey}]`;
 
       clearTimeout(this.cloudValuesChangeTimer);
-      this.cloudValuesChangeTimer = setTimeout(() => this.dispatchVanillaChangeEvent(changedField), CLOUD_VALUES_CHANGE_DELAY_MS);
+      this.cloudValuesChangedField = changedField;
+      this.cloudValuesChangeTimer = setTimeout(() => {
+        this.cloudValuesChangeTimer = null;
+        this.dispatchVanillaChangeEvent(changedField);
+      }, CLOUD_VALUES_CHANGE_DELAY_MS);
     },
 
     // Embed-level settings (CSS class, variation) live on the image, not on a resource.
@@ -439,19 +444,37 @@ export default {
 
     dispatchVanillaChangeEvent(inputField = "modal") {
       this.$nextTick(function() {
-        this.$el.dispatchEvent(
-          new CustomEvent("ngrm-change", {
-            detail: {
-              inputFields: this.config.inputFields,
-              selectedImage: this.localSelectedImage,
-              fieldId: this.fieldId,
-              changedField: inputField,
-              config: this.config,
-            },
-            bubbles: true,
-          })
-        );
+        this.dispatchChangeEventNow(inputField);
       });
+    },
+    dispatchChangeEventNow(inputField) {
+      this.$el.dispatchEvent(
+        new CustomEvent("ngrm-change", {
+          detail: {
+            inputFields: this.config.inputFields,
+            selectedImage: this.localSelectedImage,
+            fieldId: this.fieldId,
+            changedField: inputField,
+            config: this.config,
+          },
+          bubbles: true,
+        })
+      );
+    },
+    // Sends the change events which wait for the typing to stop at once, the state
+    // they carry is already up to date. Returns whether there was one.
+    flushPendingChanges() {
+      const fields = this.$refs.preview ? this.$refs.preview.takePendingChanges() : [];
+
+      if (this.cloudValuesChangeTimer) {
+        clearTimeout(this.cloudValuesChangeTimer);
+        this.cloudValuesChangeTimer = null;
+        fields.push(this.cloudValuesChangedField);
+      }
+
+      fields.forEach((field) => this.dispatchChangeEventNow(field));
+
+      return fields.length > 0;
     },
     prepareDomForModal() {
       const query = document.querySelector(".ez-page-builder-wrapper");
@@ -611,6 +634,7 @@ export default {
   },
   mounted() {
     this.normalizeSelectedImageForCollectionMode();
+    registerWidget(this);
 
     this.cloudValuesListener = (event) => this.handleCloudValueAnnounced(event);
     document.addEventListener(CLOUD_VALUES_EVENT, this.cloudValuesListener);
@@ -624,6 +648,7 @@ export default {
     document.body.prepend(this.modalPortalEl);
   },
   beforeDestroy() {
+    unregisterWidget(this);
     if (this.modalPortalEl.parentNode) {
       this.modalPortalEl.parentNode.removeChild(this.modalPortalEl);
     }

@@ -53,6 +53,7 @@
 * the media browser and the folder selector show an error when their list can't be loaded, the folder selector with a link to retry
 * submit buttons with the `formnovalidate` or `data-ngrm-skip-submit-block` attribute are never blocked
 * `window.ngrmBlockSubmitIfUploadsPending(root)` for applications which save without a form submit, it returns `true`, shows the message and dispatches `ngrm-submit-blocked` when an upload panel inside `root` has unfinished files, and the `data-ngrm-uploads-pending` attribute with their number on every upload panel, see [form documentation](FORM.md#saving-while-files-are-not-uploaded)
+* `window.ngrmFlushPendingChanges(root)` which makes the widgets inside `root` send the `ngrm-change` events that wait for the typing in a text input to stop at once, for applications which read the value from the event, see [form documentation](FORM.md#reading-the-value-from-the-ngrm-change-event)
 * translations for the texts of the folder picker (`ngrm.edit.vue.upload.folder_select.*`)
 * `RemoteMediaType` logs a warning with the remote ID when a submitted resource exists neither locally nor on the remote, the resource is left out of the value as before
 * `vuedraggable` frontend dependency
@@ -67,6 +68,7 @@
 * `RemoteMediaType` errors (eg. over the upload limit) are attached to the field instead of the parent form, `error_bubbling` is `false`
 * `RemoteMediaType` without resources is empty for Symfony (`FormInterface::isEmpty()`), also with the `[]` payload, so an optional embedded form whose fields are all empty gets no object created out of its `empty_data`
 * `/configuration` returns all translations of the interface, so the CKEditor plugin also gets the labels of the upload panel and the media picker
+* the text inputs of the widget send `ngrm-change` 500 ms after the last input or key, as before, now also after a paste with the mouse, the event names the field by its current position in the field (the `v-debounce` directive is not used for it anymore)
 * the frontend lock file is re-resolved, which upgrades Vue from 2.6 to 2.7, `vue-select` from 3.2 to 3.20 and `@babel/core` from 7.6 to 7.28
 * `regenerator-runtime` is a direct frontend dependency, the re-resolved Babel needs it
 * `RemoteResourceService::handleRemoteUpdate()` compares and stores the tags sorted

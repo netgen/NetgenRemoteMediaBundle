@@ -148,6 +148,7 @@ The index and foreign key names above are the ones Doctrine generates for these 
 * The `detail` of the `ngrm-change` browser event now also has `config`, the configuration of the widget.
 * `detail.selectedImage.uploadedResources` holds all resources of the field, in order. The other fields of `selectedImage` still describe the first resource.
 * In form fields the widget posts only the `collectionPayload` input, named `inputFields.collectionPayload` in `detail`. The named inputs of 3.x (`remoteId`, `locationId` etc.) are not rendered anymore. Listeners which read them must read `collectionPayload` or `selectedImage.uploadedResources`. In CKEditor (`mode: 'embed'`) the named inputs stay.
+* The text inputs (alt text, caption, overrides, watermark text and CSS class) still send the event 500 ms after the typing stopped, now also after a paste with the mouse. Hosts which read the value from the event right after an edit, for example on save, call `window.ngrmFlushPendingChanges(root)` first: every widget inside `root` (the whole document if it's left out) sends its waiting events at once, synchronously, and the function returns `true` if there was one. See [FORM.md](FORM.md#reading-the-value-from-the-ngrm-change-event).
 
 ### Markup of the interface
 
