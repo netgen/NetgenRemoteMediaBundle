@@ -20,6 +20,8 @@ ngrm:
             browse: 'Browse media'
             upload: 'Upload'
         vue:
+            error:
+                invalid_csrf_token: 'The request could not be verified. Reload the page and try again.'
             interactions:
                 scale: 'Scale'
                 no_media_selected: 'No media selected'

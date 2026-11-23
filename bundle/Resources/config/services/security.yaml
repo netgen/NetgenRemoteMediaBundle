@@ -1,0 +1,16 @@
+services:
+    netgen_remote_media.security.csrf_protection:
+        class: Netgen\Bundle\RemoteMediaBundle\Security\CsrfProtection
+        arguments:
+            - '%netgen_remote_media.csrf_protection.enabled%'
+            - '@?security.csrf.token_manager'
+        tags:
+            - { name: twig.runtime }
+
+    netgen_remote_media.event_listener.csrf_protection:
+        class: Netgen\Bundle\RemoteMediaBundle\EventListener\CsrfProtectionListener
+        arguments:
+            - '@netgen_remote_media.security.csrf_protection'
+            - '@translator'
+        tags:
+            - { name: kernel.event_subscriber }

@@ -20,6 +20,8 @@ ngrm:
             browse: 'Pretraži resurse'
             upload: 'Učitaj'
         vue:
+            error:
+                invalid_csrf_token: 'Zahtjev nije moguće provjeriti. Ponovno učitajte stranicu i pokušajte još jednom.'
             interactions:
                 scale: 'Skaliraj'
                 no_media_selected: 'Nema odabranog resursa'

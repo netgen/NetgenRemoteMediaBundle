@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Netgen\Bundle\RemoteMediaBundle\Tests\Controller;
 
 use Netgen\Bundle\RemoteMediaBundle\Controller\Configuration as ConfigurationController;
+use Netgen\Bundle\RemoteMediaBundle\Security\CsrfProtection;
 use Netgen\Bundle\RemoteMediaBundle\Translation\VueTranslations;
 use Netgen\RemoteMedia\Core\Provider\Cloudinary\CloudinaryProvider;
 use Netgen\RemoteMedia\Core\Resolver\Variation as VariationResolver;
@@ -14,12 +15,15 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Routing\RouterInterface;
+use Symfony\Component\Security\Csrf\CsrfToken;
+use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 use function json_decode;
 
 #[CoversClass(ConfigurationController::class)]
 #[CoversClass(VueTranslations::class)]
+#[CoversClass(CsrfProtection::class)]
 final class ConfigurationTest extends TestCase
 {
     #[DataProvider('folderScopedUploadsDataProvider')]
@@ -56,7 +60,23 @@ final class ConfigurationTest extends TestCase
         self::assertSame(VueTranslations::MESSAGES, $data['translations']);
     }
 
-    private function invoke(string $folderMode, bool $useAssetFolderAsPublicIdPrefix): array
+    public function testNoCsrfTokenWithoutProtection(): void
+    {
+        self::assertArrayNotHasKey('csrfToken', $this->invoke(CloudinaryProvider::FOLDER_MODE_FIXED, false));
+        self::assertArrayNotHasKey('csrfToken', $this->invoke(CloudinaryProvider::FOLDER_MODE_FIXED, false, new CsrfProtection(false)));
+    }
+
+    public function testCsrfTokenWithProtection(): void
+    {
+        $tokenManager = $this->createMock(CsrfTokenManagerInterface::class);
+        $tokenManager->method('getToken')->willReturn(new CsrfToken('netgen_remote_media', 'token-value'));
+
+        $data = $this->invoke(CloudinaryProvider::FOLDER_MODE_FIXED, false, new CsrfProtection(true, $tokenManager));
+
+        self::assertSame('token-value', $data['csrfToken']);
+    }
+
+    private function invoke(string $folderMode, bool $useAssetFolderAsPublicIdPrefix, ?CsrfProtection $csrfProtection = null): array
     {
         $translatorMock = $this->createMock(TranslatorInterface::class);
         $translatorMock->method('trans')->willReturnArgument(0);
@@ -67,6 +87,7 @@ final class ConfigurationTest extends TestCase
             new VariationResolver(new Registry(), null, []),
             $folderMode,
             $useAssetFolderAsPublicIdPrefix,
+            $csrfProtection,
         );
 
         return json_decode((string) $controller(new Request())->getContent(), true);

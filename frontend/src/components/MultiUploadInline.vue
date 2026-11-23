@@ -156,6 +156,7 @@ import MultiUploadTable from "./MultiUploadTable";
 import FolderTreeSelect from "./FolderTreeSelect";
 import vSelect from "vue-select";
 import axios from "axios";
+import { csrfHeaders } from "../utility/csrf";
 import { registerUploadPanel, unregisterUploadPanel } from "../utility/uploadPanels";
 import { MAX_UPLOAD_PATH_LENGTH, uploadPathLength } from "../utility/uploadPath";
 
@@ -771,7 +772,7 @@ export default {
         restartIdleTimer();
         const response = await axios.post(this.config.paths.upload_resources, data, {
           cancelToken: cancelSource.token,
-          headers: { Accept: 'application/json' },
+          headers: { Accept: 'application/json', ...csrfHeaders(this.config) },
           onUploadProgress: (progressEvent) => {
             const allSent = progressEvent.total > 0 && progressEvent.loaded >= progressEvent.total;
             restartIdleTimer(allSent ? UPLOAD_RESPONSE_TIMEOUT_MS : UPLOAD_IDLE_TIMEOUT_MS);

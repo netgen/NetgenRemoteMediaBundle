@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Netgen\Bundle\RemoteMediaBundle\Controller;
 
+use Netgen\Bundle\RemoteMediaBundle\Security\CsrfProtection;
 use Netgen\Bundle\RemoteMediaBundle\Translation\VueTranslations;
 use Netgen\RemoteMedia\Core\Provider\Cloudinary\CloudinaryProvider;
 use Netgen\RemoteMedia\Core\Resolver\Variation as VariationResolver;
@@ -21,18 +22,26 @@ final readonly class Configuration
         private VariationResolver $variationResolver,
         private string $folderMode,
         private bool $useAssetFolderAsPublicIdPrefix,
+        private ?CsrfProtection $csrfProtection = null,
     ) {}
 
     public function __invoke(Request $request): JsonResponse
     {
-        return new JsonResponse([
+        $configuration = [
             'paths' => $this->resolvePaths(),
             'translations' => $this->vueTranslations->translate(),
             'availableVariations' => $this->resolveAvailableVariations($request),
             'allVariations' => $this->resolveAllVariations($request),
             'uploadContext' => $this->resolveUploadContext($request),
             'folderScopedUploads' => $this->folderMode === CloudinaryProvider::FOLDER_MODE_FIXED || $this->useAssetFolderAsPublicIdPrefix,
-        ]);
+        ];
+
+        $csrfToken = $this->csrfProtection?->getToken();
+        if ($csrfToken !== null) {
+            $configuration['csrfToken'] = $csrfToken;
+        }
+
+        return new JsonResponse($configuration);
     }
 
     private function resolvePaths(): array

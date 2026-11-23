@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Netgen\Bundle\RemoteMediaBundle\Templating\Twig\Extension;
 
+use Netgen\Bundle\RemoteMediaBundle\Security\CsrfProtection;
 use Netgen\Bundle\RemoteMediaBundle\Templating\Twig\Runtime\RemoteMediaRuntime;
 use Netgen\Bundle\RemoteMediaBundle\Translation\VueTranslations;
 use Twig\Extension\AbstractExtension;
@@ -106,6 +107,10 @@ final class RemoteMediaExtension extends AbstractExtension
             new TwigFunction(
                 'ngrm_vue_translations',
                 [VueTranslations::class, 'translate'],
+            ),
+            new TwigFunction(
+                'ngrm_csrf_token',
+                [CsrfProtection::class, 'getToken'],
             ),
         ];
     }

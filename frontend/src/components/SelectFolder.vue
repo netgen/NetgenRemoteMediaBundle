@@ -61,6 +61,7 @@
 
 import {encodeQueryData, responseErrorDetail} from "@/utility/utility";
 import axios from 'axios';
+import { csrfHeaders } from '../utility/csrf';
 import {FOLDER_ROOT} from "../constants/facets";
 
 export default {
@@ -189,7 +190,7 @@ export default {
 
       this.error = null;
       try {
-        await axios.post(this.config.paths.create_folder, data);
+        await axios.post(this.config.paths.create_folder, data, { headers: csrfHeaders(this.config) });
       } catch (error) {
         const responseData = error.response && error.response.data;
 

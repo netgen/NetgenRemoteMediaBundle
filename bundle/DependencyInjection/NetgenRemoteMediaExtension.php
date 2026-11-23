@@ -118,6 +118,11 @@ final class NetgenRemoteMediaExtension extends Extension implements PrependExten
             $config['cloudinary']['use_asset_folder_as_public_id_prefix'],
         );
 
+        $container->setParameter(
+            'netgen_remote_media.csrf_protection.enabled',
+            $config['csrf_protection']['enabled'],
+        );
+
         if (isset($config['templates'])) {
             if (isset($config['templates']['view_resource'])) {
                 $container->setParameter(

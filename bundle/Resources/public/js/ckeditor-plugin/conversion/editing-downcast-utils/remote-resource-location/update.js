@@ -1,6 +1,7 @@
 import { attributes, pluginKey } from '../../../constants';
 import { enqueueLocationRequest, getEndpoint, reportError, request } from '../../../utils/location-requests';
 import { addOwnLocation, isOwnLocation } from '../../../utils/locations';
+import csrfHeaders from '../../../utils/csrf-headers';
 
 /**
  * Saves changes of the element to its location.
@@ -12,6 +13,7 @@ import { addOwnLocation, isOwnLocation } from '../../../utils/locations';
 const updateLocation = ({ editor, model, selectedImage }) => {
   const { copyLocationsOnChange, source } = editor.config.get(pluginKey);
   const body = JSON.stringify({ ...selectedImage, source });
+  const headers = csrfHeaders(editor);
 
   enqueueLocationRequest(model, async () => {
     // Read when the request runs: a preceding create or copy request sets the location of the element
@@ -21,12 +23,12 @@ const updateLocation = ({ editor, model, selectedImage }) => {
     }
 
     if (!copyLocationsOnChange || isOwnLocation(editor, locationId)) {
-      await request(getEndpoint(editor, 'updateLocation')(locationId), { method: 'PUT', body });
+      await request(getEndpoint(editor, 'updateLocation')(locationId), { method: 'PUT', headers, body });
 
       return;
     }
 
-    const response = await request(getEndpoint(editor, 'createLocation'), { method: 'POST', body });
+    const response = await request(getEndpoint(editor, 'createLocation'), { method: 'POST', headers, body });
     const { locationId: copyId } = await response.json();
     addOwnLocation(editor, copyId);
 

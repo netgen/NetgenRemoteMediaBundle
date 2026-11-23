@@ -71,6 +71,7 @@ Upgrade from 3.1 to 4.0
     * `RemoteResourceService` takes an optional logger as the 2nd argument.
     * The `Configuration` controller takes `VueTranslations` instead of `TranslatorInterface` as the 2nd argument.
     * The folder `Load` controller takes the translator as the 2nd argument.
+    * The `Configuration` controller takes the CSRF protection service (`netgen_remote_media.security.csrf_protection`) as an optional 6th argument.
     * The `Upload` controller takes the folder mode and `use_asset_folder_as_public_id_prefix` as the optional 4th and 5th argument.
 
 ### Migrate a `OneToOne` relation to a collection
@@ -177,6 +178,10 @@ The interface of 3.x had one resource and one row of buttons. Scripts, styles an
 
     The function looks at every upload panel inside `root` (an element, the whole document if it's left out). If one of them has unfinished files, that panel shows the same message as for a blocked submit and dispatches `ngrm-submit-blocked`, with the closest form of the panel or `null` as `form`. Otherwise the function does nothing and returns `false`.
 * The root element of every upload panel (`.multi-upload-inline`) has the `data-ngrm-uploads-pending` attribute with the current number of unfinished files, `0` if there are none.
+
+### CSRF protection
+
+* The AJAX endpoints which change something can require a CSRF token, with `csrf_protection: true` in the bundle configuration. It's disabled by default, nothing changes without it. Before you enable it, make sure every place which configures the widget or calls the endpoints itself sends the token, see [INSTALL.md](INSTALL.md#csrf-protection-of-the-ajax-endpoints). The templates of the bundle, the `/configuration` endpoint and the CKEditor plugin do that already.
 
 ### Upload endpoint
 

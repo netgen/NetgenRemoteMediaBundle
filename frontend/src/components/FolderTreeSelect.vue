@@ -72,6 +72,7 @@ import '@riophae/vue-treeselect/dist/vue-treeselect.css'
 import { encodeQueryData, responseErrorDetail } from "@/utility/utility";
 import { FOLDER_ROOT } from "../constants/facets";
 import axios from 'axios';
+import { csrfHeaders } from '../utility/csrf';
 
 const CREATE_ACTION_PREFIX = '\u0000ngrm-create-folder:';
 
@@ -348,7 +349,7 @@ export default {
         }
         formData.append('folder', this.newFolderName);
 
-        await axios.post(this.config.paths.create_folder, formData);
+        await axios.post(this.config.paths.create_folder, formData, { headers: csrfHeaders(this.config) });
 
         // Create new folder ID and label
         const newFolderId = parentPath ? `${parentPath}/${this.newFolderName}` : this.newFolderName;

@@ -100,6 +100,24 @@ final class ConfigurationTest extends TestCase
         );
     }
 
+    public function testCsrfProtectionIsDisabledByDefault(): void
+    {
+        $this->assertProcessedConfigurationEquals(
+            [[]],
+            ['csrf_protection' => ['enabled' => false]],
+            'csrf_protection',
+        );
+    }
+
+    public function testCsrfProtectionCanBeEnabled(): void
+    {
+        $this->assertProcessedConfigurationEquals(
+            [['csrf_protection' => true]],
+            ['csrf_protection' => ['enabled' => true]],
+            'csrf_protection',
+        );
+    }
+
     public function testEmptyAccountNameIsInvalid(): void
     {
         $this->assertConfigurationIsInvalid(

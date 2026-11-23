@@ -8,6 +8,7 @@ use Doctrine\Common\Collections\ArrayCollection;
 use DOMDocument;
 use DOMElement;
 use DOMXPath;
+use Netgen\Bundle\RemoteMediaBundle\Security\CsrfProtection;
 use Netgen\Bundle\RemoteMediaBundle\Templating\Twig\Extension\RemoteMediaExtension;
 use Netgen\Bundle\RemoteMediaBundle\Templating\Twig\Runtime\RemoteMediaRuntime;
 use Netgen\Bundle\RemoteMediaBundle\Translation\VueTranslations;
@@ -33,6 +34,8 @@ use Symfony\Component\Form\FormFactoryInterface;
 use Symfony\Component\Form\FormInterface;
 use Symfony\Component\Form\FormRenderer;
 use Symfony\Component\Form\Forms;
+use Symfony\Component\Security\Csrf\CsrfToken;
+use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
 use Symfony\Component\Translation\IdentityTranslator;
 use Symfony\Component\Validator\Validation;
 use Twig\Environment;
@@ -190,6 +193,25 @@ final class RemoteMediaWidgetTest extends TestCase
         self::assertSame([], json_decode($container->getAttribute('v-init:selected-image'), true)['uploadedResources']);
     }
 
+    public function testWidgetHasNoCsrfTokenWithoutProtection(): void
+    {
+        $html = $this->renderWidget($this->formFactory->createNamed('gallery', RemoteMediaType::class));
+
+        self::assertArrayNotHasKey('csrfToken', json_decode(self::container($html)->getAttribute('v-init:config'), true));
+    }
+
+    public function testWidgetHasCsrfTokenWithProtection(): void
+    {
+        $tokenManager = $this->createMock(CsrfTokenManagerInterface::class);
+        $tokenManager->method('getToken')->willReturn(new CsrfToken('netgen_remote_media', 'token-value'));
+
+        $this->twig = $this->createTwig(new CsrfProtection(true, $tokenManager));
+
+        $html = $this->renderWidget($this->formFactory->createNamed('gallery', RemoteMediaType::class));
+
+        self::assertSame('token-value', json_decode(self::container($html)->getAttribute('v-init:config'), true)['csrfToken']);
+    }
+
     public function testWidgetAfterRejectedSubmissionRendersWhatWasSubmitted(): void
     {
         $form = $this->formFactory->createNamed('gallery', RemoteMediaType::class, new ArrayCollection($this->locations), [
@@ -297,7 +319,7 @@ final class RemoteMediaWidgetTest extends TestCase
         self::assertSame(['altText' => 'Loaded alt', 'caption' => '', 'tags' => ['one']], $resources[1]['loaded']);
     }
 
-    private function createTwig(): Environment
+    private function createTwig(?CsrfProtection $csrfProtection = null): Environment
     {
         $loader = new FilesystemLoader();
         $loader->addPath(dirname((new ReflectionClass(FormExtension::class))->getFileName(), 2) . '/Resources/views/Form');
@@ -321,6 +343,7 @@ final class RemoteMediaWidgetTest extends TestCase
                 new VariationResolver(new Registry(), null),
             ),
             VueTranslations::class => static fn (): VueTranslations => new VueTranslations(new IdentityTranslator()),
+            CsrfProtection::class => static fn (): CsrfProtection => $csrfProtection ?? new CsrfProtection(false),
         ]));
 
         return $twig;

@@ -28,6 +28,7 @@ final class NetgenRemoteMediaExtensionTest extends AbstractExtensionTestCase
         $this->assertContainerBuilderHasParameter('netgen_remote_media.cloudinary.append_extension', true);
         $this->assertContainerBuilderHasParameter('netgen_remote_media.cloudinary.unique_filenames', false);
         $this->assertContainerBuilderHasParameter('netgen_remote_media.cloudinary.use_asset_folder_as_public_id_prefix', false);
+        $this->assertContainerBuilderHasParameter('netgen_remote_media.csrf_protection.enabled', false);
 
         $this->assertContainerBuilderHasParameter(
             'netgen_remote_media.named_remote_resources',
@@ -106,6 +107,14 @@ final class NetgenRemoteMediaExtensionTest extends AbstractExtensionTestCase
         ]);
 
         $this->assertContainerBuilderHasParameter('netgen_remote_media.cloudinary.use_asset_folder_as_public_id_prefix', true);
+    }
+
+    public function testWithCsrfProtection(): void
+    {
+        $this->setParameter('kernel.bundles', []);
+        $this->load(['csrf_protection' => true]);
+
+        $this->assertContainerBuilderHasParameter('netgen_remote_media.csrf_protection.enabled', true);
     }
 
     #[\Override]

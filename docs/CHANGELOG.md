@@ -13,6 +13,7 @@
 * `RemoteMediaType` constructor takes the `RemoteResourceService` as the 3rd argument and `RemoteResourceService` takes an optional logger as the 2nd argument
 * `Configuration` controller takes `VueTranslations` instead of `TranslatorInterface` as the 2nd argument
 * the folder `Load` controller takes the translator as the 2nd argument
+* the `Configuration` controller takes the CSRF protection service as an optional 6th argument
 * `@NetgenRemoteMedia/app/interactions.html.twig` takes `locations`, `upload_limit` (defaults to `1`) and `location_source`, the `variation_settings_json` parameter is removed
 * `@NetgenRemoteMedia/app/interactions.html.twig` no longer takes `location_id`, pass `locations` and add `collectionPayload` to `input_fields`
 * `RemoteResourceService::handleRemoteUpdate()` (CKEditor `location/create` and `location/update`) and `RemoteMediaType` no longer delete a resource which doesn't exist on the remote anymore, the change is stored locally only, a warning with the remote ID is logged and `handleRemoteUpdate()` returns `false`
@@ -54,6 +55,8 @@
 * submit buttons with the `formnovalidate` or `data-ngrm-skip-submit-block` attribute are never blocked
 * `window.ngrmBlockSubmitIfUploadsPending(root)` for applications which save without a form submit, it returns `true`, shows the message and dispatches `ngrm-submit-blocked` when an upload panel inside `root` has unfinished files, and the `data-ngrm-uploads-pending` attribute with their number on every upload panel, see [form documentation](FORM.md#saving-while-files-are-not-uploaded)
 * `window.ngrmFlushPendingChanges(root)` which makes the widgets inside `root` send the `ngrm-change` events that wait for the typing in a text input to stop at once, for applications which read the value from the event, see [form documentation](FORM.md#reading-the-value-from-the-ngrm-change-event)
+* optional CSRF protection of the AJAX endpoints which change something (`csrf_protection`, disabled by default), the interface and the CKEditor plugin send the token from `csrfToken` of their configuration in the `X-CSRF-Token` header, the form templates and `/configuration` set it, see [installation instructions](INSTALL.md#csrf-protection-of-the-ajax-endpoints)
+* `ngrm_csrf_token()` TWIG function
 * translations for the texts of the folder picker (`ngrm.edit.vue.upload.folder_select.*`)
 * `RemoteMediaType` logs a warning with the remote ID when a submitted resource exists neither locally nor on the remote, the resource is left out of the value as before
 * `vuedraggable` frontend dependency

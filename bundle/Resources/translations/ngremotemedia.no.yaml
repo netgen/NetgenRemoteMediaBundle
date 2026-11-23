@@ -20,6 +20,8 @@ ngrm:
             browse: 'Bla gjennom media'
             upload: 'Last opp'
         vue:
+            error:
+                invalid_csrf_token: 'Forespørselen kunne ikke bekreftes. Last inn siden på nytt og prøv igjen.'
             interactions:
                 scale: 'Skalér'
                 no_media_selected: 'Ingen media valgt'
