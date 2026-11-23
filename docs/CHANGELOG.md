@@ -12,6 +12,7 @@
 * old named fields (`remoteId`, `locationId` etc.) posted for a `RemoteMediaType` field make the form invalid with an "extra fields" error
 * `RemoteMediaType` constructor takes the `RemoteResourceService` as the 3rd argument and `RemoteResourceService` takes an optional logger as the 2nd argument
 * `Configuration` controller takes `VueTranslations` instead of `TranslatorInterface` as the 2nd argument
+* the folder `Load` controller takes the translator as the 2nd argument
 * `@NetgenRemoteMedia/app/interactions.html.twig` takes `locations`, `upload_limit` (defaults to `1`) and `location_source`, the `variation_settings_json` parameter is removed
 * `@NetgenRemoteMedia/app/interactions.html.twig` no longer takes `location_id`, pass `locations` and add `collectionPayload` to `input_fields`
 * `RemoteResourceService::handleRemoteUpdate()` (CKEditor `location/create` and `location/update`) and `RemoteMediaType` no longer delete a resource which doesn't exist on the remote anymore, the change is stored locally only, a warning with the remote ID is logged and `handleRemoteUpdate()` returns `false`
@@ -61,6 +62,7 @@
 * the upload endpoint returns `400` with the translated message in `detail` for a missing file, an unsupported visibility and a failed file upload, instead of throwing an `InvalidArgumentException` (`500`)
 * the upload endpoint returns `400` with the translated message in `detail` when the folder and the file name have more than 240 characters together (`Upload::MAX_PATH_LENGTH`), they become the public ID on Cloudinary, which is limited to 255 characters (the folder counts only where it's part of the public ID, not in the dynamic folder mode without `use_asset_folder_as_public_id_prefix`), the upload panel refuses such a file before uploading it
 * the upload endpoint returns `400` with the translated message in `detail` for an empty file and for a file over the size limit of the server or of the Cloudinary plan, instead of `500` (`ngrm.edit.vue.upload.error.empty_file` and `file_too_large`)
+* the folder load endpoint returns `404` with the translated message in `detail` for a folder which doesn't exist, instead of a `500` error page, the media browser, the folder tree of the upload panel and the folder picker of `RemoteMediaFolderType` show it (`ngrm.edit.vue.upload.error.folder_not_found`)
 * the upload endpoint uploads to the root folder also when `folder` is `undefined` or `(root)`, next to an empty value and `null` as before, these are the values the interface can send for the root, a folder with one of these names can't be uploaded to
 * `RemoteMediaType` errors (eg. over the upload limit) are attached to the field instead of the parent form, `error_bubbling` is `false`
 * `RemoteMediaType` without resources is empty for Symfony (`FormInterface::isEmpty()`), also with the `[]` payload, so an optional embedded form whose fields are all empty gets no object created out of its `empty_data`

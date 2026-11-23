@@ -118,6 +118,7 @@ ngrm:
                     file_too_large: 'Datoteka je prevelika. Datoteke mogu imati najviše %max%.'
                     name_too_long: 'Mapa i naziv datoteke zajedno su predugi (%length% znakova, dopušteno je %max%). Skratite naziv datoteke.'
                     create_folder_failed: 'Kreiranje mape nije uspjelo'
+                    folder_not_found: 'Mapa "%folder%" ne postoji.'
             multi_upload:
                 drop_zone: 'Ispustite datoteke ovdje ili kliknite za odabir'
                 drop_zone_single: 'Ispustite datoteku ovdje ili kliknite za odabir'

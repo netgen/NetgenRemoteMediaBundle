@@ -118,6 +118,7 @@ ngrm:
                     file_too_large: 'Filen er for stor. Filer kan være på maksimalt %max%.'
                     name_too_long: 'Mappen og filnavnet er for lange til sammen (%length% tegn, maksimalt %max%). Forkort filnavnet.'
                     create_folder_failed: 'Kunne ikke opprette mappen'
+                    folder_not_found: 'Mappen "%folder%" finnes ikke.'
             multi_upload:
                 drop_zone: 'Slipp filer her eller klikk for å bla gjennom'
                 drop_zone_single: 'Slipp filen her eller klikk for å bla gjennom'

@@ -118,6 +118,7 @@ ngrm:
                     file_too_large: 'The file is too large. Files can have at most %max%.'
                     name_too_long: 'The folder and the file name are too long together (%length% characters, %max% allowed). Shorten the file name.'
                     create_folder_failed: 'Failed to create folder'
+                    folder_not_found: 'The folder "%folder%" does not exist.'
             multi_upload:
                 drop_zone: 'Drop files here or click to browse'
                 drop_zone_single: 'Drop file here or click to browse'

@@ -34,3 +34,19 @@ export const formatByteSize = (size, dim = 'B') => {
 
   return formatByteSize(size / 1024, nextDim);
 };
+
+// The message of a 4xx response of the bundle's endpoints, null if it has none. The
+// message of a server error is not meant for editors, the caller shows its own.
+export const responseErrorDetail = async response => {
+  if (response.status >= 500) {
+    return null;
+  }
+
+  try {
+    const data = await response.json();
+
+    return data && typeof data === 'object' ? data.detail || data.message || null : null;
+  } catch (error) {
+    return null;
+  }
+};

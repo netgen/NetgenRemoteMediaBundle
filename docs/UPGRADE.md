@@ -69,6 +69,7 @@ Upgrade from 3.1 to 4.0
     * `RemoteMediaType` takes the `RemoteResourceService` as the 3rd argument.
     * `RemoteResourceService` takes an optional logger as the 2nd argument.
     * The `Configuration` controller takes `VueTranslations` instead of `TranslatorInterface` as the 2nd argument.
+    * The folder `Load` controller takes the translator as the 2nd argument.
     * The `Upload` controller takes the folder mode and `use_asset_folder_as_public_id_prefix` as the optional 4th and 5th argument.
 
 ### Migrate a `OneToOne` relation to a collection

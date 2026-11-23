@@ -11,6 +11,7 @@ services:
         public: true
         arguments:
             - '@netgen_remote_media.provider'
+            - '@translator'
 
     netgen_remote_media.controller.folder.create:
         class: Netgen\Bundle\RemoteMediaBundle\Controller\Folder\Create

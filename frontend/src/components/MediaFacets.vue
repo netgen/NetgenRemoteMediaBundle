@@ -86,7 +86,7 @@ import {
 import vSelect from "vue-select";
 import Treeselect from '@riophae/vue-treeselect';
 import '@riophae/vue-treeselect/dist/vue-treeselect.css'
-import {encodeQueryData} from "@/utility/utility";
+import {encodeQueryData, responseErrorDetail} from "@/utility/utility";
 
 export default {
   name: "MediaFacets",
@@ -149,8 +149,32 @@ export default {
         folder: node.id === '(root)' ? '' : node.id,
       };
 
-      const response = await fetch(this.config.paths.load_folders+'?'+encodeQueryData(query));
-      node.children = await response.json();
+      let errorMessage = null;
+      try {
+        const response = await fetch(this.config.paths.load_folders+'?'+encodeQueryData(query));
+        if (!response.ok) {
+          // Eg. the folder doesn't exist (anymore).
+          errorMessage = await responseErrorDetail(response);
+          throw new Error(`Loading the folders failed with status ${response.status}`);
+        }
+
+        const folders = await response.json();
+        if (!Array.isArray(folders)) {
+          throw new Error('Unexpected list of folders');
+        }
+
+        node.children = folders;
+      } catch (error) {
+        // The treeselect shows the message with a link which loads the folders again.
+        data.callback(new Error(
+          errorMessage
+            || this.config.translations.upload_folder_select_load_failed
+            || 'Loading the folders failed.'
+        ));
+
+        return;
+      }
+
       data.callback();
     }
   },

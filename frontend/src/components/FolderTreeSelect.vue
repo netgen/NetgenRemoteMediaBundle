@@ -69,7 +69,7 @@
 <script>
 import Treeselect from '@riophae/vue-treeselect';
 import '@riophae/vue-treeselect/dist/vue-treeselect.css'
-import { encodeQueryData } from "@/utility/utility";
+import { encodeQueryData, responseErrorDetail } from "@/utility/utility";
 import { FOLDER_ROOT } from "../constants/facets";
 import axios from 'axios';
 
@@ -275,9 +275,12 @@ export default {
       };
 
       let subfolders;
+      let errorMessage = null;
       try {
         const response = await fetch(this.config.paths.load_folders + '?' + encodeQueryData(query));
         if (!response.ok) {
+          // Eg. the folder doesn't exist (anymore).
+          errorMessage = await responseErrorDetail(response);
           throw new Error(`Loading the folders failed with status ${response.status}`);
         }
 
@@ -288,7 +291,7 @@ export default {
         }
       } catch (error) {
         // The treeselect shows the message with a link which loads the folders again.
-        data.callback(new Error(this.treeselectTexts.loadFailed));
+        data.callback(new Error(errorMessage || this.treeselectTexts.loadFailed));
 
         return;
       }

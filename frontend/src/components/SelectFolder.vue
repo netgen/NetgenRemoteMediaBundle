@@ -15,6 +15,11 @@
     </div>
 
     <div v-if="isExpanded" :class="loading ? 'items loading' : 'items'">
+      <div v-if="error" class="error" role="alert">
+        <i class="fa fa-exclamation-triangle"></i>
+        {{ error }}
+      </div>
+
       <div v-if="folders.length > 0 || allowCreate" class="info">
         <i class="fa fa-info-circle"></i>
         {{ config.translations.upload_info_text }}
@@ -54,7 +59,7 @@
 
 <script>
 
-import {encodeQueryData} from "@/utility/utility";
+import {encodeQueryData, responseErrorDetail} from "@/utility/utility";
 import axios from 'axios';
 import {FOLDER_ROOT} from "../constants/facets";
 
@@ -74,6 +79,7 @@ export default {
       newFolder: null,
       breadcrumbs: [],
       loading: false,
+      error: null,
       allowCreate: true,
       folder: this.selectedFolder,
       isExpanded: this.startExpanded, // Use prop or default to collapsed
@@ -100,8 +106,26 @@ export default {
         ajaxUrl += '?' + encodeQueryData(query);
       }
 
-      const response = await fetch(ajaxUrl);
-      this.folders = await response.json();
+      this.error = null;
+      try {
+        const response = await fetch(ajaxUrl);
+        if (!response.ok) {
+          // Eg. the folder doesn't exist (anymore).
+          throw new Error(await responseErrorDetail(response) || '');
+        }
+
+        const folders = await response.json();
+        if (!Array.isArray(folders)) {
+          throw new Error('');
+        }
+
+        this.folders = folders;
+      } catch (error) {
+        this.folders = [];
+        this.error = error.message
+          || this.config.translations.upload_folder_select_load_failed
+          || 'Loading the folders failed.';
+      }
 
       this.generateBreadcrumbs(folderPath);
       this.newFolder = null;
@@ -163,7 +187,20 @@ export default {
       }
       data.append('folder', this.newFolder);
 
-      await axios.post(this.config.paths.create_folder, data);
+      this.error = null;
+      try {
+        await axios.post(this.config.paths.create_folder, data);
+      } catch (error) {
+        const responseData = error.response && error.response.data;
+
+        this.error = (responseData && typeof responseData === 'object' ? responseData.detail || responseData.message : null)
+          || this.config.translations.upload_error_create_folder_failed
+          || 'Failed to create folder';
+        this.loading = false;
+
+        return;
+      }
+
       this.folders.push({
         'id': this.folder !== null ? this.folder + '/' + this.newFolder : this.newFolder,
         'label': this.newFolder
@@ -273,6 +310,12 @@ export default {
 
     .info {
       font-style: italic;
+      margin-bottom: 10px;
+      margin-left: 10px;
+    }
+
+    .error {
+      color: #dc3545;
       margin-bottom: 10px;
       margin-left: 10px;
     }
