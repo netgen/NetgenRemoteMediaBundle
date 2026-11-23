@@ -1,0 +1,28 @@
+name: Frontend
+
+on:
+  push:
+    branches:
+      - 'master'
+      - '[0-9].[0-9]+'
+  pull_request: ~
+
+jobs:
+  lint:
+    name: JS lint
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '12'
+
+      # The install scripts only build node-sass, which the lint doesn't need
+      - run: npm ci --ignore-scripts
+
+      - run: npx vue-cli-service lint --no-fix
