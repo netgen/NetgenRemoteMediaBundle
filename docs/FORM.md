@@ -88,6 +88,7 @@ Some details of the example matter:
 * The form stores the order on the locations, in the `position` column. `#[ORM\OrderBy(['position' => 'ASC'])]` loads them in that order. `ManyToMany` itself does not keep the order.
 * `unique: true` on the inverse join column makes sure that a location belongs to one entity only. The position is stored on the location, so a location can't be part of two ordered collections.
 * `cascade: ['persist', 'remove']` stores new locations, and deletes the locations when you delete the entity.
+* The form itself never flushes the entity manager. New locations are written by the flush which saves your entity, so an invalid form writes nothing. If you add locations in your own code while the form is submitted (an event listener, a data mapper), `persist()` them and leave the writing to that flush. Don't call `ProviderInterface::storeLocation()` (or `store()`, `removeLocation()` and `remove()`) there: they flush right away to return the location with its ID. Doctrine ORM 2 flushes only the given entity, but runs every scheduled orphan removal with it, also those of your entity, so the items the editor removed are deleted from the database even if the form turns out to be invalid.
 
 The reason why every entity has its own locations is that every usage of a remote resource has its own location. Things such as cropping settings or watermark text are stored in a location, and you want to have different cropping settings for the same eg. image used on different places.
 
