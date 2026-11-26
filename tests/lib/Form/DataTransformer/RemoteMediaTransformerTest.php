@@ -17,12 +17,11 @@ use Netgen\RemoteMedia\Tests\AbstractTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
-use Symfony\Component\Form\DataTransformerInterface;
 
 #[CoversClass(RemoteMediaTransformer::class)]
 class RemoteMediaTransformerTest extends AbstractTestCase
 {
-    protected DataTransformerInterface $dataTransformer;
+    protected RemoteMediaTransformer $dataTransformer;
 
     protected MockObject|ProviderInterface $providerMock;
 
@@ -119,6 +118,88 @@ class RemoteMediaTransformerTest extends AbstractTestCase
             $expectedLocation,
             $this->dataTransformer->reverseTransform($data),
         );
+    }
+
+    public function testReverseTransformWithNewResourceInTwoFields(): void
+    {
+        $data = [
+            'locationId' => null,
+            'remoteId' => 'upload|image|media/images/example.jpg',
+            'type' => 'image',
+            'altText' => null,
+            'caption' => null,
+            'tags' => [],
+            'cropSettings' => null,
+            'source' => null,
+            'watermarkText' => null,
+        ];
+
+        $this->providerMock
+            ->expects(self::exactly(2))
+            ->method('loadByRemoteId')
+            ->with('upload|image|media/images/example.jpg')
+            ->willThrowException(new RemoteResourceNotFoundException('upload|image|media/images/example.jpg'));
+
+        $this->providerMock
+            ->expects(self::once())
+            ->method('loadFromRemote')
+            ->with('upload|image|media/images/example.jpg')
+            ->willReturn(
+                new RemoteResource(
+                    remoteId: 'upload|image|media/images/example.jpg',
+                    type: 'image',
+                    url: 'https://cloudinary.com/test/upload/image/media/images/example.jpg',
+                    md5: 'e522f43cf89aa0afd03387c37e2b6e29',
+                ),
+            );
+
+        $firstLocation = $this->dataTransformer->reverseTransform($data);
+        $secondLocation = $this->dataTransformer->reverseTransform($data);
+
+        self::assertInstanceOf(RemoteResourceLocation::class, $firstLocation);
+        self::assertInstanceOf(RemoteResourceLocation::class, $secondLocation);
+        self::assertNotSame($firstLocation, $secondLocation);
+        self::assertSame($firstLocation->getRemoteResource(), $secondLocation->getRemoteResource());
+    }
+
+    public function testReverseTransformLoadsFromRemoteAgainAfterReset(): void
+    {
+        $data = [
+            'locationId' => null,
+            'remoteId' => 'upload|image|media/images/example.jpg',
+            'type' => 'image',
+            'altText' => null,
+            'caption' => null,
+            'tags' => [],
+            'cropSettings' => null,
+            'source' => null,
+            'watermarkText' => null,
+        ];
+
+        $this->providerMock
+            ->expects(self::exactly(2))
+            ->method('loadByRemoteId')
+            ->with('upload|image|media/images/example.jpg')
+            ->willThrowException(new RemoteResourceNotFoundException('upload|image|media/images/example.jpg'));
+
+        $this->providerMock
+            ->expects(self::exactly(2))
+            ->method('loadFromRemote')
+            ->with('upload|image|media/images/example.jpg')
+            ->willReturnCallback(
+                static fn (): RemoteResource => new RemoteResource(
+                    remoteId: 'upload|image|media/images/example.jpg',
+                    type: 'image',
+                    url: 'https://cloudinary.com/test/upload/image/media/images/example.jpg',
+                    md5: 'e522f43cf89aa0afd03387c37e2b6e29',
+                ),
+            );
+
+        $firstLocation = $this->dataTransformer->reverseTransform($data);
+        $this->dataTransformer->reset();
+        $secondLocation = $this->dataTransformer->reverseTransform($data);
+
+        self::assertNotSame($firstLocation?->getRemoteResource(), $secondLocation?->getRemoteResource());
     }
 
     public function testReverseTransformWithNonExistingResource(): void
