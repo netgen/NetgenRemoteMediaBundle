@@ -137,6 +137,67 @@ final class UpdateTest extends TestCase
         self::assertSame('Watermark', $location->getWatermarkText());
     }
 
+    public function testValuesTakenOverFromAnotherFieldKeepTheStoredOnes(): void
+    {
+        $request = new Request(
+            content: json_encode([
+                'id' => '1',
+                'alternateText' => 'Alt text from the form field',
+                'caption' => 'New caption',
+                'tags' => ['from-field'],
+                'takenOver' => ['alternateText', 'tags'],
+            ]),
+        );
+
+        $location = new RemoteResourceLocation($this->getRemoteResource(), id: 1);
+
+        $this->providerMock
+            ->expects(self::once())
+            ->method('loadLocation')
+            ->with(1)
+            ->willReturn($location);
+
+        $this->providerMock
+            ->expects(self::once())
+            ->method('updateOnRemote')
+            ->with($location->getRemoteResource());
+
+        $this->controller->__invoke($location->getId(), $request);
+
+        self::assertSame('altText', $location->getRemoteResource()->getAltText());
+        self::assertSame('New caption', $location->getRemoteResource()->getCaption());
+        self::assertSame([], $location->getRemoteResource()->getTags());
+    }
+
+    public function testOnlyValuesTakenOverAreNotWritten(): void
+    {
+        $request = new Request(
+            content: json_encode([
+                'id' => '1',
+                'alternateText' => 'Alt text from the form field',
+                'caption' => 'caption',
+                'tags' => [],
+                'takenOver' => ['alternateText'],
+            ]),
+        );
+
+        $location = new RemoteResourceLocation($this->getRemoteResource(), id: 1);
+
+        $this->providerMock
+            ->expects(self::once())
+            ->method('loadLocation')
+            ->with(1)
+            ->willReturn($location);
+
+        $this->providerMock
+            ->expects(self::never())
+            ->method('updateOnRemote');
+
+        $this->controller->__invoke($location->getId(), $request);
+
+        self::assertSame('altText', $location->getRemoteResource()->getAltText());
+    }
+
     private function getRemoteResource(): RemoteResource
     {
         return new RemoteResource(

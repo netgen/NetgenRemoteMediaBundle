@@ -99,6 +99,8 @@ The form field and the CKEditor 5 plugin show the inputs for the cloud values an
 
 The same resource can be in several fields of one page. When its alt text, caption or tags from the cloud are edited in one field, the fields which hold the resource at that moment show the edited value in their inputs and post it too. A field which gets the resource later (picked or uploaded after the edit) shows the value from the cloud until the form is saved. Nothing is lost in that case either: every field posts the values it loaded (`loaded`, see [How the field is submitted](#how-the-field-is-submitted)), and only a value which differs from them is written. The overrides are not shared, each field keeps its own.
 
+CKEditor 5 embeds share the values too, in both directions. An embed stores its own edit right away, as before. A value edited in a form field or in another embed is only shown in the embed: the embed sends it in `location/update` with its name in `takenOver` (`alternateText`, `caption` or `tags`), and the resource keeps its stored value. The value is stored when the field it was edited in is saved.
+
 `RemoteResourceLocation::getAltText()` and `RemoteResourceLocation::getCaption()` return the override when it's set and the value from the cloud otherwise, so use them (eg. `location.caption` in TWIG) instead of the ones on the resource when rendering a location:
 
 ```twig

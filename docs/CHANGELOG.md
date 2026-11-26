@@ -34,7 +34,8 @@
 * `config` in the `detail` of the `ngrm-change` browser event, and `selectedImage.uploadedResources` with all resources of the field
 * the form blocks the submit while files are waiting to be uploaded, uploading or failed, and dispatches the `ngrm-submit-blocked` browser event
 * `loaded` in the `collectionPayload` entries, the alt text, caption and tags the widget loaded, `RemoteMediaType` writes to the cloud only the values which differ from them, so the same resource in several fields of one form doesn't lose a change made in one of them
-* fields of one page which show the same resource share its alt text, caption and tags from the cloud: a value edited in one field is taken over by the inputs of the others
+* fields of one page which show the same resource share its alt text, caption and tags from the cloud: a value edited in one field is taken over by the inputs of the others, also between form fields and CKEditor 5 embeds
+* `takenOver` in the CKEditor `location/update` body, the cloud values the embed only shows because they were edited in another field, the resource keeps its stored values for them
 * the widget disables the `collectionPayload` input rendered by the form theme once it's loaded, so the field is posted once
 * the media browser and the folder selector show an error when their list can't be loaded, the folder selector with a link to retry
 * submit buttons with the `formnovalidate` or `data-ngrm-skip-submit-block` attribute are never blocked

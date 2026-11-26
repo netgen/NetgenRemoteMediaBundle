@@ -212,17 +212,16 @@ export default {
 
     handleUpdateResource({ index, field, value }) {
       if (index < 0 || index >= this.resources.length) return;
+      // A value edited here is this field's own again, also in an embed.
       const resources = this.resources.map((resource, i) =>
-        i === index ? { ...resource, [field]: value } : resource
+        i === index ? { ...resource, [field]: value, takenOver: resource.takenOver.filter((name) => name !== field) } : resource
       );
       this.setResources(resources);
       this.announceCloudValue(resources[index], field, value);
     },
 
-    // CKEditor embeds stay out of it: they store a change right away, so a value
-    // taken over from a form field would be saved before the form is.
     announceCloudValue(resource, field, value) {
-      if (this.config.mode === "embed" || !resource.id || !CLOUD_VALUE_FIELDS.includes(field)) {
+      if (!resource.id || !CLOUD_VALUE_FIELDS.includes(field)) {
         return;
       }
 
@@ -235,17 +234,31 @@ export default {
 
     // Takes over a value edited in another field. The values loaded by this field
     // (`loaded`) stay as they are, so the server sees the new value as a change here too.
+    // A CKEditor embed stores its changes right away, so it only shows a value taken
+    // over: the value is stored by the field it was edited in. The field is marked in
+    // `takenOver`, and the embed keeps the stored value when it saves something else.
     handleCloudValueAnnounced(event) {
       const { source, remoteId, field, value } = event.detail;
-      if (source === this || this.config.mode === "embed" || !this.resources.some((resource) => resource.id === remoteId)) {
+      if (source === this || !this.resources.some((resource) => resource.id === remoteId)) {
         return;
       }
 
+      const isEmbed = this.config.mode === "embed";
       this.setResources(
-        this.resources.map((resource) =>
-          resource.id === remoteId ? { ...resource, [field]: Array.isArray(value) ? [...value] : value } : resource
-        )
+        this.resources.map((resource) => {
+          if (resource.id !== remoteId) {
+            return resource;
+          }
+
+          const takenOver = isEmbed ? [...new Set([...resource.takenOver, field])] : resource.takenOver;
+
+          return { ...resource, [field]: Array.isArray(value) ? [...value] : value, takenOver };
+        })
       );
+
+      if (isEmbed) {
+        return;
+      }
 
       // Hosts which listen to the change event get one, when the typing has stopped.
       // The changed field is named as the preview names it for its own inputs.
@@ -342,6 +355,8 @@ export default {
         // The cloud values as loaded, kept through later edits. The server writes
         // only the values which differ from them, see RemoteMediaTransformer.
         loaded: item.loaded || { altText: alternateText, caption, tags: [...tags] },
+        // The cloud values only shown here, taken over from another field, see handleCloudValueAnnounced().
+        takenOver: item.takenOver || [],
         size: item.size || 0,
         variations: item.variations || {},
         height: item.height || 0,

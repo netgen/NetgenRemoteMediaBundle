@@ -10,6 +10,7 @@ use Netgen\RemoteMedia\Service\RemoteResourceService;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
+use function in_array;
 use function json_decode;
 
 final class Update
@@ -32,12 +33,17 @@ final class Update
             throw new InvalidArgumentException('Trying to update location with new resource. Instead, delete this location and create a new one.');
         }
 
+        $remoteResource = $remoteResourceLocation->getRemoteResource();
+        $takenOver = (array) ($selectedImage['takenOver'] ?? []);
+
+        // A value the embed took over from another field on the page is only shown
+        // there, it's stored when that field is saved. The resource keeps its value.
         $this->service->handleRemoteUpdate(
-            $remoteResourceLocation->getRemoteResource(),
+            $remoteResource,
             [
-                'altText' => $selectedImage['alternateText'],
-                'caption' => $selectedImage['caption'],
-                'tags' => $selectedImage['tags'],
+                'altText' => in_array('alternateText', $takenOver, true) ? $remoteResource->getAltText() : $selectedImage['alternateText'],
+                'caption' => in_array('caption', $takenOver, true) ? $remoteResource->getCaption() : $selectedImage['caption'],
+                'tags' => in_array('tags', $takenOver, true) ? $remoteResource->getTags() : $selectedImage['tags'],
             ],
             true,
         );
