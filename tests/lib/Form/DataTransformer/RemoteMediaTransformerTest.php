@@ -17,6 +17,7 @@ use Netgen\RemoteMedia\Tests\AbstractTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\Form\DataTransformerInterface;
 
 #[CoversClass(RemoteMediaTransformer::class)]
@@ -147,7 +148,21 @@ class RemoteMediaTransformerTest extends AbstractTestCase
             ->with('upload|image|media/images/example.jpg')
             ->willThrowException(new RemoteResourceNotFoundException('upload|image|media/images/example.jpg'));
 
-        self::assertNull($this->dataTransformer->reverseTransform($data));
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger
+            ->expects(self::once())
+            ->method('warning')
+            ->with(
+                self::stringContains('exists neither locally nor on the remote'),
+                ['remoteId' => 'upload|image|media/images/example.jpg'],
+            );
+
+        $dataTransformer = new RemoteMediaTransformer(
+            $this->providerMock,
+            new RemoteResourceService($this->providerMock, $logger),
+        );
+
+        self::assertNull($dataTransformer->reverseTransform($data));
     }
 
     public function testReverseTransformWithExistingLocation(): void
@@ -266,7 +281,7 @@ class RemoteMediaTransformerTest extends AbstractTestCase
         self::assertSame('Cloud alt text', $result->getRemoteResource()->getAltText());
     }
 
-    public function testReverseTransformWithResourceNotExistingOnRemoteAnymore(): void
+    public function testReverseTransformWithResourceNotExistingOnRemoteAnymoreDoesNotRemoveLocalResource(): void
     {
         $data = [
             'locationId' => 5,
@@ -313,11 +328,185 @@ class RemoteMediaTransformerTest extends AbstractTestCase
             ->willThrowException(new RemoteResourceNotFoundException('upload|image|media/images/example.jpg'));
 
         $this->providerMock
-            ->expects(self::once())
-            ->method('remove')
-            ->with($location->getRemoteResource());
+            ->expects(self::never())
+            ->method('remove');
 
-        self::assertNull($this->dataTransformer->reverseTransform($data));
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger
+            ->expects(self::once())
+            ->method('warning')
+            ->with(
+                self::stringContains('no longer exists on the remote'),
+                ['remoteId' => 'upload|image|media/images/example.jpg'],
+            );
+
+        $dataTransformer = new RemoteMediaTransformer(
+            $this->providerMock,
+            new RemoteResourceService($this->providerMock, $logger),
+        );
+
+        $expectedLocation = new RemoteResourceLocation(
+            new RemoteResource(
+                remoteId: 'upload|image|media/images/example.jpg',
+                type: 'image',
+                url: 'https://cloudinary.com/test/upload/image/media/images/example.jpg',
+                md5: 'e522f43cf89aa0afd03387c37e2b6e29',
+                name: 'example.jpg',
+                folder: Folder::fromPath('media/images'),
+                caption: 'test caption',
+                tags: ['tag2'],
+            ),
+            'test',
+            [],
+            'some watermark',
+        );
+
+        self::assertRemoteResourceLocationSame(
+            $expectedLocation,
+            $dataTransformer->reverseTransform($data),
+        );
+    }
+
+    public function testReverseTransformSkipsRemoteUpdateForEquivalentMetadata(): void
+    {
+        $data = [
+            'locationId' => null,
+            'remoteId' => 'upload|image|media/images/example.jpg',
+            'type' => 'image',
+            'altText' => '',
+            'caption' => '',
+            'tags' => ['tag2', 'tag1'],
+            'cropSettings' => null,
+            'source' => null,
+            'watermarkText' => null,
+        ];
+
+        $resource = new RemoteResource(
+            remoteId: 'upload|image|media/images/example.jpg',
+            type: 'image',
+            url: 'https://cloudinary.com/test/upload/image/media/images/example.jpg',
+            md5: 'e522f43cf89aa0afd03387c37e2b6e29',
+            name: 'example.jpg',
+            tags: ['tag1', 'tag2'],
+        );
+
+        $this->providerMock
+            ->expects(self::once())
+            ->method('loadByRemoteId')
+            ->with('upload|image|media/images/example.jpg')
+            ->willReturn($resource);
+
+        $this->providerMock
+            ->expects(self::never())
+            ->method('updateOnRemote');
+
+        $expectedLocation = new RemoteResourceLocation(
+            new RemoteResource(
+                remoteId: 'upload|image|media/images/example.jpg',
+                type: 'image',
+                url: 'https://cloudinary.com/test/upload/image/media/images/example.jpg',
+                md5: 'e522f43cf89aa0afd03387c37e2b6e29',
+                name: 'example.jpg',
+                tags: ['tag1', 'tag2'],
+            ),
+        );
+
+        self::assertRemoteResourceLocationSame(
+            $expectedLocation,
+            $this->dataTransformer->reverseTransform($data),
+        );
+    }
+
+    /**
+     * @param array<string, mixed> $submitted Alt text, caption, tags and the loaded values of the entry
+     * @param array{altText: ?string, caption: ?string, tags: string[]}|null $expectedOnRemote Null when nothing is written
+     */
+    #[DataProvider('loadedValuesDataProvider')]
+    public function testReverseTransformWritesOnlyTheCloudValuesChangedSinceLoaded(array $submitted, ?array $expectedOnRemote): void
+    {
+        // Another field of the same form already changed the resource after the widget loaded it.
+        $resource = new RemoteResource(
+            remoteId: 'upload|image|media/images/example.jpg',
+            type: 'image',
+            url: 'https://cloudinary.com/test/upload/image/media/images/example.jpg',
+            md5: 'e522f43cf89aa0afd03387c37e2b6e29',
+            altText: 'Current alt',
+            caption: 'Current caption',
+            tags: ['current'],
+        );
+
+        $this->providerMock
+            ->expects(self::once())
+            ->method('loadByRemoteId')
+            ->with('upload|image|media/images/example.jpg')
+            ->willReturn($resource);
+
+        $this->providerMock
+            ->expects($expectedOnRemote === null ? self::never() : self::once())
+            ->method('updateOnRemote')
+            ->with($resource);
+
+        $location = $this->dataTransformer->reverseTransform(
+            ['remoteId' => 'upload|image|media/images/example.jpg'] + $submitted,
+        );
+
+        self::assertInstanceOf(RemoteResourceLocation::class, $location);
+        self::assertSame($resource, $location->getRemoteResource());
+
+        $expectedOnRemote ??= ['altText' => 'Current alt', 'caption' => 'Current caption', 'tags' => ['current']];
+
+        self::assertSame($expectedOnRemote['altText'], $resource->getAltText());
+        self::assertSame($expectedOnRemote['caption'], $resource->getCaption());
+        self::assertSame($expectedOnRemote['tags'], $resource->getTags());
+    }
+
+    public static function loadedValuesDataProvider(): iterable
+    {
+        $loaded = ['altText' => 'Loaded alt', 'caption' => 'Loaded caption', 'tags' => ['loaded-b', 'loaded-a']];
+        $untouched = ['altText' => 'Loaded alt', 'caption' => 'Loaded caption', 'tags' => ['loaded-b', 'loaded-a']];
+
+        return [
+            'nothing changed keeps the current values' => [
+                $untouched + ['loaded' => $loaded],
+                null,
+            ],
+            'tags in another order are not a change' => [
+                ['tags' => ['loaded-a', 'loaded-b']] + $untouched + ['loaded' => $loaded],
+                null,
+            ],
+            'changed alt text is written, the rest is kept' => [
+                ['altText' => 'Edited alt'] + $untouched + ['loaded' => $loaded],
+                ['altText' => 'Edited alt', 'caption' => 'Current caption', 'tags' => ['current']],
+            ],
+            'changed caption is written, the rest is kept' => [
+                ['caption' => 'Edited caption'] + $untouched + ['loaded' => $loaded],
+                ['altText' => 'Current alt', 'caption' => 'Edited caption', 'tags' => ['current']],
+            ],
+            'changed tags are written, the rest is kept' => [
+                ['tags' => ['loaded-a', 'edited']] + $untouched + ['loaded' => $loaded],
+                ['altText' => 'Current alt', 'caption' => 'Current caption', 'tags' => ['edited', 'loaded-a']],
+            ],
+            'emptied values are written' => [
+                ['altText' => null, 'caption' => null, 'tags' => [], 'loaded' => $loaded],
+                ['altText' => null, 'caption' => null, 'tags' => []],
+            ],
+            'values missing in the entry and in the loaded values are not a change' => [
+                ['loaded' => []],
+                null,
+            ],
+            'values empty when loaded and still empty are not a change' => [
+                ['altText' => null, 'caption' => null, 'tags' => [], 'loaded' => ['altText' => null, 'caption' => null, 'tags' => []]],
+                null,
+            ],
+            'entry without loaded values is written as it is' => [
+                $untouched,
+                ['altText' => 'Loaded alt', 'caption' => 'Loaded caption', 'tags' => ['loaded-a', 'loaded-b']],
+            ],
+            'loaded values which are not an object are ignored' => [
+                $untouched + ['loaded' => 'Loaded alt'],
+                ['altText' => 'Loaded alt', 'caption' => 'Loaded caption', 'tags' => ['loaded-a', 'loaded-b']],
+            ],
+        ];
     }
 
     public function testReverseTransformWithExistingLocationMissingInDatabase(): void

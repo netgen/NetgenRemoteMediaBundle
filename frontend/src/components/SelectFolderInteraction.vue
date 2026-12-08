@@ -11,7 +11,7 @@
     </div>
 
     <modal v-if="selectFolderModalOpen" title="Select folder" @close="handleSelectFolderModalClose">
-      <select-folder :config="config" :selected-folder="selectedFolder" @select="handleFolderSelect"></select-folder>
+      <select-folder :config="config" :selected-folder="selectedFolder" :start-expanded="true" @select="handleFolderSelect"></select-folder>
     </modal>
   </div>
 </template>

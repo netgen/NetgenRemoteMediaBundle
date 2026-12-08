@@ -7,8 +7,14 @@
         :canLoadMore="canLoadMore"
         :selectedMediaId="selectedMediaId"
         :loading="loading"
+        :error="loadError"
+        :multi-select="multiSelect"
+        :selection-limit="selectionLimit"
+        :current-count="currentCount"
+        :existing-ids="existingIds"
         @loadMore="handleLoadMore"
         @media-selected="item => $emit('media-selected', item)"
+        @media-multi-selected="items => $emit('media-multi-selected', items)"
     />
     <i v-if="loading" class="ng-icon ng-spinner" />
   </modal>
@@ -25,7 +31,31 @@ const NUMBER_OF_ITEMS = 25;
 
 export default {
   name: "MediaModal",
-  props: ["config", "tags", "types", "visibilities", "facetsLoading", "selectedMediaId", "paths"],
+  props: {
+    config: Object,
+    tags: Array,
+    types: Array,
+    visibilities: Array,
+    facetsLoading: Boolean,
+    selectedMediaId: String,
+    paths: Object,
+    multiSelect: {
+      type: Boolean,
+      default: false
+    },
+    selectionLimit: {
+      type: Number,
+      default: 0
+    },
+    currentCount: {
+      type: Number,
+      default: 0
+    },
+    existingIds: {
+      type: Array,
+      default: () => []
+    }
+  },
   components: {
     "media-facets": MediaFacets,
     "media-gallery": MediaGallery,
@@ -47,6 +77,7 @@ export default {
       canLoadMore: false,
       nextCursor: null,
       loading: true,
+      loadError: null,
       facets: {
         folder: folder,
         type: "",
@@ -128,17 +159,34 @@ export default {
         const response = await fetch(url, {
           signal: this.abortController.signal
         });
+        if (!response.ok) {
+          throw new Error(`Loading the media failed with status ${response.status}`);
+        }
+
+        // Fails for a body which is not JSON, eg. the HTML of an error page.
         const media = await response.json();
+        if (!media || !Array.isArray(media.hits)) {
+          throw new Error('Unexpected list of media');
+        }
 
         this.media = patch ? this.media.concat(media.hits) : media.hits;
         this.canLoadMore = media.load_more;
         this.nextCursor = media.next_cursor;
+        this.loadError = null;
         this.loading = false;
       } catch (err) {
-        //user aborted request
-        if (err.code !== 20) {
-          throw err;
+        // The request was aborted by a newer one, which is still loading.
+        if (err.name === 'AbortError' || err.code === 20) {
+          return;
         }
+
+        // What is already listed stays when loading more of it fails.
+        if (!patch) {
+          this.media = [];
+          this.canLoadMore = false;
+        }
+        this.loadError = this.config.translations.browse_error || 'Loading the media failed. Try again.';
+        this.loading = false;
       }
     },
     handleLoadMore() {

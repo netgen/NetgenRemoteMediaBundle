@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Netgen\Bundle\RemoteMediaBundle\Tests\Controller\Resource;
 
-use InvalidArgumentException;
 use Netgen\Bundle\RemoteMediaBundle\Controller\Resource\AbstractController;
 use Netgen\Bundle\RemoteMediaBundle\Controller\Resource\Upload as UploadController;
 use Netgen\RemoteMedia\API\Factory\FileHash as FileHashFactoryInterface;
@@ -17,8 +16,10 @@ use Netgen\RemoteMedia\API\Values\Folder;
 use Netgen\RemoteMedia\API\Values\RemoteResource;
 use Netgen\RemoteMedia\API\Values\RemoteResourceLocation;
 use Netgen\RemoteMedia\API\Values\RemoteResourceVariation;
+use Netgen\RemoteMedia\Core\Provider\Cloudinary\CloudinaryProvider;
 use Netgen\RemoteMedia\Exception\RemoteResourceExistsException;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
@@ -28,7 +29,9 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 use function file_put_contents;
+use function json_decode;
 use function json_encode;
+use function str_repeat;
 use function sys_get_temp_dir;
 use function tempnam;
 use function unlink;
@@ -627,10 +630,104 @@ final class UploadTest extends TestCase
             )
             ->willReturn('Invalid visibility option "test", supported options: "public", "protected".');
 
-        self::expectException(InvalidArgumentException::class);
-        self::expectExceptionMessage('Invalid visibility option "test", supported options: "public", "protected".');
+        $response = $this->controller->__invoke($request);
 
-        $this->controller->__invoke($request);
+        self::assertSame(Response::HTTP_BAD_REQUEST, $response->getStatusCode());
+        self::assertSame(
+            ['detail' => 'Invalid visibility option "test", supported options: "public", "protected".'],
+            json_decode((string) $response->getContent(), true),
+        );
+    }
+
+    #[DataProvider('rootFolderSentinelDataProvider')]
+    public function testUploadNormalizesRootFolderSentinels(string $folder): void
+    {
+        $request = new Request();
+        $request->request->add([
+            'folder' => $folder,
+        ]);
+
+        $uploadedFileMock = $this->createMock(UploadedFile::class);
+
+        $uploadedFileMock
+            ->expects(self::once())
+            ->method('isFile')
+            ->willReturn(true);
+
+        $uploadedFileMock
+            ->expects(self::atLeastOnce())
+            ->method('getRealPath')
+            ->willReturn('/var/www/project/media/files/sample.pdf');
+
+        $uploadedFileMock
+            ->expects(self::exactly(2))
+            ->method('getClientOriginalName')
+            ->willReturn('sample');
+
+        $uploadedFileMock
+            ->expects(self::atLeastOnce())
+            ->method('getClientOriginalExtension')
+            ->willReturn('pdf');
+
+        $request->files->add([
+            'file' => $uploadedFileMock,
+        ]);
+
+        $this->fileHashFactoryMock
+            ->expects(self::once())
+            ->method('createHash')
+            ->with('/var/www/project/media/files/sample.pdf')
+            ->willReturn('a522f23sf81aa0afd03387c37e2b6eax');
+
+        $fileStruct = FileStruct::fromUploadedFile($uploadedFileMock);
+
+        $resourceStruct = new ResourceStruct(
+            $fileStruct,
+            'auto',
+            null,
+            'public',
+            $request->request->get('filename'),
+        );
+
+        $resource = new RemoteResource(
+            remoteId: 'upload|document|sample.pdf',
+            type: 'document',
+            url: 'https://cloudinary.com/test/upload/document/sample.pdf',
+            md5: 'a522f23sf81aa0afd03387c37e2b6eax',
+            name: 'sample.pdf',
+            size: 123,
+        );
+
+        $this->providerMock
+            ->expects(self::once())
+            ->method('upload')
+            ->with($resourceStruct)
+            ->willReturn($resource);
+
+        $response = $this->controller->__invoke($request);
+
+        self::assertSame(Response::HTTP_OK, $response->getStatusCode());
+        self::assertSame(
+            json_encode([
+                'remoteId' => 'upload|document|sample.pdf',
+                'folder' => null,
+                'tags' => [],
+                'type' => 'document',
+                'visibility' => 'public',
+                'size' => 123,
+                'width' => null,
+                'height' => null,
+                'filename' => 'sample.pdf',
+                'originalFilename' => null,
+                'format' => null,
+                'browseUrl' => '',
+                'previewUrl' => '',
+                'url' => 'https://cloudinary.com/test/upload/document/sample.pdf',
+                'altText' => null,
+                'caption' => null,
+            ]),
+            $response->getContent(),
+        );
     }
 
     public function testUploadExistingFile(): void
@@ -786,10 +883,13 @@ final class UploadTest extends TestCase
             )
             ->willReturn('File upload failed; the file might be too big or corrupted. Check your server file upload size settings.');
 
-        self::expectException(InvalidArgumentException::class);
-        self::expectExceptionMessage('File upload failed; the file might be too big or corrupted. Check your server file upload size settings.');
-
         $response = $this->controller->__invoke($request);
+
+        self::assertSame(Response::HTTP_BAD_REQUEST, $response->getStatusCode());
+        self::assertSame(
+            ['detail' => 'File upload failed; the file might be too big or corrupted. Check your server file upload size settings.'],
+            json_decode((string) $response->getContent(), true),
+        );
     }
 
     public function testUploadExistingFileName(): void
@@ -933,9 +1033,264 @@ final class UploadTest extends TestCase
             )
             ->willReturn('Missing file to upload');
 
-        self::expectException(InvalidArgumentException::class);
-        self::expectExceptionMessage('Missing file to upload');
+        $response = $this->controller->__invoke($request);
 
-        $this->controller->__invoke($request);
+        self::assertSame(Response::HTTP_BAD_REQUEST, $response->getStatusCode());
+        self::assertSame(
+            ['detail' => 'Missing file to upload'],
+            json_decode((string) $response->getContent(), true),
+        );
+    }
+
+    #[DataProvider('tooLongNameDataProvider')]
+    public function testUploadTooLongNameIsRejectedBeforeUploading(array $postData, string $originalName, int $expectedLength): void
+    {
+        $request = new Request();
+        $request->request->add($postData);
+
+        $uploadedFileMock = $this->createMock(UploadedFile::class);
+        $uploadedFileMock->method('isFile')->willReturn(true);
+        $uploadedFileMock->method('getRealPath')->willReturn('/var/www/project/media/images/sample_image.jpg');
+        $uploadedFileMock->method('getClientOriginalName')->willReturn($originalName);
+        $uploadedFileMock->method('getClientOriginalExtension')->willReturn('jpg');
+
+        $request->files->add([
+            'file' => $uploadedFileMock,
+        ]);
+
+        $this->providerMock
+            ->expects(self::never())
+            ->method('upload');
+
+        $this->translatorMock
+            ->expects(self::once())
+            ->method('trans')
+            ->with(
+                'ngrm.edit.vue.upload.error.name_too_long',
+                [
+                    '%length%' => $expectedLength,
+                    '%max%' => 240,
+                ],
+                'ngremotemedia',
+            )
+            ->willReturn('The folder and the file name are too long.');
+
+        $response = $this->controller->__invoke($request);
+
+        self::assertInstanceOf(JsonResponse::class, $response);
+        self::assertSame(Response::HTTP_BAD_REQUEST, $response->getStatusCode());
+        self::assertSame(
+            ['detail' => 'The folder and the file name are too long.'],
+            json_decode((string) $response->getContent(), true),
+        );
+    }
+
+    /**
+     * The folder counts only where it is part of the public ID: not in the
+     * dynamic folder mode, unless the asset folder is used as the prefix.
+     */
+    #[DataProvider('folderOutsideOfPublicIdDataProvider')]
+    public function testFolderIsCountedOnlyWhenItIsPartOfThePublicId(string $folderMode, bool $useAssetFolderAsPublicIdPrefix, bool $expectedRejected): void
+    {
+        $controller = new UploadController(
+            $this->providerMock,
+            $this->fileHashFactoryMock,
+            $this->translatorMock,
+            $folderMode,
+            $useAssetFolderAsPublicIdPrefix,
+        );
+
+        // The file name alone fits, with the folder it's too long.
+        $request = new Request();
+        $request->request->add([
+            'folder' => 'media/image',
+            'filename' => str_repeat('a', 236) . '.jpg',
+        ]);
+
+        $uploadedFileMock = $this->createMock(UploadedFile::class);
+        $uploadedFileMock->method('isFile')->willReturn(true);
+        $uploadedFileMock->method('getRealPath')->willReturn('/var/www/project/media/images/sample_image.jpg');
+        $uploadedFileMock->method('getClientOriginalName')->willReturn('sample_image.jpg');
+        $uploadedFileMock->method('getClientOriginalExtension')->willReturn('jpg');
+
+        $request->files->add([
+            'file' => $uploadedFileMock,
+        ]);
+
+        $resource = new RemoteResource(
+            remoteId: 'upload|image|' . str_repeat('a', 236),
+            type: 'image',
+            url: 'https://cloudinary.com/test/upload/image/long.jpg',
+            md5: 'a522f23sf81aa0afd03387c37e2b6eax',
+        );
+
+        $this->fileHashFactoryMock
+            ->expects($expectedRejected ? self::never() : self::once())
+            ->method('createHash')
+            ->willReturn('a522f23sf81aa0afd03387c37e2b6eax');
+
+        $this->providerMock
+            ->expects($expectedRejected ? self::never() : self::once())
+            ->method('upload')
+            ->willReturn($resource);
+
+        $this->providerMock
+            ->expects($expectedRejected ? self::never() : self::exactly(2))
+            ->method('buildVariation')
+            ->willReturn(new RemoteResourceVariation($resource, 'https://cloudinary.com/test/variation.jpg'));
+
+        $this->translatorMock
+            ->expects($expectedRejected ? self::once() : self::never())
+            ->method('trans')
+            ->with(
+                'ngrm.edit.vue.upload.error.name_too_long',
+                ['%length%' => 252, '%max%' => 240],
+                'ngremotemedia',
+            )
+            ->willReturn('The folder and the file name are too long.');
+
+        $response = $controller->__invoke($request);
+
+        self::assertSame($expectedRejected ? Response::HTTP_BAD_REQUEST : Response::HTTP_OK, $response->getStatusCode());
+    }
+
+    public function testNameAloneIsStillLimitedWhenTheFolderIsNotPartOfThePublicId(): void
+    {
+        $controller = new UploadController(
+            $this->providerMock,
+            $this->fileHashFactoryMock,
+            $this->translatorMock,
+            CloudinaryProvider::FOLDER_MODE_DYNAMIC,
+            false,
+        );
+
+        $request = new Request();
+        $request->request->add([
+            'folder' => 'media/image',
+            'filename' => str_repeat('a', 237) . '.jpg',
+        ]);
+
+        $uploadedFileMock = $this->createMock(UploadedFile::class);
+        $uploadedFileMock->method('isFile')->willReturn(true);
+        $uploadedFileMock->method('getRealPath')->willReturn('/var/www/project/media/images/sample_image.jpg');
+        $uploadedFileMock->method('getClientOriginalName')->willReturn('sample_image.jpg');
+        $uploadedFileMock->method('getClientOriginalExtension')->willReturn('jpg');
+
+        $request->files->add([
+            'file' => $uploadedFileMock,
+        ]);
+
+        $this->providerMock
+            ->expects(self::never())
+            ->method('upload');
+
+        $this->translatorMock
+            ->expects(self::once())
+            ->method('trans')
+            ->with(
+                'ngrm.edit.vue.upload.error.name_too_long',
+                ['%length%' => 241, '%max%' => 240],
+                'ngremotemedia',
+            )
+            ->willReturn('The file name is too long.');
+
+        self::assertSame(Response::HTTP_BAD_REQUEST, $controller->__invoke($request)->getStatusCode());
+    }
+
+    public static function folderOutsideOfPublicIdDataProvider(): iterable
+    {
+        return [
+            'fixed folder mode' => [CloudinaryProvider::FOLDER_MODE_FIXED, false, true],
+            'dynamic folder mode with the asset folder as the prefix' => [CloudinaryProvider::FOLDER_MODE_DYNAMIC, true, true],
+            'dynamic folder mode' => [CloudinaryProvider::FOLDER_MODE_DYNAMIC, false, false],
+        ];
+    }
+
+    public function testUploadLongestAllowedNameIsUploaded(): void
+    {
+        // "media/image/" and the file name are 240 characters together.
+        $filename = str_repeat('a', 224) . '.jpg';
+
+        $request = new Request();
+        $request->request->add([
+            'folder' => 'media/image',
+            'filename' => $filename,
+        ]);
+
+        $uploadedFileMock = $this->createMock(UploadedFile::class);
+        $uploadedFileMock->method('isFile')->willReturn(true);
+        $uploadedFileMock->method('getRealPath')->willReturn('/var/www/project/media/images/sample_image.jpg');
+        $uploadedFileMock->method('getClientOriginalName')->willReturn('sample_image.jpg');
+        $uploadedFileMock->method('getClientOriginalExtension')->willReturn('jpg');
+
+        $request->files->add([
+            'file' => $uploadedFileMock,
+        ]);
+
+        $this->fileHashFactoryMock
+            ->expects(self::once())
+            ->method('createHash')
+            ->willReturn('a522f23sf81aa0afd03387c37e2b6eax');
+
+        $resource = new RemoteResource(
+            remoteId: 'upload|image|media/image/' . str_repeat('a', 224),
+            type: 'image',
+            url: 'https://cloudinary.com/test/upload/image/media/image/long.jpg',
+            md5: 'a522f23sf81aa0afd03387c37e2b6eax',
+        );
+
+        $this->providerMock
+            ->expects(self::once())
+            ->method('upload')
+            ->willReturn($resource);
+
+        $this->providerMock
+            ->expects(self::exactly(2))
+            ->method('buildVariation')
+            ->willReturn(new RemoteResourceVariation($resource, 'https://cloudinary.com/test/variation.jpg'));
+
+        $this->translatorMock
+            ->expects(self::never())
+            ->method('trans');
+
+        $response = $this->controller->__invoke($request);
+
+        self::assertSame(Response::HTTP_OK, $response->getStatusCode());
+    }
+
+    public static function tooLongNameDataProvider(): iterable
+    {
+        return [
+            'file name sent by the interface' => [
+                ['folder' => 'media/image', 'filename' => str_repeat('a', 225) . '.jpg'],
+                'sample_image.jpg',
+                241,
+            ],
+            'original file name' => [
+                ['folder' => 'media/image'],
+                str_repeat('a', 225) . '.jpg',
+                241,
+            ],
+            'no folder' => [
+                ['folder' => '(root)', 'filename' => str_repeat('a', 237) . '.jpg'],
+                'sample_image.jpg',
+                241,
+            ],
+            'multibyte characters are counted once' => [
+                ['folder' => 'media/šđ', 'filename' => str_repeat('č', 228) . '.jpg'],
+                'sample_image.jpg',
+                241,
+            ],
+        ];
+    }
+
+    public static function rootFolderSentinelDataProvider(): iterable
+    {
+        return [
+            'empty' => [''],
+            'null string' => ['null'],
+            'undefined string' => ['undefined'],
+            'root sentinel' => ['(root)'],
+        ];
     }
 }

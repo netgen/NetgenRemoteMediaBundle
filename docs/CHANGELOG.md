@@ -5,6 +5,68 @@
 ### BC breaks
 
 * `generateLocationHtmlTag()` is added to `ProviderInterface` (it was declared with `@method` since 3.1), custom providers which don't extend `AbstractProvider` must implement it, the TWIG runtime no longer falls back to `generateHtmlTag()`
+* `RemoteMediaType` data is always an `ArrayCollection` of `RemoteResourceLocation` objects, also with `'upload_limit' => 1` (0 or 1 items), entities need a to-many relation instead of a single `RemoteResourceLocation`, see [UPGRADE.md](UPGRADE.md)
+* `RemoteMediaType` throws a `TransformationFailedException` when its data is a single `RemoteResourceLocation`
+* an empty `RemoteMediaType` field is an empty collection instead of `null`, the `NotBlank` and `NotNull` constraints no longer make the field required, use `Count(min: 1)`
+* `RemoteMediaType` has a single child, the JSON `collectionPayload` field, the `locationId`, `remoteId`, `type`, `altText`, `caption`, `altTextOverride`, `captionOverride`, `watermarkText`, `tags`, `cropSettings` and `source` children are removed, custom form themes which render them must be updated
+* old named fields (`remoteId`, `locationId` etc.) posted for a `RemoteMediaType` field make the form invalid with an "extra fields" error
+* `RemoteMediaType` constructor takes the `RemoteResourceService` as the 3rd argument and `RemoteResourceService` takes an optional logger as the 2nd argument
+* `Configuration` controller takes `VueTranslations` instead of `TranslatorInterface` as the 2nd argument
+* `@NetgenRemoteMedia/app/interactions.html.twig` takes `locations`, `upload_limit` (defaults to `1`) and `location_source`, the `variation_settings_json` parameter is removed
+* `@NetgenRemoteMedia/app/interactions.html.twig` no longer takes `location_id`, pass `locations` and add `collectionPayload` to `input_fields`
+* `RemoteResourceService::handleRemoteUpdate()` (CKEditor `location/create` and `location/update`) and `RemoteMediaType` no longer delete a resource which doesn't exist on the remote anymore, the change is stored locally only, a warning with the remote ID is logged and `handleRemoteUpdate()` returns `false`
+* the frontend assets are rebuilt, run `assets:install` again
+
+### Added
+
+* `upload_limit` option on `RemoteMediaType` (`null` for unlimited, the default, or a positive integer), it limits the number of resources in the interface and is checked on the server
+* multi-upload interface with drag and drop, per-file name, folder, visibility and overwrite, retry of failed uploads and a folder tree selector
+* a file which is uploading can be removed from the upload panel, that cancels its upload
+* an upload times out after 3 minutes without progress, once the whole file is sent the upload panel waits up to 30 minutes for the response
+* selecting several resources at once in the media picker, resources already in the field are marked as added
+* reordering of the field's resources by drag and drop, with buttons and in a compact view with small tiles for long galleries, the page scrolls while an item is dragged to its edge
+* `position` on `RemoteResourceLocation` (`getPosition()` and `setPosition()`), the form sets it to the index of the location in the collection, use `#[ORM\OrderBy(['position' => 'ASC'])]` to load the collection in that order
+* Doctrine migration `Version040000` which adds the `position` column to `ngrm_remote_resource_location`
+* `ngrm_vue_translations()` TWIG function which returns the translated labels of the interface, the templates and the `/configuration` endpoint build the labels from the same list
+* `validators` translation domain with the `ngrm.form.upload_limit_exceeded` message (en, hr and no), it says how many resources are over the limit (`{{ excess }}`)
+* a resource can be added to a `RemoteMediaType` field only once: a `collectionPayload` entry without `locationId` is ignored if an earlier entry, or any entry with a `locationId`, has the same `remoteId`, stored locations of the same resource are kept
+* a submission of a `RemoteMediaType` field without `upload_limit` can add at most 100 resources which are not stored locally yet (`RemoteMediaCollectionTransformer::MAX_REMOTE_LOOKUPS`), each of them is an API call, with more the form is invalid and shows the `ngrm.form.remote_lookups_exceeded` message
+* `config` in the `detail` of the `ngrm-change` browser event, and `selectedImage.uploadedResources` with all resources of the field
+* the form blocks the submit while files are waiting to be uploaded, uploading or failed, and dispatches the `ngrm-submit-blocked` browser event
+* `loaded` in the `collectionPayload` entries, the alt text, caption and tags the widget loaded, `RemoteMediaType` writes to the cloud only the values which differ from them, so the same resource in several fields of one form doesn't lose a change made in one of them
+* fields of one page which show the same resource share its alt text, caption and tags from the cloud: a value edited in one field is taken over by the inputs of the others, also between form fields and CKEditor 5 embeds
+* `takenOver` in the CKEditor `location/update` body, the cloud values the embed only shows because they were edited in another field, the resource keeps its stored values for them
+* the widget disables the `collectionPayload` input rendered by the form theme once it's loaded, so the field is posted once
+* the media browser and the folder selector show an error when their list can't be loaded, the folder selector with a link to retry
+* submit buttons with the `formnovalidate` or `data-ngrm-skip-submit-block` attribute are never blocked
+* `window.ngrmBlockSubmitIfUploadsPending(root)` for applications which save without a form submit, it returns `true`, shows the message and dispatches `ngrm-submit-blocked` when an upload panel inside `root` has unfinished files, and the `data-ngrm-uploads-pending` attribute with their number on every upload panel, see [form documentation](FORM.md#saving-while-files-are-not-uploaded)
+* translations for the texts of the folder picker (`ngrm.edit.vue.upload.folder_select.*`)
+* `RemoteMediaType` logs a warning with the remote ID when a submitted resource exists neither locally nor on the remote, the resource is left out of the value as before
+* `vuedraggable` frontend dependency
+
+### Changed
+
+* the upload endpoint returns `400` with the translated message in `detail` for a missing file, an unsupported visibility and a failed file upload, instead of throwing an `InvalidArgumentException` (`500`)
+* the upload endpoint returns `400` with the translated message in `detail` when the folder and the file name have more than 240 characters together (`Upload::MAX_PATH_LENGTH`), they become the public ID on Cloudinary, which is limited to 255 characters (the folder counts only where it's part of the public ID, not in the dynamic folder mode without `use_asset_folder_as_public_id_prefix`), the upload panel refuses such a file before uploading it
+* the upload endpoint uploads to the root folder also when `folder` is `undefined` or `(root)`, next to an empty value and `null` as before, these are the values the interface can send for the root, a folder with one of these names can't be uploaded to
+* `RemoteMediaType` errors (eg. over the upload limit) are attached to the field instead of the parent form, `error_bubbling` is `false`
+* `RemoteMediaType` without resources is empty for Symfony (`FormInterface::isEmpty()`), also with the `[]` payload, so an optional embedded form whose fields are all empty gets no object created out of its `empty_data`
+* `/configuration` returns all translations of the interface, so the CKEditor plugin also gets the labels of the upload panel and the media picker
+* the frontend lock file is re-resolved, which upgrades Vue from 2.6 to 2.7, `vue-select` from 3.2 to 3.20 and `@babel/core` from 7.6 to 7.28
+* `regenerator-runtime` is a direct frontend dependency, the re-resolved Babel needs it
+* `RemoteResourceService::handleRemoteUpdate()` compares and stores the tags sorted
+* `RemoteResourceService::handleRemoteUpdate()` stores an empty alt text or caption as `null`
+* English labels of the interface use sentence case
+* Norwegian translations cover the whole interface
+* the Croatian label of the root folder is `(korijenska mapa)`
+* the Cloudinary provider reads the alt text of a resource loaded from the API (eg. `loadFromRemote()`) from `alt` in the context, as it's written, it was always `null` (`alt_text` is still read for older resources)
+
+### Removed
+
+* `ngremotemedia.nb.yaml` translations, Symfony falls back from `nb` to `no`
+* unused interface labels (`Search for media`, `Cancel`, `next`, `prev` etc.) from the widget and `/configuration` translations, the interface uses the `ngrm.edit.vue.*` keys
+* unused `ngrm.edit.vue.*` labels (`browse.empty_folder`, `browse.empty_folder_hint`, `browse.select`, `browse.load_more`, `interactions.remove_media`, `interactions.quick_upload`, `upload.modal_title` and `upload.button.upload`)
+* the upload modal, uploads go through the upload panel
 
 ## 3.1.0
 
