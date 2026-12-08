@@ -38,6 +38,7 @@ use Symfony\Component\Form\Forms;
 use Symfony\Component\Validator\Validation;
 
 use function array_map;
+use function is_array;
 use function json_decode;
 use function json_encode;
 use function sys_get_temp_dir;
@@ -276,8 +277,13 @@ final class RemoteMediaTypePersistenceTest extends TestCase
             $configuration,
         );
 
-        // The collation of the remote ID column exists only on MySQL.
-        unset($entityManager->getClassMetadata(RemoteResource::class)->fieldMappings['remoteId']['options']['collation']);
+        // The collation of the remote ID column exists only on MySQL. The field mapping is an array on ORM 2.
+        $metadata = $entityManager->getClassMetadata(RemoteResource::class);
+        if (is_array($metadata->fieldMappings['remoteId'])) {
+            unset($metadata->fieldMappings['remoteId']['options']['collation']);
+        } else {
+            unset($metadata->fieldMappings['remoteId']->options['collation']);
+        }
 
         (new SchemaTool($entityManager))->createSchema($entityManager->getMetadataFactory()->getAllMetadata());
 
