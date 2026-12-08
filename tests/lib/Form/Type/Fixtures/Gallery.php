@@ -6,6 +6,7 @@ namespace Netgen\RemoteMedia\Tests\Form\Type\Fixtures;
 
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
+use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Netgen\RemoteMedia\API\Values\RemoteResourceLocation;
 
@@ -18,7 +19,7 @@ class Gallery
 {
     #[ORM\Id]
     #[ORM\GeneratedValue]
-    #[ORM\Column(type: 'integer')]
+    #[ORM\Column(type: Types::INTEGER)]
     private ?int $id = null;
 
     /**

@@ -15,6 +15,7 @@ final class RemoteMediaExtensionTest extends TestCase
 {
     private RemoteMediaExtension $extension;
 
+    #[\Override]
     protected function setUp(): void
     {
         $this->extension = new RemoteMediaExtension();

@@ -32,7 +32,7 @@ final class Version040000Test extends TestCase
 
         self::assertSame(
             ['ALTER TABLE ngrm_remote_resource_location ADD position INT DEFAULT NULL'],
-            self::plannedStatements($migration),
+            $this->plannedStatements($migration),
         );
     }
 
@@ -44,7 +44,7 @@ final class Version040000Test extends TestCase
 
         self::assertSame(
             ['ALTER TABLE ngrm_remote_resource_location DROP position'],
-            self::plannedStatements($migration),
+            $this->plannedStatements($migration),
         );
     }
 
@@ -61,10 +61,9 @@ final class Version040000Test extends TestCase
 
     public static function directionDataProvider(): iterable
     {
-        return [
-            'up' => [true],
-            'down' => [false],
-        ];
+        yield 'up' => [true];
+
+        yield 'down' => [false];
     }
 
     /**
@@ -85,7 +84,7 @@ final class Version040000Test extends TestCase
     /**
      * @return string[]
      */
-    private static function plannedStatements(Version040000 $migration): array
+    private function plannedStatements(Version040000 $migration): array
     {
         return array_map(
             static fn (object $query): string => $query->getStatement(),

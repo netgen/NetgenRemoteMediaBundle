@@ -12,10 +12,11 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Form\DataTransformerInterface;
 
 #[CoversClass(RemoteMediaFolderTransformer::class)]
-class RemoteMediaFolderTransformerTest extends AbstractTestCase
+final class RemoteMediaFolderTransformerTest extends AbstractTestCase
 {
-    protected DataTransformerInterface $dataTransformer;
+    private DataTransformerInterface $dataTransformer;
 
+    #[\Override]
     protected function setUp(): void
     {
         $this->dataTransformer = new RemoteMediaFolderTransformer();
@@ -47,61 +48,67 @@ class RemoteMediaFolderTransformerTest extends AbstractTestCase
 
     public static function transformDataProvider(): iterable
     {
-        return [
-            [
-                Folder::fromPath('media'),
-                ['folder' => 'media'],
-            ],
-            [
-                Folder::fromPath('media/images/upload/new/products'),
-                ['folder' => 'media/images/upload/new/products'],
-            ],
-            [
-                'test',
-                null,
-            ],
-            [
-                [],
-                null,
-            ],
-            [
-                ['folder' => 'media/images'],
-                null,
-            ],
-            [
-                null,
-                null,
-            ],
+        yield [
+            Folder::fromPath('media'),
+            ['folder' => 'media'],
+        ];
+
+        yield [
+            Folder::fromPath('media/images/upload/new/products'),
+            ['folder' => 'media/images/upload/new/products'],
+        ];
+
+        yield [
+            'test',
+            null,
+        ];
+
+        yield [
+            [],
+            null,
+        ];
+
+        yield [
+            ['folder' => 'media/images'],
+            null,
+        ];
+
+        yield [
+            null,
+            null,
         ];
     }
 
     public static function reverseTransformDataProvider(): iterable
     {
-        return [
-            [
-                ['folder' => 'media'],
-                Folder::fromPath('media'),
-            ],
-            [
-                ['folder' => 'media/images/upload/new/products'],
-                Folder::fromPath('media/images/upload/new/products'),
-            ],
-            [
-                'test',
-                null,
-            ],
-            [
-                [],
-                null,
-            ],
-            [
-                ['something' => 'media/images'],
-                null,
-            ],
-            [
-                null,
-                null,
-            ],
+        yield [
+            ['folder' => 'media'],
+            Folder::fromPath('media'),
+        ];
+
+        yield [
+            ['folder' => 'media/images/upload/new/products'],
+            Folder::fromPath('media/images/upload/new/products'),
+        ];
+
+        yield [
+            'test',
+            null,
+        ];
+
+        yield [
+            [],
+            null,
+        ];
+
+        yield [
+            ['something' => 'media/images'],
+            null,
+        ];
+
+        yield [
+            null,
+            null,
         ];
     }
 }

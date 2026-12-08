@@ -20,16 +20,17 @@ use Psr\Log\LoggerInterface;
 #[CoversClass(VariationResolver::class)]
 final class VariationTest extends TestCase
 {
-    protected VariationResolver $variationResolver;
+    private VariationResolver $variationResolver;
 
-    private HandlerInterface|MockObject $cropHandler;
+    private MockObject $cropHandler;
 
-    private HandlerInterface|MockObject $formatHandler;
+    private MockObject $formatHandler;
 
-    private HandlerInterface|MockObject $watermarkTextHandler;
+    private MockObject $watermarkTextHandler;
 
-    private LoggerInterface|MockObject $logger;
+    private MockObject $logger;
 
+    #[\Override]
     protected function setUp(): void
     {
         $this->cropHandler = $this->createMock(HandlerInterface::class);

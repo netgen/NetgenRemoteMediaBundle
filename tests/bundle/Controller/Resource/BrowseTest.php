@@ -28,8 +28,9 @@ final class BrowseTest extends TestCase
 {
     private BrowseController $controller;
 
-    private MockObject|ProviderInterface $providerMock;
+    private MockObject $providerMock;
 
+    #[\Override]
     protected function setUp(): void
     {
         $this->providerMock = $this->createMock(ProviderInterface::class);
@@ -145,7 +146,7 @@ final class BrowseTest extends TestCase
                     RemoteResourceLocation $location,
                     string $variationGroup,
                     string $variationName
-                ) => match ($location->getRemoteResource()->getRemoteId()) {
+                ): ?\Netgen\RemoteMedia\API\Values\RemoteResourceVariation => match ($location->getRemoteResource()->getRemoteId()) {
                     'upload|image|media/images/image.jpg' => $variationName === 'browse_image' ? $image1BrowseVariation : $image1PreviewVariation,
                     'upload|image|media/images/image2.jpg' => $variationName === 'browse_image' ? $image2BrowseVariation : $image2PreviewVariation,
                     'upload|image|media/videos/example.mp4' => $videoPreviewVariation,

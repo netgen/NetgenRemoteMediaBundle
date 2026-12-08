@@ -60,9 +60,10 @@ final class RemoteMediaTypePersistenceTest extends TestCase
 
     private FormFactoryInterface $formFactory;
 
+    #[\Override]
     protected function setUp(): void
     {
-        $this->entityManager = self::createEntityManager();
+        $this->entityManager = $this->createEntityManager();
 
         $provider = new CloudinaryProvider(
             new Registry(),
@@ -90,7 +91,7 @@ final class RemoteMediaTypePersistenceTest extends TestCase
         $this->storeResource('upload|image|d.jpg');
 
         $gallery = $this->loadGallery($galleryId);
-        [$a, $b, $c] = self::locationIds($gallery);
+        [$a, $b, $c] = $this->locationIds($gallery);
 
         $form = $this->createForm($gallery);
 
@@ -121,10 +122,10 @@ final class RemoteMediaTypePersistenceTest extends TestCase
 
         $reloaded = $this->loadGallery($galleryId);
 
-        self::assertSame(['upload|image|c.jpg', 'upload|image|d.jpg', 'upload|image|a.jpg'], self::remoteIds($reloaded));
-        self::assertSame([0, 1, 2], self::positions($reloaded));
+        self::assertSame(['upload|image|c.jpg', 'upload|image|d.jpg', 'upload|image|a.jpg'], $this->remoteIds($reloaded));
+        self::assertSame([0, 1, 2], $this->positions($reloaded));
 
-        $reloadedIds = self::locationIds($reloaded);
+        $reloadedIds = $this->locationIds($reloaded);
         self::assertSame($c, $reloadedIds[0]);
         self::assertSame($a, $reloadedIds[2]);
         self::assertNotContains($reloadedIds[1], [$a, $b, $c]);
@@ -157,8 +158,8 @@ final class RemoteMediaTypePersistenceTest extends TestCase
 
         $reloaded = $this->loadGallery($galleryId);
 
-        self::assertSame(['upload|image|d.jpg', 'upload|image|c.jpg', 'upload|image|a.jpg'], self::remoteIds($reloaded));
-        self::assertSame([$reloadedIds[1], $reloadedIds[0], $reloadedIds[2]], self::locationIds($reloaded));
+        self::assertSame(['upload|image|d.jpg', 'upload|image|c.jpg', 'upload|image|a.jpg'], $this->remoteIds($reloaded));
+        self::assertSame([$reloadedIds[1], $reloadedIds[0], $reloadedIds[2]], $this->locationIds($reloaded));
     }
 
     public function testSubmitWithoutPayloadKeepsStoredGallery(): void
@@ -166,7 +167,7 @@ final class RemoteMediaTypePersistenceTest extends TestCase
         $galleryId = $this->storeGallery('upload|image|a.jpg', 'upload|image|b.jpg');
 
         $gallery = $this->loadGallery($galleryId);
-        $locationIds = self::locationIds($gallery);
+        $locationIds = $this->locationIds($gallery);
 
         $form = $this->createForm($gallery);
         $form->submit(['images' => []]);
@@ -177,8 +178,8 @@ final class RemoteMediaTypePersistenceTest extends TestCase
 
         $reloaded = $this->loadGallery($galleryId);
 
-        self::assertSame(['upload|image|a.jpg', 'upload|image|b.jpg'], self::remoteIds($reloaded));
-        self::assertSame($locationIds, self::locationIds($reloaded));
+        self::assertSame(['upload|image|a.jpg', 'upload|image|b.jpg'], $this->remoteIds($reloaded));
+        self::assertSame($locationIds, $this->locationIds($reloaded));
     }
 
     public function testSubmitEmptyListEmptiesStoredGallery(): void
@@ -192,7 +193,7 @@ final class RemoteMediaTypePersistenceTest extends TestCase
 
         $this->entityManager->flush();
 
-        self::assertSame([], self::remoteIds($this->loadGallery($galleryId)));
+        self::assertSame([], $this->remoteIds($this->loadGallery($galleryId)));
         self::assertSame([], $this->entityManager->getRepository(RemoteResourceLocation::class)->findAll());
     }
 
@@ -214,8 +215,8 @@ final class RemoteMediaTypePersistenceTest extends TestCase
 
         $reloaded = $this->loadGallery($galleryId);
 
-        self::assertSame(['upload|image|b.jpg'], self::remoteIds($reloaded));
-        self::assertSame([0], self::positions($reloaded));
+        self::assertSame(['upload|image|b.jpg'], $this->remoteIds($reloaded));
+        self::assertSame([0], $this->positions($reloaded));
         self::assertCount(1, $this->entityManager->getRepository(RemoteResourceLocation::class)->findAll());
     }
 
@@ -224,7 +225,7 @@ final class RemoteMediaTypePersistenceTest extends TestCase
         $galleryId = $this->storeGallery('upload|image|a.jpg', 'upload|image|b.jpg');
 
         $gallery = $this->loadGallery($galleryId);
-        [$a, $b] = self::locationIds($gallery);
+        [$a, $b] = $this->locationIds($gallery);
 
         $form = $this->createForm($gallery, ['upload_limit' => 1]);
         $form->submit([
@@ -252,11 +253,11 @@ final class RemoteMediaTypePersistenceTest extends TestCase
 
         $reloaded = $this->loadGallery($galleryId);
 
-        self::assertSame(['upload|image|a.jpg', 'upload|image|b.jpg'], self::remoteIds($reloaded));
+        self::assertSame(['upload|image|a.jpg', 'upload|image|b.jpg'], $this->remoteIds($reloaded));
         self::assertNull($reloaded->getImages()[1]->getWatermarkText());
     }
 
-    private static function createEntityManager(): EntityManagerInterface
+    private function createEntityManager(): EntityManagerInterface
     {
         $mappingDriver = new MappingDriverChain();
         $mappingDriver->addDriver(
@@ -355,7 +356,7 @@ final class RemoteMediaTypePersistenceTest extends TestCase
     /**
      * @return array<int, string>
      */
-    private static function remoteIds(Gallery $gallery): array
+    private function remoteIds(Gallery $gallery): array
     {
         return array_map(
             static fn (RemoteResourceLocation $location): string => $location->getRemoteResource()->getRemoteId(),
@@ -366,7 +367,7 @@ final class RemoteMediaTypePersistenceTest extends TestCase
     /**
      * @return array<int, int>
      */
-    private static function locationIds(Gallery $gallery): array
+    private function locationIds(Gallery $gallery): array
     {
         return array_map(
             static fn (RemoteResourceLocation $location): int => $location->getId(),
@@ -377,7 +378,7 @@ final class RemoteMediaTypePersistenceTest extends TestCase
     /**
      * @return array<int, int|null>
      */
-    private static function positions(Gallery $gallery): array
+    private function positions(Gallery $gallery): array
     {
         return array_map(
             static fn (RemoteResourceLocation $location): ?int => $location->getPosition(),

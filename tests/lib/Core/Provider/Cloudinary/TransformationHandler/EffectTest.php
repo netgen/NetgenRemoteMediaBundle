@@ -12,8 +12,9 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(Effect::class)]
 final class EffectTest extends TestCase
 {
-    protected Effect $effect;
+    private Effect $effect;
 
+    #[\Override]
     protected function setUp(): void
     {
         $this->effect = new Effect();

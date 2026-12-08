@@ -23,12 +23,13 @@ use function count;
 #[CoversClass(MonologLoggedGateway::class)]
 final class MonologLoggedGatewayTest extends AbstractTestCase
 {
-    protected MonologLoggedGateway $gateway;
+    private MonologLoggedGateway $gateway;
 
-    protected GatewayInterface|MockObject $apiGatewayMock;
+    private MockObject $apiGatewayMock;
 
-    protected LoggerInterface|MockObject $loggerMock;
+    private MockObject $loggerMock;
 
+    #[\Override]
     protected function setUp(): void
     {
         $this->apiGatewayMock = self::createMock(GatewayInterface::class);

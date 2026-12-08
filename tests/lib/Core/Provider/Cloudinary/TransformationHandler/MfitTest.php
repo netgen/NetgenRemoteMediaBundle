@@ -12,8 +12,9 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(Mfit::class)]
 final class MfitTest extends TestCase
 {
-    protected Mfit $mfit;
+    private Mfit $mfit;
 
+    #[\Override]
     protected function setUp(): void
     {
         $this->mfit = new Mfit();
@@ -38,27 +39,27 @@ final class MfitTest extends TestCase
 
     public static function dataProvider(): iterable
     {
-        return [
+        yield [
+            [],
             [
-                [],
-                [
-                    'crop' => 'mfit',
-                ],
+                'crop' => 'mfit',
             ],
+        ];
+
+        yield [
+            [100],
             [
-                [100],
-                [
-                    'crop' => 'mfit',
-                    'width' => 100,
-                ],
+                'crop' => 'mfit',
+                'width' => 100,
             ],
+        ];
+
+        yield [
+            [100, 200],
             [
-                [100, 200],
-                [
-                    'crop' => 'mfit',
-                    'width' => 100,
-                    'height' => 200,
-                ],
+                'crop' => 'mfit',
+                'width' => 100,
+                'height' => 200,
             ],
         ];
     }

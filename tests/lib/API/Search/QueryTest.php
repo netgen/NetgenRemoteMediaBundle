@@ -201,86 +201,86 @@ final class QueryTest extends TestCase
 
     public static function constructorPropsProvider(): iterable
     {
-        return [
+        yield [
+            'test search',
+            [],
+            [],
+            [],
+            [],
+            [],
+            [],
+            [],
+            25,
+            null,
+            ['created_at' => 'desc'],
+            'test search|25|||||||||created_at=desc',
+        ];
+
+        yield [
+            null,
+            ['audio', 'video'],
+            ['root/images', 'root/videos'],
+            ['public', 'private'],
+            ['tag1', 'tag2', 'tag3'],
+            [],
+            ['hash1', 'hash2', 'hash3'],
             [
-                'test search',
-                [],
-                [],
-                [],
-                [],
-                [],
-                [],
-                [],
-                25,
-                null,
-                ['created_at' => 'desc'],
-                'test search|25|||||||||created_at=desc',
+                'type' => ['product_image', 'product_category'],
+                'source' => 'webshop',
             ],
-            [
-                null,
-                ['audio', 'video'],
-                ['root/images', 'root/videos'],
-                ['public', 'private'],
-                ['tag1', 'tag2', 'tag3'],
-                [],
-                ['hash1', 'hash2', 'hash3'],
-                [
-                    'type' => ['product_image', 'product_category'],
-                    'source' => 'webshop',
-                ],
-                30,
-                null,
-                ['updated_at' => 'asc'],
-                '|30||audio,video|root/images,root/videos|public,private|tag1,tag2,tag3||hash1,hash2,hash3|type=product_image,type=product_category,source=webshop|updated_at=asc',
-            ],
-            [
-                null,
-                [],
-                [],
-                [],
-                [],
-                ['root/images/image1.jpg', 'root/videos/example.mp4'],
-                [],
-                [],
-                25,
-                null,
-                ['created_at' => 'desc'],
-                '|25||||||root/images/image1.jpg,root/videos/example.mp4|||created_at=desc',
-            ],
-            [
-                'unix',
-                ['image'],
-                ['root/images'],
-                ['protected'],
-                ['tech'],
-                [],
-                [],
-                [],
-                25,
-                'd395jdgew45nd73kjsijfh',
-                ['created_at' => 'asc'],
-                'unix|25|d395jdgew45nd73kjsijfh|image|root/images|protected|tech||||created_at=asc',
-            ],
+            30,
+            null,
+            ['updated_at' => 'asc'],
+            '|30||audio,video|root/images,root/videos|public,private|tag1,tag2,tag3||hash1,hash2,hash3|type=product_image,type=product_category,source=webshop|updated_at=asc',
+        ];
+
+        yield [
+            null,
+            [],
+            [],
+            [],
+            [],
+            ['root/images/image1.jpg', 'root/videos/example.mp4'],
+            [],
+            [],
+            25,
+            null,
+            ['created_at' => 'desc'],
+            '|25||||||root/images/image1.jpg,root/videos/example.mp4|||created_at=desc',
+        ];
+
+        yield [
+            'unix',
+            ['image'],
+            ['root/images'],
+            ['protected'],
+            ['tech'],
+            [],
+            [],
+            [],
+            25,
+            'd395jdgew45nd73kjsijfh',
+            ['created_at' => 'asc'],
+            'unix|25|d395jdgew45nd73kjsijfh|image|root/images|protected|tech||||created_at=asc',
         ];
     }
 
     public static function remoteIdsProvider(): iterable
     {
-        return [
-            [
-                ['image.jpg', 'test/subfolder/document.pdf', 'videos/example.mp4', 'media/audio/song.mp3'],
-                100,
-                null,
-                ['created_at' => 'asc'],
-                '|100||||||image.jpg,test/subfolder/document.pdf,videos/example.mp4,media/audio/song.mp3|||created_at=asc',
-            ],
-            [
-                ['image.jpg'],
-                25,
-                'ewdsofu439oirejfoi3',
-                ['updated_at' => 'desc'],
-                '|25|ewdsofu439oirejfoi3|||||image.jpg|||updated_at=desc',
-            ],
+        yield [
+            ['image.jpg', 'test/subfolder/document.pdf', 'videos/example.mp4', 'media/audio/song.mp3'],
+            100,
+            null,
+            ['created_at' => 'asc'],
+            '|100||||||image.jpg,test/subfolder/document.pdf,videos/example.mp4,media/audio/song.mp3|||created_at=asc',
+        ];
+
+        yield [
+            ['image.jpg'],
+            25,
+            'ewdsofu439oirejfoi3',
+            ['updated_at' => 'desc'],
+            '|25|ewdsofu439oirejfoi3|||||image.jpg|||updated_at=desc',
         ];
     }
 }

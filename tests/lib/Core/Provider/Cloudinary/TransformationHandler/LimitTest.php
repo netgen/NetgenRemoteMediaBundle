@@ -12,8 +12,9 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(Limit::class)]
 final class LimitTest extends TestCase
 {
-    protected Limit $limit;
+    private Limit $limit;
 
+    #[\Override]
     protected function setUp(): void
     {
         $this->limit = new Limit();
@@ -38,27 +39,27 @@ final class LimitTest extends TestCase
 
     public static function dataProvider(): iterable
     {
-        return [
+        yield [
+            [],
             [
-                [],
-                [
-                    'crop' => 'limit',
-                ],
+                'crop' => 'limit',
             ],
+        ];
+
+        yield [
+            [100],
             [
-                [100],
-                [
-                    'crop' => 'limit',
-                    'width' => 100,
-                ],
+                'crop' => 'limit',
+                'width' => 100,
             ],
+        ];
+
+        yield [
+            [100, 200],
             [
-                [100, 200],
-                [
-                    'crop' => 'limit',
-                    'width' => 100,
-                    'height' => 200,
-                ],
+                'crop' => 'limit',
+                'width' => 100,
+                'height' => 200,
             ],
         ];
     }

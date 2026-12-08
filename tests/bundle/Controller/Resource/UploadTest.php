@@ -40,13 +40,15 @@ use function unlink;
 #[CoversClass(AbstractController::class)]
 final class UploadTest extends TestCase
 {
-    protected FileHashFactoryInterface|MockObject $fileHashFactoryMock;
-    private MockObject|ProviderInterface $providerMock;
+    private MockObject $fileHashFactoryMock;
 
-    private MockObject|TranslatorInterface $translatorMock;
+    private MockObject $providerMock;
+
+    private MockObject $translatorMock;
 
     private UploadController $controller;
 
+    #[\Override]
     protected function setUp(): void
     {
         $this->providerMock = $this->createMock(ProviderInterface::class);
@@ -143,7 +145,7 @@ final class UploadTest extends TestCase
                     RemoteResourceLocation $location,
                     string $variationGroup,
                     string $variationName
-                ) => match ($location->getRemoteResource()->getRemoteId()) {
+                ): ?\Netgen\RemoteMedia\API\Values\RemoteResourceVariation => match ($location->getRemoteResource()->getRemoteId()) {
                     'upload|image|media/image/sample_image.jpg' => $variationName === 'browse_image' ? $browseVariation : $previewVariation,
                     default => null,
                 },
@@ -260,7 +262,7 @@ final class UploadTest extends TestCase
             ->expects(self::exactly(0))
             ->method('buildVariation')
             ->willReturnCallback(
-                static fn () => new RemoteResourceVariation(
+                static fn (): RemoteResourceVariation => new RemoteResourceVariation(
                     $resource,
                     'https://cloudinary.com/test/variation/url',
                 ),
@@ -555,7 +557,7 @@ final class UploadTest extends TestCase
                     RemoteResourceLocation $location,
                     string $variationGroup,
                     string $variationName
-                ) => match ($location->getRemoteResource()->getRemoteId()) {
+                ): ?\Netgen\RemoteMedia\API\Values\RemoteResourceVariation => match ($location->getRemoteResource()->getRemoteId()) {
                     'authenticated|image|media/image/sample_image.jpg' => $variationName === 'browse_protected_image' ? $browseVariation : $previewVariation,
                     default => null,
                 },
@@ -786,7 +788,6 @@ final class UploadTest extends TestCase
             url: 'https://cloudinary.com/test/upload/video/sample_video.mp4',
             md5: 'a522f23sf81aa0afd03387c37e2b6eax',
             name: 'sample_video.mp4',
-            folder: null,
             size: 12345,
         );
 
@@ -976,7 +977,7 @@ final class UploadTest extends TestCase
                     RemoteResourceLocation $location,
                     string $variationGroup,
                     string $variationName
-                ) => match ($location->getRemoteResource()->getRemoteId()) {
+                ): ?\Netgen\RemoteMedia\API\Values\RemoteResourceVariation => match ($location->getRemoteResource()->getRemoteId()) {
                     'upload|image|media/image/sample_image.jpg' => $variationName === 'browse_image' ? $browseVariation : $previewVariation,
                     default => null,
                 },
@@ -1199,11 +1200,11 @@ final class UploadTest extends TestCase
 
     public static function folderOutsideOfPublicIdDataProvider(): iterable
     {
-        return [
-            'fixed folder mode' => [CloudinaryProvider::FOLDER_MODE_FIXED, false, true],
-            'dynamic folder mode with the asset folder as the prefix' => [CloudinaryProvider::FOLDER_MODE_DYNAMIC, true, true],
-            'dynamic folder mode' => [CloudinaryProvider::FOLDER_MODE_DYNAMIC, false, false],
-        ];
+        yield 'fixed folder mode' => [CloudinaryProvider::FOLDER_MODE_FIXED, false, true];
+
+        yield 'dynamic folder mode with the asset folder as the prefix' => [CloudinaryProvider::FOLDER_MODE_DYNAMIC, true, true];
+
+        yield 'dynamic folder mode' => [CloudinaryProvider::FOLDER_MODE_DYNAMIC, false, false];
     }
 
     public function testUploadLongestAllowedNameIsUploaded(): void
@@ -1260,37 +1261,39 @@ final class UploadTest extends TestCase
 
     public static function tooLongNameDataProvider(): iterable
     {
-        return [
-            'file name sent by the interface' => [
-                ['folder' => 'media/image', 'filename' => str_repeat('a', 225) . '.jpg'],
-                'sample_image.jpg',
-                241,
-            ],
-            'original file name' => [
-                ['folder' => 'media/image'],
-                str_repeat('a', 225) . '.jpg',
-                241,
-            ],
-            'no folder' => [
-                ['folder' => '(root)', 'filename' => str_repeat('a', 237) . '.jpg'],
-                'sample_image.jpg',
-                241,
-            ],
-            'multibyte characters are counted once' => [
-                ['folder' => 'media/šđ', 'filename' => str_repeat('č', 228) . '.jpg'],
-                'sample_image.jpg',
-                241,
-            ],
+        yield 'file name sent by the interface' => [
+            ['folder' => 'media/image', 'filename' => str_repeat('a', 225) . '.jpg'],
+            'sample_image.jpg',
+            241,
+        ];
+
+        yield 'original file name' => [
+            ['folder' => 'media/image'],
+            str_repeat('a', 225) . '.jpg',
+            241,
+        ];
+
+        yield 'no folder' => [
+            ['folder' => '(root)', 'filename' => str_repeat('a', 237) . '.jpg'],
+            'sample_image.jpg',
+            241,
+        ];
+
+        yield 'multibyte characters are counted once' => [
+            ['folder' => 'media/šđ', 'filename' => str_repeat('č', 228) . '.jpg'],
+            'sample_image.jpg',
+            241,
         ];
     }
 
     public static function rootFolderSentinelDataProvider(): iterable
     {
-        return [
-            'empty' => [''],
-            'null string' => ['null'],
-            'undefined string' => ['undefined'],
-            'root sentinel' => ['(root)'],
-        ];
+        yield 'empty' => [''];
+
+        yield 'null string' => ['null'];
+
+        yield 'undefined string' => ['undefined'];
+
+        yield 'root sentinel' => ['(root)'];
     }
 }

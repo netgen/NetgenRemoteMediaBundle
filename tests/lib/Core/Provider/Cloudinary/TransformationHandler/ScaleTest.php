@@ -12,8 +12,9 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(Scale::class)]
 final class ScaleTest extends TestCase
 {
-    protected Scale $scale;
+    private Scale $scale;
 
+    #[\Override]
     protected function setUp(): void
     {
         $this->scale = new Scale();
@@ -38,27 +39,27 @@ final class ScaleTest extends TestCase
 
     public static function dataProvider(): iterable
     {
-        return [
+        yield [
+            [],
             [
-                [],
-                [
-                    'crop' => 'scale',
-                ],
+                'crop' => 'scale',
             ],
+        ];
+
+        yield [
+            [100],
             [
-                [100],
-                [
-                    'crop' => 'scale',
-                    'width' => 100,
-                ],
+                'crop' => 'scale',
+                'width' => 100,
             ],
+        ];
+
+        yield [
+            [100, 200],
             [
-                [100, 200],
-                [
-                    'crop' => 'scale',
-                    'width' => 100,
-                    'height' => 200,
-                ],
+                'crop' => 'scale',
+                'width' => 100,
+                'height' => 200,
             ],
         ];
     }

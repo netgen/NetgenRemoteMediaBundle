@@ -15,6 +15,7 @@ final class CropTest extends TestCase
 {
     private Crop $crop;
 
+    #[\Override]
     protected function setUp(): void
     {
         $this->crop = new Crop();
@@ -39,52 +40,52 @@ final class CropTest extends TestCase
 
     public static function validDataProvider(): iterable
     {
-        return [
+        yield [
+            [10, 10, 200, 300],
             [
-                [10, 10, 200, 300],
-                [
-                    'x' => 10,
-                    'y' => 10,
-                    'width' => 200,
-                    'height' => 300,
-                    'crop' => 'crop',
-                ],
+                'x' => 10,
+                'y' => 10,
+                'width' => 200,
+                'height' => 300,
+                'crop' => 'crop',
             ],
+        ];
+
+        yield [
+            [5, 15, 500, 100],
             [
-                [5, 15, 500, 100],
-                [
-                    'x' => 5,
-                    'y' => 15,
-                    'width' => 500,
-                    'height' => 100,
-                    'crop' => 'crop',
-                ],
+                'x' => 5,
+                'y' => 15,
+                'width' => 500,
+                'height' => 100,
+                'crop' => 'crop',
             ],
+        ];
+
+        yield [
+            [5, 15, 500, 100, 300, 400, 5, 2],
             [
-                [5, 15, 500, 100, 300, 400, 5, 2],
-                [
-                    'x' => 5,
-                    'y' => 15,
-                    'width' => 500,
-                    'height' => 100,
-                    'crop' => 'crop',
-                ],
+                'x' => 5,
+                'y' => 15,
+                'width' => 500,
+                'height' => 100,
+                'crop' => 'crop',
             ],
         ];
     }
 
     public static function invalidDataProvider(): iterable
     {
-        return [
-            [
-                [10, 10],
-            ],
-            [
-                [5],
-            ],
-            [
-                [5, 6, 7],
-            ],
+        yield [
+            [10, 10],
+        ];
+
+        yield [
+            [5],
+        ];
+
+        yield [
+            [5, 6, 7],
         ];
     }
 }

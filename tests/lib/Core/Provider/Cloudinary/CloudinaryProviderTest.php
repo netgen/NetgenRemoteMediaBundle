@@ -39,14 +39,15 @@ use function sprintf;
 #[CoversClass(CloudinaryProvider::class)]
 final class CloudinaryProviderTest extends AbstractTestCase
 {
-    protected CloudinaryProvider $cloudinaryProvider;
+    private CloudinaryProvider $cloudinaryProvider;
 
-    protected CloudinaryProvider $cloudinaryProviderDynamic;
+    private CloudinaryProvider $cloudinaryProviderDynamic;
 
-    protected GatewayInterface|MockObject $gateway;
+    private MockObject $gateway;
 
-    protected LoggerInterface|MockObject $logger;
+    private MockObject $logger;
 
+    #[\Override]
     protected function setUp(): void
     {
         $this->gateway = $this->createMock(GatewayInterface::class);

@@ -13,8 +13,9 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(VisibilityTypeConverter::class)]
 final class VisibilityTypeTest extends TestCase
 {
-    protected VisibilityTypeConverter $converter;
+    private VisibilityTypeConverter $converter;
 
+    #[\Override]
     protected function setUp(): void
     {
         $this->converter = new VisibilityTypeConverter();
@@ -49,25 +50,22 @@ final class VisibilityTypeTest extends TestCase
 
     public static function fromCloudinaryTypeProvider(): iterable
     {
-        return [
-            ['upload', RemoteResource::VISIBILITY_PUBLIC],
-            ['authenticated', RemoteResource::VISIBILITY_PROTECTED],
-        ];
+        yield ['upload', RemoteResource::VISIBILITY_PUBLIC];
+
+        yield ['authenticated', RemoteResource::VISIBILITY_PROTECTED];
     }
 
     public static function toCloudinaryTypeProvider(): iterable
     {
-        return [
-            [RemoteResource::VISIBILITY_PUBLIC, 'upload'],
-            [RemoteResource::VISIBILITY_PROTECTED, 'authenticated'],
-        ];
+        yield [RemoteResource::VISIBILITY_PUBLIC, 'upload'];
+
+        yield [RemoteResource::VISIBILITY_PROTECTED, 'authenticated'];
     }
 
     public static function toCloudinaryAccessControlProvider(): iterable
     {
-        return [
-            [RemoteResource::VISIBILITY_PUBLIC, [['access_type' => 'anonymous']]],
-            [RemoteResource::VISIBILITY_PROTECTED, [['access_type' => 'token']]],
-        ];
+        yield [RemoteResource::VISIBILITY_PUBLIC, [['access_type' => 'anonymous']]];
+
+        yield [RemoteResource::VISIBILITY_PROTECTED, [['access_type' => 'token']]];
     }
 }

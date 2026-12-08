@@ -229,7 +229,7 @@ abstract class AbstractTestCase extends TestCase
 
     public static function authTokenSame(AuthToken $expected, AuthToken $actual): void
     {
-        if (!($expected->getExpiresAt() instanceof DateTimeImmutable && $actual->getExpiresAt() instanceof DateTimeImmutable)) {
+        if (!$expected->getExpiresAt() instanceof DateTimeImmutable || !$actual->getExpiresAt() instanceof DateTimeImmutable) {
             self::assertSame(
                 $expected->getExpiresAt(),
                 $actual->getExpiresAt(),

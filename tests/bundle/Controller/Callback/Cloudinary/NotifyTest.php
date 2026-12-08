@@ -35,29 +35,28 @@ final class NotifyTest extends TestCase
 
     private NotifyController $dynamicFolderModeController;
 
-    private CacheableGatewayInterface|MockObject $gatewayMock;
+    private MockObject $gatewayMock;
 
-    private MockObject|ProviderInterface $providerMock;
+    private MockObject $providerMock;
 
-    private MockObject|RequestVerifierInterface $signatureVerifierMock;
+    private MockObject $signatureVerifierMock;
 
-    private EntityManagerInterface|MockObject $entityManagerMock;
+    private MockObject $eventDispatcherMock;
 
-    private EventDispatcherInterface|MockObject $eventDispatcherMock;
-
+    #[\Override]
     protected function setUp(): void
     {
         $this->gatewayMock = $this->createMock(CacheableGatewayInterface::class);
         $this->providerMock = $this->createMock(ProviderInterface::class);
         $this->signatureVerifierMock = $this->createMock(RequestVerifierInterface::class);
-        $this->entityManagerMock = $this->createMock(EntityManagerInterface::class);
+        $entityManagerMock = $this->createMock(EntityManagerInterface::class);
         $this->eventDispatcherMock = $this->createMock(EventDispatcherInterface::class);
 
         $this->fixedFolderModeController = new NotifyController(
             $this->gatewayMock,
             $this->providerMock,
             $this->signatureVerifierMock,
-            $this->entityManagerMock,
+            $entityManagerMock,
             $this->eventDispatcherMock,
             CloudinaryProvider::FOLDER_MODE_FIXED,
         );
@@ -66,7 +65,7 @@ final class NotifyTest extends TestCase
             $this->gatewayMock,
             $this->providerMock,
             $this->signatureVerifierMock,
-            $this->entityManagerMock,
+            $entityManagerMock,
             $this->eventDispatcherMock,
             CloudinaryProvider::FOLDER_MODE_DYNAMIC,
         );
@@ -155,7 +154,7 @@ final class NotifyTest extends TestCase
         $this->eventDispatcherMock
             ->expects(self::once())
             ->method('dispatch')
-            ->with($event, $event::NAME);
+            ->with($event, NotificationReceivedEvent::NAME);
 
         $this->gatewayMock
             ->expects(self::once())
@@ -264,7 +263,7 @@ final class NotifyTest extends TestCase
         $this->eventDispatcherMock
             ->expects(self::once())
             ->method('dispatch')
-            ->with($event, $event::NAME);
+            ->with($event, NotificationReceivedEvent::NAME);
 
         $this->gatewayMock
             ->expects(self::once())
@@ -379,7 +378,7 @@ final class NotifyTest extends TestCase
         $this->eventDispatcherMock
             ->expects(self::once())
             ->method('dispatch')
-            ->with($event, $event::NAME);
+            ->with($event, NotificationReceivedEvent::NAME);
 
         $this->gatewayMock
             ->expects(self::once())
@@ -400,7 +399,7 @@ final class NotifyTest extends TestCase
             ->expects(self::exactly(2))
             ->method('invalidateResourceCache')
             ->willReturnCallback(
-                static fn (CloudinaryRemoteId $cloudinaryRemoteId) => match ($cloudinaryRemoteId->getRemoteId()) {
+                static fn (CloudinaryRemoteId $cloudinaryRemoteId): null => match ($cloudinaryRemoteId->getRemoteId()) {
                     $cloudinaryRemoteId1->getRemoteId(), $cloudinaryRemoteId2->getRemoteId() => null,
                     default => throw new RuntimeException(
                         sprintf(
@@ -415,7 +414,7 @@ final class NotifyTest extends TestCase
             ->expects(self::exactly(2))
             ->method('loadByRemoteId')
             ->willReturnCallback(
-                static fn (string $remoteId): ?RemoteResource => match ($remoteId) {
+                static fn (string $remoteId): RemoteResource => match ($remoteId) {
                     $cloudinaryRemoteId1->getRemoteId() => $resource,
                     $cloudinaryRemoteId2->getRemoteId() => $resource2,
                     default => throw new RuntimeException(
@@ -431,7 +430,7 @@ final class NotifyTest extends TestCase
             ->expects(self::exactly(2))
             ->method('remove')
             ->willReturnCallback(
-                static fn (RemoteResource $resource) => match ($resource->getRemoteId()) {
+                static fn (RemoteResource $resource): null => match ($resource->getRemoteId()) {
                     $cloudinaryRemoteId1->getRemoteId(), $cloudinaryRemoteId2->getRemoteId() => null,
                     default => throw new RuntimeException(
                         sprintf(
@@ -501,7 +500,7 @@ final class NotifyTest extends TestCase
         $this->eventDispatcherMock
             ->expects(self::once())
             ->method('dispatch')
-            ->with($event, $event::NAME);
+            ->with($event, NotificationReceivedEvent::NAME);
 
         $this->gatewayMock
             ->expects(self::once())
@@ -589,7 +588,7 @@ final class NotifyTest extends TestCase
         $this->eventDispatcherMock
             ->expects(self::once())
             ->method('dispatch')
-            ->with($event, $event::NAME);
+            ->with($event, NotificationReceivedEvent::NAME);
 
         $this->gatewayMock
             ->expects(self::never())
@@ -693,7 +692,7 @@ final class NotifyTest extends TestCase
         $this->eventDispatcherMock
             ->expects(self::once())
             ->method('dispatch')
-            ->with($event, $event::NAME);
+            ->with($event, NotificationReceivedEvent::NAME);
 
         $this->gatewayMock
             ->expects(self::once())
@@ -707,7 +706,7 @@ final class NotifyTest extends TestCase
             ->expects(self::exactly(4))
             ->method('invalidateResourceCache')
             ->willReturnCallback(
-                static fn (CloudinaryRemoteId $cloudinaryRemoteId) => match ($cloudinaryRemoteId->getRemoteId()) {
+                static fn (CloudinaryRemoteId $cloudinaryRemoteId): null => match ($cloudinaryRemoteId->getRemoteId()) {
                     'upload|image|blue_sweater', 'upload|image|red_shirt', 'upload|image|non_existing_shirt', 'upload|video|black_pants' => null,
                     default => throw new RuntimeException(
                         sprintf(
@@ -755,7 +754,7 @@ final class NotifyTest extends TestCase
             ->expects(self::exactly(4))
             ->method('loadByRemoteId')
             ->willReturnCallback(
-                static fn (string $remoteId): ?RemoteResource => match ($remoteId) {
+                static fn (string $remoteId): RemoteResource => match ($remoteId) {
                     'upload|image|blue_sweater' => $blueSweater,
                     'upload|image|red_shirt' => $redShirt,
                     'upload|image|non_existing_shirt' => throw new RemoteResourceNotFoundException('upload|image|non_existing_shirt'),
@@ -773,7 +772,7 @@ final class NotifyTest extends TestCase
             ->expects(self::exactly(3))
             ->method('store')
             ->willReturnCallback(
-                static fn (RemoteResource $resource): ?RemoteResource => match ($resource->getRemoteId() . $resource->getFolder()->getPath() . $resource->getName()) {
+                static fn (RemoteResource $resource): RemoteResource => match ($resource->getRemoteId() . $resource->getFolder()->getPath() . $resource->getName()) {
                     'upload|image|blue_sweaterclothing_saleblue_sweater', 'upload|image|red_shirtold_shirtsred shirt', 'upload|video|black_pantsclothing_sale/pantsBlack pants' => $resource,
                     default => throw new RuntimeException(
                         sprintf(
@@ -846,7 +845,7 @@ final class NotifyTest extends TestCase
         $this->eventDispatcherMock
             ->expects(self::once())
             ->method('dispatch')
-            ->with($event, $event::NAME);
+            ->with($event, NotificationReceivedEvent::NAME);
 
         $this->gatewayMock
             ->expects(self::never())
@@ -942,7 +941,7 @@ final class NotifyTest extends TestCase
         $this->eventDispatcherMock
             ->expects(self::once())
             ->method('dispatch')
-            ->with($event, $event::NAME);
+            ->with($event, NotificationReceivedEvent::NAME);
 
         $this->gatewayMock
             ->expects(self::once())
@@ -952,7 +951,7 @@ final class NotifyTest extends TestCase
             ->expects(self::exactly(4))
             ->method('invalidateResourceCache')
             ->willReturnCallback(
-                static fn (CloudinaryRemoteId $cloudinaryRemoteId) => match ($cloudinaryRemoteId->getRemoteId()) {
+                static fn (CloudinaryRemoteId $cloudinaryRemoteId): null => match ($cloudinaryRemoteId->getRemoteId()) {
                     'upload|image|blue_sweater', 'upload|image|red_shirt', 'upload|image|non_existing_shirt', 'upload|video|black_pants' => null,
                     default => throw new RuntimeException(
                         sprintf(
@@ -1000,7 +999,7 @@ final class NotifyTest extends TestCase
             ->expects(self::exactly(4))
             ->method('loadByRemoteId')
             ->willReturnCallback(
-                static fn (string $remoteId): ?RemoteResource => match ($remoteId) {
+                static fn (string $remoteId): RemoteResource => match ($remoteId) {
                     'upload|image|blue_sweater' => $blueSweater,
                     'upload|image|red_shirt' => $redShirt,
                     'upload|image|non_existing_shirt' => throw new RemoteResourceNotFoundException('upload|image|non_existing_shirt'),
@@ -1018,7 +1017,7 @@ final class NotifyTest extends TestCase
             ->expects(self::exactly(3))
             ->method('store')
             ->willReturnCallback(
-                static fn (RemoteResource $resource): ?RemoteResource => match ($resource->getRemoteId() . $resource->getName()) {
+                static fn (RemoteResource $resource): RemoteResource => match ($resource->getRemoteId() . $resource->getName()) {
                     'upload|image|blue_sweaterblue_sweater', 'upload|image|red_shirtred shirt', 'upload|video|black_pantsBlack pants' => $resource,
                     default => throw new RuntimeException(
                         sprintf(
@@ -1107,13 +1106,13 @@ final class NotifyTest extends TestCase
         $this->eventDispatcherMock
             ->expects(self::once())
             ->method('dispatch')
-            ->with($event, $event::NAME);
+            ->with($event, NotificationReceivedEvent::NAME);
 
         $this->gatewayMock
             ->expects(self::exactly(3))
             ->method('invalidateResourceCache')
             ->willReturnCallback(
-                static fn (CloudinaryRemoteId $cloudinaryRemoteId) => match ($cloudinaryRemoteId->getRemoteId()) {
+                static fn (CloudinaryRemoteId $cloudinaryRemoteId): null => match ($cloudinaryRemoteId->getRemoteId()) {
                     'upload|image|sample', 'upload|video|video_sample', 'upload|raw|non_existing_sample' => null,
                     default => throw new RuntimeException(
                         sprintf(
@@ -1154,7 +1153,7 @@ final class NotifyTest extends TestCase
             ->expects(self::exactly(3))
             ->method('loadByRemoteId')
             ->willReturnCallback(
-                static fn (string $remoteId): ?RemoteResource => match ($remoteId) {
+                static fn (string $remoteId): RemoteResource => match ($remoteId) {
                     'upload|image|sample' => $image,
                     'upload|video|video_sample' => $video,
                     'upload|raw|non_existing_sample' => throw new RemoteResourceNotFoundException('upload|raw|non_existing_sample'),
@@ -1179,7 +1178,7 @@ final class NotifyTest extends TestCase
             ->expects(self::exactly(2))
             ->method('store')
             ->willReturnCallback(
-                static fn (RemoteResource $resource): ?RemoteResource => match ($resource->getRemoteId()) {
+                static fn (RemoteResource $resource): RemoteResource => match ($resource->getRemoteId()) {
                     'upload|image|sample', 'upload|video|video_sample' => $resource,
                     default => throw new RuntimeException(
                         sprintf(
@@ -1243,7 +1242,7 @@ final class NotifyTest extends TestCase
         $this->eventDispatcherMock
             ->expects(self::once())
             ->method('dispatch')
-            ->with($event, $event::NAME);
+            ->with($event, NotificationReceivedEvent::NAME);
 
         $this->gatewayMock
             ->expects(self::once())
@@ -1302,7 +1301,7 @@ final class NotifyTest extends TestCase
         $this->eventDispatcherMock
             ->expects(self::once())
             ->method('dispatch')
-            ->with($event, $event::NAME);
+            ->with($event, NotificationReceivedEvent::NAME);
 
         $this->gatewayMock
             ->expects(self::once())
@@ -1361,7 +1360,7 @@ final class NotifyTest extends TestCase
         $this->eventDispatcherMock
             ->expects(self::once())
             ->method('dispatch')
-            ->with($event, $event::NAME);
+            ->with($event, NotificationReceivedEvent::NAME);
 
         $this->gatewayMock
             ->expects(self::once())

@@ -30,18 +30,19 @@ use function sprintf;
 #[CoversClass(Psr6CachedGateway::class)]
 final class Psr6CachedGatewayTest extends AbstractTestCase
 {
-    private const CACHE_TTL = 7200;
+    private const int CACHE_TTL = 7200;
 
-    protected Psr6CachedGateway $taggableCachedGateway;
+    private Psr6CachedGateway $taggableCachedGateway;
 
-    protected Psr6CachedGateway $nonTaggableCachedGateway;
+    private Psr6CachedGateway $nonTaggableCachedGateway;
 
-    protected GatewayInterface|MockObject $apiGatewayMock;
+    private MockObject $apiGatewayMock;
 
-    protected CacheItemPoolInterface $taggableCache;
+    private CacheItemPoolInterface $taggableCache;
 
-    protected CacheItemPoolInterface $nonTaggableCache;
+    private CacheItemPoolInterface $nonTaggableCache;
 
+    #[\Override]
     protected function setUp(): void
     {
         $this->apiGatewayMock = self::createMock(GatewayInterface::class);
@@ -1091,6 +1092,7 @@ final class Psr6CachedGatewayTest extends AbstractTestCase
         $cache->save($cacheItem);
 
         $cache->deleteItem('ngremotemedia-cloudinary-folder_count-test_subtest');
+
         $cacheItem = $cache->getItem('ngremotemedia-cloudinary-folder_count-test_subtest');
         $cacheItem->set(200);
         $cacheItem->expiresAfter(1000);
@@ -1102,6 +1104,7 @@ final class Psr6CachedGatewayTest extends AbstractTestCase
         $cache->save($cacheItem);
 
         $cache->deleteItem('ngremotemedia-cloudinary-folder_count-media');
+
         $cacheItem = $cache->getItem('ngremotemedia-cloudinary-folder_count-media');
         $cacheItem->set(30);
         $cacheItem->expiresAfter(1000);
@@ -1113,6 +1116,7 @@ final class Psr6CachedGatewayTest extends AbstractTestCase
         $cache->save($cacheItem);
 
         $cache->deleteItem('ngremotemedia-cloudinary-folder_list');
+
         $cacheItem = $cache->getItem('ngremotemedia-cloudinary-folder_list');
         $cacheItem->set(['test', 'test2']);
         $cacheItem->expiresAfter(1000);
@@ -1124,6 +1128,7 @@ final class Psr6CachedGatewayTest extends AbstractTestCase
         $cache->save($cacheItem);
 
         $cache->deleteItem('ngremotemedia-cloudinary-folder_list-test');
+
         $cacheItem = $cache->getItem('ngremotemedia-cloudinary-folder_list-test');
         $cacheItem->set(['subfolder']);
         $cacheItem->expiresAfter(1000);
@@ -1135,6 +1140,7 @@ final class Psr6CachedGatewayTest extends AbstractTestCase
         $cache->save($cacheItem);
 
         $cache->deleteItem('ngremotemedia-cloudinary-resource-upload-image-folder_test_image.jpg');
+
         $cacheItem = $cache->getItem('ngremotemedia-cloudinary-resource-upload-image-folder_test_image.jpg');
 
         $cacheItem->set(
@@ -1157,6 +1163,7 @@ final class Psr6CachedGatewayTest extends AbstractTestCase
         $cache->save($cacheItem);
 
         $cache->deleteItem('ngremotemedia-cloudinary-search-test|25||image,video|test_folder||tag1|||created_at=desc');
+
         $cacheItem = $cache->getItem('ngremotemedia-cloudinary-search-test|25||image,video|test_folder||tag1|||created_at=desc');
 
         $cacheItem->set(
@@ -1180,6 +1187,7 @@ final class Psr6CachedGatewayTest extends AbstractTestCase
         $cache->save($cacheItem);
 
         $cache->deleteItem('ngremotemedia-cloudinary-search_count-test|25||image,video|test_folder||tag1|||created_at=desc');
+
         $cacheItem = $cache->getItem('ngremotemedia-cloudinary-search_count-test|25||image,video|test_folder||tag1|||created_at=desc');
         $cacheItem->set(50);
         $cacheItem->expiresAfter(1000);
@@ -1191,6 +1199,7 @@ final class Psr6CachedGatewayTest extends AbstractTestCase
         $cache->save($cacheItem);
 
         $cache->deleteItem('ngremotemedia-cloudinary-tag_list');
+
         $cacheItem = $cache->getItem('ngremotemedia-cloudinary-tag_list');
         $cacheItem->set(['tag1', 'tag2']);
         $cacheItem->expiresAfter(1000);

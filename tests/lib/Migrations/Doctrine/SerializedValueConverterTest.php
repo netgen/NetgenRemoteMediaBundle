@@ -21,6 +21,7 @@ final class SerializedValueConverterTest extends TestCase
 {
     private SerializedValueConverter $converter;
 
+    #[\Override]
     protected function setUp(): void
     {
         $this->converter = new SerializedValueConverter();
@@ -28,11 +29,11 @@ final class SerializedValueConverterTest extends TestCase
 
     public static function emptyValueDataProvider(): iterable
     {
-        return [
-            'NULL' => [null],
-            'empty' => [''],
-            'serialized null' => ['N;'],
-        ];
+        yield 'NULL' => [null];
+
+        yield 'empty' => [''];
+
+        yield 'serialized null' => ['N;'];
     }
 
     public function testFolderToPath(): void
@@ -131,7 +132,7 @@ final class SerializedValueConverterTest extends TestCase
     public function testArrayToJsonRefusesInvalidUtf8(): void
     {
         $this->expectException(UnexpectedValueException::class);
-        $this->expectExceptionMessage('can\'t be stored as JSON');
+        $this->expectExceptionMessage("can't be stored as JSON");
 
         $this->converter->arrayToJson(serialize(["\xB1\x31"]));
     }

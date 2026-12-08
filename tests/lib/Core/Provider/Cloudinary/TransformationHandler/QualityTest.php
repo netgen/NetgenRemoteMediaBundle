@@ -12,8 +12,9 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(Quality::class)]
 final class QualityTest extends TestCase
 {
-    protected Quality $quality;
+    private Quality $quality;
 
+    #[\Override]
     protected function setUp(): void
     {
         $this->quality = new Quality();

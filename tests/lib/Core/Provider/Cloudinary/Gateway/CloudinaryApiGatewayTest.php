@@ -32,20 +32,21 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\MockObject\MockObject;
 
 #[CoversClass(CloudinaryApiGateway::class)]
-class CloudinaryApiGatewayTest extends AbstractTestCase
+final class CloudinaryApiGatewayTest extends AbstractTestCase
 {
-    protected CloudinaryApiGateway $apiGateway;
+    private CloudinaryApiGateway $apiGateway;
 
-    protected AdminApi|MockObject $adminApiMock;
+    private MockObject $adminApiMock;
 
-    protected MockObject|UploadApi $uploadApiMock;
+    private MockObject $uploadApiMock;
 
-    protected MockObject|SearchApi $searchApiMock;
+    private MockObject $searchApiMock;
 
-    protected MockObject|RemoteResourceFactoryInterface $remoteResourceFactoryMock;
+    private MockObject $remoteResourceFactoryMock;
 
-    protected MockObject|SearchResultFactoryInterface $searchResultFactoryMock;
+    private MockObject $searchResultFactoryMock;
 
+    #[\Override]
     protected function setUp(): void
     {
         $this->adminApiMock = $this->createMock(AdminApi::class);

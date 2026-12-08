@@ -93,25 +93,25 @@ final class FolderTest extends TestCase
 
     public static function dataProvider(): iterable
     {
-        return [
-            [
-                'media',
-                null,
-                true,
-                'media',
-            ],
-            [
-                'images',
-                Folder::fromPath('media'),
-                false,
-                'media/images',
-            ],
-            [
-                'articles & news',
-                Folder::fromPath('media/images/content'),
-                false,
-                'media/images/content/articles & news',
-            ],
+        yield [
+            'media',
+            null,
+            true,
+            'media',
+        ];
+
+        yield [
+            'images',
+            Folder::fromPath('media'),
+            false,
+            'media/images',
+        ];
+
+        yield [
+            'articles & news',
+            Folder::fromPath('media/images/content'),
+            false,
+            'media/images/content/articles & news',
         ];
     }
 }

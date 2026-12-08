@@ -162,98 +162,101 @@ final class ConfigurationTest extends TestCase
 
     public static function invalidNamedObjectsProvider(): iterable
     {
-        return [
+        yield [
             [
-                [
-                    'netgen_remote_media' => [
-                        'provider' => 'cloudinary',
-                        'account_name' => 'examplename',
-                        'account_key' => 'examplekey',
-                        'account_secret' => 'examplesecret',
-                        'named_objects' => [
-                            'resource' => [
-                                'test' => 'test_id',
+                'netgen_remote_media' => [
+                    'provider' => 'cloudinary',
+                    'account_name' => 'examplename',
+                    'account_key' => 'examplekey',
+                    'account_secret' => 'examplesecret',
+                    'named_objects' => [
+                        'resource' => [
+                            'test' => 'test_id',
+                        ],
+                    ],
+                ],
+            ],
+        ];
+
+        yield [
+            [
+                'netgen_remote_media' => [
+                    'provider' => 'cloudinary',
+                    'account_name' => 'examplename',
+                    'account_key' => 'examplekey',
+                    'account_secret' => 'examplesecret',
+                    'named_objects' => [
+                        'location' => [
+                            'test' => 'test_id',
+                        ],
+                    ],
+                ],
+            ],
+        ];
+
+        yield [
+            [
+                'netgen_remote_media' => [
+                    'provider' => 'cloudinary',
+                    'account_name' => 'examplename',
+                    'account_key' => 'examplekey',
+                    'account_secret' => 'examplesecret',
+                    'named_objects' => [
+                        'remote_resource' => [
+                            'test_id',
+                        ],
+                    ],
+                ],
+            ],
+        ];
+
+        yield [
+            [
+                'netgen_remote_media' => [
+                    'provider' => 'cloudinary',
+                    'account_name' => 'examplename',
+                    'account_key' => 'examplekey',
+                    'account_secret' => 'examplesecret',
+                    'named_objects' => [
+                        'remote_resource_location' => [
+                            'test' => 'test_id',
+                        ],
+                    ],
+                ],
+            ],
+        ];
+
+        yield [
+            [
+                'netgen_remote_media' => [
+                    'provider' => 'cloudinary',
+                    'account_name' => 'examplename',
+                    'account_key' => 'examplekey',
+                    'account_secret' => 'examplesecret',
+                    'named_objects' => [
+                        'remote_resource_location' => [
+                            'test' => [
+                                'id' => 'test',
+                                'source' => 'test',
                             ],
                         ],
                     ],
                 ],
             ],
+        ];
+
+        yield [
             [
-                [
-                    'netgen_remote_media' => [
-                        'provider' => 'cloudinary',
-                        'account_name' => 'examplename',
-                        'account_key' => 'examplekey',
-                        'account_secret' => 'examplesecret',
-                        'named_objects' => [
-                            'location' => [
-                                'test' => 'test_id',
-                            ],
-                        ],
-                    ],
-                ],
-            ],
-            [
-                [
-                    'netgen_remote_media' => [
-                        'provider' => 'cloudinary',
-                        'account_name' => 'examplename',
-                        'account_key' => 'examplekey',
-                        'account_secret' => 'examplesecret',
-                        'named_objects' => [
-                            'remote_resource' => [
-                                'test_id',
-                            ],
-                        ],
-                    ],
-                ],
-            ],
-            [
-                [
-                    'netgen_remote_media' => [
-                        'provider' => 'cloudinary',
-                        'account_name' => 'examplename',
-                        'account_key' => 'examplekey',
-                        'account_secret' => 'examplesecret',
-                        'named_objects' => [
-                            'remote_resource_location' => [
-                                'test' => 'test_id',
-                            ],
-                        ],
-                    ],
-                ],
-            ],
-            [
-                [
-                    'netgen_remote_media' => [
-                        'provider' => 'cloudinary',
-                        'account_name' => 'examplename',
-                        'account_key' => 'examplekey',
-                        'account_secret' => 'examplesecret',
-                        'named_objects' => [
-                            'remote_resource_location' => [
-                                'test' => [
-                                    'id' => 'test',
-                                    'source' => 'test',
-                                ],
-                            ],
-                        ],
-                    ],
-                ],
-            ],
-            [
-                [
-                    'netgen_remote_media' => [
-                        'provider' => 'cloudinary',
-                        'account_name' => 'examplename',
-                        'account_key' => 'examplekey',
-                        'account_secret' => 'examplesecret',
-                        'named_objects' => [
-                            'remote_resource_location' => [
-                                'test' => [
-                                    'resource_remote_id' => 'test',
-                                    'crop' => [],
-                                ],
+                'netgen_remote_media' => [
+                    'provider' => 'cloudinary',
+                    'account_name' => 'examplename',
+                    'account_key' => 'examplekey',
+                    'account_secret' => 'examplesecret',
+                    'named_objects' => [
+                        'remote_resource_location' => [
+                            'test' => [
+                                'resource_remote_id' => 'test',
+                                'crop' => [],
                             ],
                         ],
                     ],

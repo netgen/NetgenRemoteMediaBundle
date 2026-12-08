@@ -15,10 +15,11 @@ use function json_encode;
 use function time;
 
 #[CoversClass(SignatureVerifier::class)]
-class SignatureTest extends TestCase
+final class SignatureTest extends TestCase
 {
     private SignatureVerifier $signatureVerifier;
 
+    #[\Override]
     protected function setUp(): void
     {
         CloudinaryConfigurationInitializer::getConfiguration();

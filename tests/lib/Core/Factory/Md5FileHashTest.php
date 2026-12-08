@@ -18,6 +18,7 @@ final class Md5FileHashTest extends TestCase
 {
     private FileHashFactoryInterface $md5FileHashFactory;
 
+    #[\Override]
     protected function setUp(): void
     {
         $this->md5FileHashFactory = new Md5FileHashFactory();

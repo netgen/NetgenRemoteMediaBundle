@@ -10,7 +10,7 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
 
 #[CoversClass(NotificationReceivedEvent::class)]
-class NotificationReceivedEventTest extends TestCase
+final class NotificationReceivedEventTest extends TestCase
 {
     public function test(): void
     {
@@ -27,7 +27,7 @@ class NotificationReceivedEventTest extends TestCase
 
         self::assertSame(
             'ngrm.cloudinary.notification.received',
-            $event::NAME,
+            NotificationReceivedEvent::NAME,
         );
     }
 }

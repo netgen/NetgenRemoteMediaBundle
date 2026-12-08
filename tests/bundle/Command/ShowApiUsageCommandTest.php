@@ -21,10 +21,11 @@ use const PHP_EOL;
 #[CoversClass(ShowApiUsageCommand::class)]
 final class ShowApiUsageCommandTest extends TestCase
 {
-    private MockObject|ProviderInterface $providerMock;
+    private MockObject $providerMock;
 
     private CommandTester $commandTester;
 
+    #[\Override]
     protected function setUp(): void
     {
         $this->providerMock = $this->createMock(ProviderInterface::class);

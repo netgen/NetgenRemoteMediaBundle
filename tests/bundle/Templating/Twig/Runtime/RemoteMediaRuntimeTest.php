@@ -26,10 +26,11 @@ use Psr\Log\NullLogger;
 #[CoversClass(RemoteMediaRuntime::class)]
 final class RemoteMediaRuntimeTest extends AbstractTestCase
 {
-    private MockObject|ProviderInterface $providerMock;
+    private MockObject $providerMock;
 
     private RemoteMediaRuntime $runtime;
 
+    #[\Override]
     protected function setUp(): void
     {
         $this->providerMock = $this->createMock(ProviderInterface::class);

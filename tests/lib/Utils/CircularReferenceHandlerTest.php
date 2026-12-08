@@ -14,8 +14,9 @@ use PHPUnit\Framework\Attributes\CoversClass;
 #[CoversClass(CircularReferenceHandler::class)]
 final class CircularReferenceHandlerTest extends AbstractTestCase
 {
-    protected CircularReferenceHandler $circularReferenceHandler;
+    private CircularReferenceHandler $circularReferenceHandler;
 
+    #[\Override]
     protected function setUp(): void
     {
         $this->circularReferenceHandler = new CircularReferenceHandler();

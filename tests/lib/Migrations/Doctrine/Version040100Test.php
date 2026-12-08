@@ -68,7 +68,7 @@ final class Version040100Test extends TestCase
                 "ALTER TABLE ngrm_remote_resource\n  MODIFY folder TEXT DEFAULT NULL,\n  MODIFY tags JSON DEFAULT NULL,\n  MODIFY metadata JSON DEFAULT NULL,\n  MODIFY context JSON DEFAULT NULL",
                 'ALTER TABLE ngrm_remote_resource_location MODIFY crop_settings JSON NOT NULL',
             ],
-            self::plannedStatements($migration),
+            $this->plannedStatements($migration),
         );
     }
 
@@ -90,12 +90,12 @@ final class Version040100Test extends TestCase
             [
                 "ALTER TABLE ngrm_remote_resource\n  MODIFY folder LONGTEXT DEFAULT NULL COMMENT '(DC2Type:object)',\n  MODIFY tags LONGTEXT DEFAULT NULL COMMENT '(DC2Type:array)',\n  MODIFY metadata LONGTEXT DEFAULT NULL COMMENT '(DC2Type:array)',\n  MODIFY context LONGTEXT DEFAULT NULL COMMENT '(DC2Type:array)'",
                 "ALTER TABLE ngrm_remote_resource_location MODIFY crop_settings LONGTEXT NOT NULL COMMENT '(DC2Type:array)'",
-                'UPDATE ngrm_remote_resource SET folder = CASE id WHEN 1 THEN ' . self::quote(serialize(new Folder('child', new Folder('root')))) . ' END WHERE id IN (1)',
-                'UPDATE ngrm_remote_resource SET tags = CASE id WHEN 1 THEN ' . self::quote(serialize(['a', 'b'])) . ' END WHERE id IN (1)',
-                'UPDATE ngrm_remote_resource SET context = CASE id WHEN 1 THEN ' . self::quote(serialize([])) . ' END WHERE id IN (1)',
-                'UPDATE ngrm_remote_resource_location SET crop_settings = CASE id WHEN 5 THEN ' . self::quote(serialize([new CropSettings('small', 1, 2, 3, 4)])) . ' END WHERE id IN (5)',
+                'UPDATE ngrm_remote_resource SET folder = CASE id WHEN 1 THEN ' . $this->quote(serialize(new Folder('child', new Folder('root')))) . ' END WHERE id IN (1)',
+                'UPDATE ngrm_remote_resource SET tags = CASE id WHEN 1 THEN ' . $this->quote(serialize(['a', 'b'])) . ' END WHERE id IN (1)',
+                'UPDATE ngrm_remote_resource SET context = CASE id WHEN 1 THEN ' . $this->quote(serialize([])) . ' END WHERE id IN (1)',
+                'UPDATE ngrm_remote_resource_location SET crop_settings = CASE id WHEN 5 THEN ' . $this->quote(serialize([new CropSettings('small', 1, 2, 3, 4)])) . ' END WHERE id IN (5)',
             ],
-            self::plannedStatements($migration),
+            $this->plannedStatements($migration),
         );
     }
 
@@ -113,7 +113,7 @@ final class Version040100Test extends TestCase
 
         self::assertSame(
             "UPDATE ngrm_remote_resource SET folder = CASE id WHEN 1 THEN '2024' END WHERE id IN (1)",
-            self::plannedStatements($migration)[0],
+            $this->plannedStatements($migration)[0],
         );
     }
 
@@ -128,7 +128,7 @@ final class Version040100Test extends TestCase
 
         $migration->up(new Schema());
 
-        $statements = self::plannedStatements($migration);
+        $statements = $this->plannedStatements($migration);
 
         self::assertCount(4, $statements);
         self::assertSame(1000, substr_count($statements[0], ' WHEN '));
@@ -178,10 +178,9 @@ final class Version040100Test extends TestCase
 
     public static function directionDataProvider(): iterable
     {
-        return [
-            'up' => [true],
-            'down' => [false],
-        ];
+        yield 'up' => [true];
+
+        yield 'down' => [false];
     }
 
     /**
@@ -195,7 +194,7 @@ final class Version040100Test extends TestCase
     {
         $connection = $this->createMock(Connection::class);
         $connection->method('getDatabasePlatform')->willReturn($this->createMock($platformClass));
-        $connection->method('quote')->willReturnCallback(self::quote(...));
+        $connection->method('quote')->willReturnCallback($this->quote(...));
         $connection->method('fetchAllAssociative')->willReturnCallback(
             static fn (string $sql): array => str_contains($sql, 'FROM ngrm_remote_resource_location ')
                 ? $locationRows
@@ -208,7 +207,7 @@ final class Version040100Test extends TestCase
     /**
      * @return string[]
      */
-    private static function plannedStatements(Version040100 $migration): array
+    private function plannedStatements(Version040100 $migration): array
     {
         return array_map(
             static fn (object $query): string => $query->getStatement(),
@@ -216,7 +215,7 @@ final class Version040100Test extends TestCase
         );
     }
 
-    private static function quote(string $value): string
+    private function quote(string $value): string
     {
         return "'" . str_replace("'", "''", $value) . "'";
     }

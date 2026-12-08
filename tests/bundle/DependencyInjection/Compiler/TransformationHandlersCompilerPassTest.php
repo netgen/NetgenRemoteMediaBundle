@@ -98,6 +98,7 @@ final class TransformationHandlersCompilerPassTest extends AbstractCompilerPassT
         $this->compile();
     }
 
+    #[\Override]
     protected function registerCompilerPass(ContainerBuilder $container): void
     {
         $container->addCompilerPass(new TransformationHandlersPass());

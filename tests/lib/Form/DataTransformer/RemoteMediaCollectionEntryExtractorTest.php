@@ -218,164 +218,195 @@ final class RemoteMediaCollectionEntryExtractorTest extends TestCase
 
     public static function invalidPayloadDataProvider(): iterable
     {
-        return [
-            'missing' => [null],
-            'empty string' => [''],
-            'not a string' => [['remoteId' => 'r1']],
-            'malformed JSON' => ['{"remoteId":'],
-            'JSON scalar' => ['"r1"'],
-            'JSON object' => ['{"remoteId":"r1"}'],
-            'empty JSON object' => ['{}'],
-            'JSON null' => ['null'],
-        ];
+        yield 'missing' => [null];
+
+        yield 'empty string' => [''];
+
+        yield 'not a string' => [['remoteId' => 'r1']];
+
+        yield 'malformed JSON' => ['{"remoteId":'];
+
+        yield 'JSON scalar' => ['"r1"'];
+
+        yield 'JSON object' => ['{"remoteId":"r1"}'];
+
+        yield 'empty JSON object' => ['{}'];
+
+        yield 'JSON null' => ['null'];
     }
 
     public static function acceptedEntryDataProvider(): iterable
     {
-        return [
-            'location ID as a numeric string' => [
-                ['remoteId' => 'r1', 'locationId' => '12'],
-                'locationId',
-                12,
-            ],
-            'location ID as an empty string' => [
-                ['remoteId' => 'r1', 'locationId' => ''],
-                'locationId',
-                null,
-            ],
-            'missing crop settings' => [
-                ['remoteId' => 'r1'],
-                'cropSettings',
-                '{}',
-            ],
-            'empty crop settings' => [
-                ['remoteId' => 'r1', 'cropSettings' => ''],
-                'cropSettings',
-                '{}',
-            ],
-            // Twig prints an empty array of crop settings as a list.
-            'crop settings as an empty list' => [
-                ['remoteId' => 'r1', 'cropSettings' => '[]'],
-                'cropSettings',
-                '[]',
-            ],
-            // Anything but the coordinates of a variation is ignored when the crop settings are resolved.
-            'crop settings as a list' => [
-                ['remoteId' => 'r1', 'cropSettings' => '[1,2]'],
-                'cropSettings',
-                '[1,2]',
-            ],
-            'variation which is not an object' => [
-                ['remoteId' => 'r1', 'cropSettings' => '{"hero":"wide","small":{"x":1,"y":2,"w":3,"h":4}}'],
-                'cropSettings',
-                '{"hero":"wide","small":{"x":1,"y":2,"w":3,"h":4}}',
-            ],
+        yield 'location ID as a numeric string' => [
+            ['remoteId' => 'r1', 'locationId' => '12'],
+            'locationId',
+            12,
+        ];
+
+        yield 'location ID as an empty string' => [
+            ['remoteId' => 'r1', 'locationId' => ''],
+            'locationId',
+            null,
+        ];
+
+        yield 'missing crop settings' => [
+            ['remoteId' => 'r1'],
+            'cropSettings',
+            '{}',
+        ];
+
+        yield 'empty crop settings' => [
+            ['remoteId' => 'r1', 'cropSettings' => ''],
+            'cropSettings',
+            '{}',
+        ];
+
+        // Twig prints an empty array of crop settings as a list.
+        yield 'crop settings as an empty list' => [
+            ['remoteId' => 'r1', 'cropSettings' => '[]'],
+            'cropSettings',
+            '[]',
+        ];
+
+        // Anything but the coordinates of a variation is ignored when the crop settings are resolved.
+        yield 'crop settings as a list' => [
+            ['remoteId' => 'r1', 'cropSettings' => '[1,2]'],
+            'cropSettings',
+            '[1,2]',
+        ];
+
+        yield 'variation which is not an object' => [
+            ['remoteId' => 'r1', 'cropSettings' => '{"hero":"wide","small":{"x":1,"y":2,"w":3,"h":4}}'],
+            'cropSettings',
+            '{"hero":"wide","small":{"x":1,"y":2,"w":3,"h":4}}',
         ];
     }
 
     public static function invalidEntryDataProvider(): iterable
     {
-        return [
-            'location ID is negative' => [
-                ['remoteId' => 'r1', 'locationId' => -6],
-                'The "locationId" field of a remote media collection entry must be a positive integer, int given',
-            ],
-            'location ID is a negative numeric string' => [
-                ['remoteId' => 'r1', 'locationId' => '-6'],
-                'The "locationId" field of a remote media collection entry must be a positive integer, string given',
-            ],
-            'location ID is a float' => [
-                ['remoteId' => 'r1', 'locationId' => 6.5],
-                'The "locationId" field of a remote media collection entry must be a positive integer, float given',
-            ],
-            'location ID is a float string' => [
-                ['remoteId' => 'r1', 'locationId' => '6.0'],
-                'The "locationId" field of a remote media collection entry must be a positive integer, string given',
-            ],
-            'location ID is a zero string' => [
-                ['remoteId' => 'r1', 'locationId' => '0'],
-                'The "locationId" field of a remote media collection entry must be a positive integer, int given',
-            ],
-            'crop coordinate is a float' => [
-                ['remoteId' => 'r1', 'cropSettings' => '{"hero":{"x":1.5,"y":2,"w":3,"h":4}}'],
-                'The "cropSettings" field of a remote media collection entry must be a JSON string with integer crop coordinates, float given',
-            ],
-            'crop settings are a JSON scalar' => [
-                ['remoteId' => 'r1', 'cropSettings' => '5'],
-                'The "cropSettings" field of a remote media collection entry must be a JSON string holding an object, int given',
-            ],
-            'entry is a string' => [
-                'r1',
-                'entry must be a JSON object, string given',
-            ],
-            'remote ID is a number' => [
-                ['remoteId' => 5],
-                'The "remoteId" field of a remote media collection entry must be a string, int given',
-            ],
-            'location ID is a list' => [
-                ['remoteId' => 'r1', 'locationId' => ['nested']],
-                'The "locationId" field of a remote media collection entry must be a positive integer, array given',
-            ],
-            'location ID is not numeric' => [
-                ['remoteId' => 'r1', 'locationId' => 'abc'],
-                'The "locationId" field of a remote media collection entry must be a positive integer, string given',
-            ],
-            'location ID is zero' => [
-                ['remoteId' => 'r1', 'locationId' => 0],
-                'The "locationId" field of a remote media collection entry must be a positive integer, int given',
-            ],
-            'alt text is an object' => [
-                ['remoteId' => 'r1', 'altText' => ['en' => 'Alt']],
-                'The "altText" field of a remote media collection entry must be a string, array given',
-            ],
-            'caption is a number' => [
-                ['remoteId' => 'r1', 'caption' => 1.5],
-                'The "caption" field of a remote media collection entry must be a string, float given',
-            ],
-            'alt text override is a boolean' => [
-                ['remoteId' => 'r1', 'altTextOverride' => true],
-                'The "altTextOverride" field of a remote media collection entry must be a string, bool given',
-            ],
-            'watermark text is a list' => [
-                ['remoteId' => 'r1', 'watermarkText' => ['text']],
-                'The "watermarkText" field of a remote media collection entry must be a string, array given',
-            ],
-            'source is a list' => [
-                ['remoteId' => 'r1', 'source' => ['form']],
-                'The "source" field of a remote media collection entry must be a string, array given',
-            ],
-            'tags are a string' => [
-                ['remoteId' => 'r1', 'tags' => 'one,two'],
-                'The "tags" field of a remote media collection entry must be a list of strings, string given',
-            ],
-            'a tag is a list' => [
-                ['remoteId' => 'r1', 'tags' => ['one', ['two']]],
-                'The "tags" field of a remote media collection entry must be a list of strings, array given',
-            ],
-            'loaded values are a list' => [
-                ['remoteId' => 'r1', 'loaded' => ['alt']],
-                'The "loaded" field of a remote media collection entry must be an object, array given',
-            ],
-            'loaded alt text is a list' => [
-                ['remoteId' => 'r1', 'loaded' => ['altText' => ['alt']]],
-                'The "loaded" field of a remote media collection entry must be an object with the altText, caption and tags fields, array given',
-            ],
-            'crop settings are an object' => [
-                ['remoteId' => 'r1', 'cropSettings' => ['hero' => ['x' => 1, 'y' => 2, 'w' => 3, 'h' => 4]]],
-                'The "cropSettings" field of a remote media collection entry must be a JSON string, array given',
-            ],
-            'crop settings are an empty object' => [
-                ['remoteId' => 'r1', 'cropSettings' => new stdClass()],
-                'The "cropSettings" field of a remote media collection entry must be a JSON string, array given',
-            ],
-            'crop settings are not JSON' => [
-                ['remoteId' => 'r1', 'cropSettings' => 'hero'],
-                'The "cropSettings" field of a remote media collection entry must be a JSON string holding an object, null given',
-            ],
-            'crop coordinate is a string' => [
-                ['remoteId' => 'r1', 'cropSettings' => '{"hero":{"x":"1","y":2,"w":3,"h":4}}'],
-                'The "cropSettings" field of a remote media collection entry must be a JSON string with integer crop coordinates, string given',
-            ],
+        yield 'location ID is negative' => [
+            ['remoteId' => 'r1', 'locationId' => -6],
+            'The "locationId" field of a remote media collection entry must be a positive integer, int given',
+        ];
+
+        yield 'location ID is a negative numeric string' => [
+            ['remoteId' => 'r1', 'locationId' => '-6'],
+            'The "locationId" field of a remote media collection entry must be a positive integer, string given',
+        ];
+
+        yield 'location ID is a float' => [
+            ['remoteId' => 'r1', 'locationId' => 6.5],
+            'The "locationId" field of a remote media collection entry must be a positive integer, float given',
+        ];
+
+        yield 'location ID is a float string' => [
+            ['remoteId' => 'r1', 'locationId' => '6.0'],
+            'The "locationId" field of a remote media collection entry must be a positive integer, string given',
+        ];
+
+        yield 'location ID is a zero string' => [
+            ['remoteId' => 'r1', 'locationId' => '0'],
+            'The "locationId" field of a remote media collection entry must be a positive integer, int given',
+        ];
+
+        yield 'crop coordinate is a float' => [
+            ['remoteId' => 'r1', 'cropSettings' => '{"hero":{"x":1.5,"y":2,"w":3,"h":4}}'],
+            'The "cropSettings" field of a remote media collection entry must be a JSON string with integer crop coordinates, float given',
+        ];
+
+        yield 'crop settings are a JSON scalar' => [
+            ['remoteId' => 'r1', 'cropSettings' => '5'],
+            'The "cropSettings" field of a remote media collection entry must be a JSON string holding an object, int given',
+        ];
+
+        yield 'entry is a string' => [
+            'r1',
+            'entry must be a JSON object, string given',
+        ];
+
+        yield 'remote ID is a number' => [
+            ['remoteId' => 5],
+            'The "remoteId" field of a remote media collection entry must be a string, int given',
+        ];
+
+        yield 'location ID is a list' => [
+            ['remoteId' => 'r1', 'locationId' => ['nested']],
+            'The "locationId" field of a remote media collection entry must be a positive integer, array given',
+        ];
+
+        yield 'location ID is not numeric' => [
+            ['remoteId' => 'r1', 'locationId' => 'abc'],
+            'The "locationId" field of a remote media collection entry must be a positive integer, string given',
+        ];
+
+        yield 'location ID is zero' => [
+            ['remoteId' => 'r1', 'locationId' => 0],
+            'The "locationId" field of a remote media collection entry must be a positive integer, int given',
+        ];
+
+        yield 'alt text is an object' => [
+            ['remoteId' => 'r1', 'altText' => ['en' => 'Alt']],
+            'The "altText" field of a remote media collection entry must be a string, array given',
+        ];
+
+        yield 'caption is a number' => [
+            ['remoteId' => 'r1', 'caption' => 1.5],
+            'The "caption" field of a remote media collection entry must be a string, float given',
+        ];
+
+        yield 'alt text override is a boolean' => [
+            ['remoteId' => 'r1', 'altTextOverride' => true],
+            'The "altTextOverride" field of a remote media collection entry must be a string, bool given',
+        ];
+
+        yield 'watermark text is a list' => [
+            ['remoteId' => 'r1', 'watermarkText' => ['text']],
+            'The "watermarkText" field of a remote media collection entry must be a string, array given',
+        ];
+
+        yield 'source is a list' => [
+            ['remoteId' => 'r1', 'source' => ['form']],
+            'The "source" field of a remote media collection entry must be a string, array given',
+        ];
+
+        yield 'tags are a string' => [
+            ['remoteId' => 'r1', 'tags' => 'one,two'],
+            'The "tags" field of a remote media collection entry must be a list of strings, string given',
+        ];
+
+        yield 'a tag is a list' => [
+            ['remoteId' => 'r1', 'tags' => ['one', ['two']]],
+            'The "tags" field of a remote media collection entry must be a list of strings, array given',
+        ];
+
+        yield 'loaded values are a list' => [
+            ['remoteId' => 'r1', 'loaded' => ['alt']],
+            'The "loaded" field of a remote media collection entry must be an object, array given',
+        ];
+
+        yield 'loaded alt text is a list' => [
+            ['remoteId' => 'r1', 'loaded' => ['altText' => ['alt']]],
+            'The "loaded" field of a remote media collection entry must be an object with the altText, caption and tags fields, array given',
+        ];
+
+        yield 'crop settings are an object' => [
+            ['remoteId' => 'r1', 'cropSettings' => ['hero' => ['x' => 1, 'y' => 2, 'w' => 3, 'h' => 4]]],
+            'The "cropSettings" field of a remote media collection entry must be a JSON string, array given',
+        ];
+
+        yield 'crop settings are an empty object' => [
+            ['remoteId' => 'r1', 'cropSettings' => new stdClass()],
+            'The "cropSettings" field of a remote media collection entry must be a JSON string, array given',
+        ];
+
+        yield 'crop settings are not JSON' => [
+            ['remoteId' => 'r1', 'cropSettings' => 'hero'],
+            'The "cropSettings" field of a remote media collection entry must be a JSON string holding an object, null given',
+        ];
+
+        yield 'crop coordinate is a string' => [
+            ['remoteId' => 'r1', 'cropSettings' => '{"hero":{"x":"1","y":2,"w":3,"h":4}}'],
+            'The "cropSettings" field of a remote media collection entry must be a JSON string with integer crop coordinates, string given',
         ];
     }
 }

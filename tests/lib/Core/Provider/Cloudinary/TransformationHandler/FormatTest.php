@@ -12,8 +12,9 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(Format::class)]
 final class FormatTest extends TestCase
 {
-    protected Format $format;
+    private Format $format;
 
+    #[\Override]
     protected function setUp(): void
     {
         $this->format = new Format();

@@ -16,6 +16,7 @@ final class DateTimeTest extends TestCase
 {
     private DateTimeFactoryInterface $dateTimeFactory;
 
+    #[\Override]
     protected function setUp(): void
     {
         $this->dateTimeFactory = new DateTimeFactory();

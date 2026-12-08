@@ -12,8 +12,9 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(Fit::class)]
 final class FitTest extends TestCase
 {
-    protected Fit $fit;
+    private Fit $fit;
 
+    #[\Override]
     protected function setUp(): void
     {
         $this->fit = new Fit();
@@ -38,27 +39,27 @@ final class FitTest extends TestCase
 
     public static function dataProvider(): iterable
     {
-        return [
+        yield [
+            [],
             [
-                [],
-                [
-                    'crop' => 'fit',
-                ],
+                'crop' => 'fit',
             ],
+        ];
+
+        yield [
+            [100],
             [
-                [100],
-                [
-                    'crop' => 'fit',
-                    'width' => 100,
-                ],
+                'crop' => 'fit',
+                'width' => 100,
             ],
+        ];
+
+        yield [
+            [100, 200],
             [
-                [100, 200],
-                [
-                    'crop' => 'fit',
-                    'width' => 100,
-                    'height' => 200,
-                ],
+                'crop' => 'fit',
+                'width' => 100,
+                'height' => 200,
             ],
         ];
     }

@@ -12,8 +12,9 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(Opacity::class)]
 final class OpacityTest extends TestCase
 {
-    protected Opacity $opacity;
+    private Opacity $opacity;
 
+    #[\Override]
     protected function setUp(): void
     {
         $this->opacity = new Opacity();

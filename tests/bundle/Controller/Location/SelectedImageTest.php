@@ -23,8 +23,9 @@ final class SelectedImageTest extends TestCase
 {
     private SelectedImageController $controller;
 
-    private MockObject|ProviderInterface $providerMock;
+    private MockObject $providerMock;
 
+    #[\Override]
     protected function setUp(): void
     {
         $this->providerMock = $this->createMock(ProviderInterface::class);
@@ -87,13 +88,7 @@ final class SelectedImageTest extends TestCase
 
         $this->providerMock
             ->expects(self::any())
-            ->method('buildVariation')
-            ->will(
-                self::onConsecutiveCalls(
-                    new RemoteResourceVariation($remoteResource, 'testImageBrowseUrl'),
-                    new RemoteResourceVariation($remoteResource, 'testImagePreviewUrl'),
-                ),
-            );
+            ->method('buildVariation')->willReturnOnConsecutiveCalls(new RemoteResourceVariation($remoteResource, 'testImageBrowseUrl'), new RemoteResourceVariation($remoteResource, 'testImagePreviewUrl'));
 
         $response = $this->controller->__invoke(1);
 
@@ -131,13 +126,7 @@ final class SelectedImageTest extends TestCase
 
         $this->providerMock
             ->expects(self::any())
-            ->method('buildVideoThumbnailVariation')
-            ->will(
-                self::onConsecutiveCalls(
-                    new RemoteResourceVariation($remoteResource, 'testVideoBrowseUrl'),
-                    new RemoteResourceVariation($remoteResource, 'testVideoPreviewUrl'),
-                ),
-            );
+            ->method('buildVideoThumbnailVariation')->willReturnOnConsecutiveCalls(new RemoteResourceVariation($remoteResource, 'testVideoBrowseUrl'), new RemoteResourceVariation($remoteResource, 'testVideoPreviewUrl'));
 
         $response = $this->controller->__invoke(1);
 

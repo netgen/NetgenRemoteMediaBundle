@@ -32,12 +32,13 @@ final class ConfigurationTest extends TestCase
 
     public static function folderScopedUploadsDataProvider(): iterable
     {
-        return [
-            [CloudinaryProvider::FOLDER_MODE_FIXED, false, true],
-            [CloudinaryProvider::FOLDER_MODE_FIXED, true, true],
-            [CloudinaryProvider::FOLDER_MODE_DYNAMIC, false, false],
-            [CloudinaryProvider::FOLDER_MODE_DYNAMIC, true, true],
-        ];
+        yield [CloudinaryProvider::FOLDER_MODE_FIXED, false, true];
+
+        yield [CloudinaryProvider::FOLDER_MODE_FIXED, true, true];
+
+        yield [CloudinaryProvider::FOLDER_MODE_DYNAMIC, false, false];
+
+        yield [CloudinaryProvider::FOLDER_MODE_DYNAMIC, true, true];
     }
 
     public function testExistingResourceTranslations(): void

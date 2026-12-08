@@ -12,8 +12,9 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(Resize::class)]
 final class ResizeTest extends TestCase
 {
-    protected Resize $resize;
+    private Resize $resize;
 
+    #[\Override]
     protected function setUp(): void
     {
         $this->resize = new Resize();

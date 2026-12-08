@@ -63,6 +63,7 @@ final class RemoteMediaWidgetTest extends TestCase
      */
     private array $locations = [];
 
+    #[\Override]
     protected function setUp(): void
     {
         $this->providerMock = $this->createMock(ProviderInterface::class);
@@ -132,8 +133,8 @@ final class RemoteMediaWidgetTest extends TestCase
         ]);
 
         $html = $this->renderWidget($form);
-        $payloadInput = self::payloadInput($html);
-        $container = self::container($html);
+        $payloadInput = $this->payloadInput($html);
+        $container = $this->container($html);
 
         self::assertSame('hidden', $payloadInput->getAttribute('type'));
 
@@ -170,9 +171,9 @@ final class RemoteMediaWidgetTest extends TestCase
 
         $html = $this->renderWidget($form);
 
-        self::assertSame([6], array_column(json_decode(self::payloadInput($html, 'cover')->getAttribute('value'), true), 'locationId'));
+        self::assertSame([6], array_column(json_decode($this->payloadInput($html, 'cover')->getAttribute('value'), true), 'locationId'));
 
-        $config = json_decode(self::container($html)->getAttribute('v-init:config'), true);
+        $config = json_decode($this->container($html)->getAttribute('v-init:config'), true);
         self::assertSame(['_collection' => 'cover', 'collectionPayload' => 'cover[collectionPayload]'], $config['inputFields']);
         self::assertSame(1, $config['uploadLimit']);
         self::assertSame('form_cover', $config['locationSource']);
@@ -182,9 +183,9 @@ final class RemoteMediaWidgetTest extends TestCase
     {
         $html = $this->renderWidget($this->formFactory->createNamed('gallery', RemoteMediaType::class));
 
-        self::assertSame('[]', self::payloadInput($html)->getAttribute('value'));
+        self::assertSame('[]', $this->payloadInput($html)->getAttribute('value'));
 
-        $container = self::container($html);
+        $container = $this->container($html);
         self::assertSame(0, json_decode($container->getAttribute('v-init:config'), true)['uploadLimit']);
         self::assertSame([], json_decode($container->getAttribute('v-init:selected-image'), true)['uploadedResources']);
     }
@@ -206,11 +207,11 @@ final class RemoteMediaWidgetTest extends TestCase
 
         $html = $this->renderWidget($form);
 
-        $entries = json_decode(self::payloadInput($html)->getAttribute('value'), true);
+        $entries = json_decode($this->payloadInput($html)->getAttribute('value'), true);
         self::assertSame([6, 7], array_column($entries, 'locationId'));
         self::assertSame('Submitted watermark', $entries[0]['watermarkText']);
 
-        $resources = json_decode(self::container($html)->getAttribute('v-init:selected-image'), true)['uploadedResources'];
+        $resources = json_decode($this->container($html)->getAttribute('v-init:selected-image'), true)['uploadedResources'];
         self::assertSame([6, 7], array_column($resources, 'locationId'));
         self::assertSame('Submitted watermark', $resources[0]['watermarkText']);
         self::assertSame(['hero' => ['x' => 9, 'y' => 8, 'w' => 70, 'h' => 60]], $resources[1]['variations']);
@@ -223,7 +224,7 @@ final class RemoteMediaWidgetTest extends TestCase
     {
         $form = $this->formFactory->createNamed('gallery', RemoteMediaType::class, new ArrayCollection($this->locations));
 
-        $selectedImage = self::container($this->renderWidget($form))->getAttribute('v-init:selected-image');
+        $selectedImage = $this->container($this->renderWidget($form))->getAttribute('v-init:selected-image');
 
         self::assertStringContainsString('"variations":{"hero":{"x":1,"y":2,"w":300,"h":200}}', $selectedImage);
         self::assertStringContainsString('"variations":{}', $selectedImage);
@@ -233,7 +234,7 @@ final class RemoteMediaWidgetTest extends TestCase
 
         self::assertStringContainsString(
             '"variations":{}',
-            self::container($this->renderWidget($emptyForm))->getAttribute('v-init:selected-image'),
+            $this->container($this->renderWidget($emptyForm))->getAttribute('v-init:selected-image'),
         );
     }
 
@@ -252,7 +253,7 @@ final class RemoteMediaWidgetTest extends TestCase
 
         $form = $this->formFactory->createNamed('gallery', RemoteMediaType::class, new ArrayCollection([$location]));
 
-        $resources = json_decode(self::container($this->renderWidget($form))->getAttribute('v-init:selected-image'), true)['uploadedResources'];
+        $resources = json_decode($this->container($this->renderWidget($form))->getAttribute('v-init:selected-image'), true)['uploadedResources'];
 
         self::assertSame('upload|image|"variations":[].jpg', $resources[0]['id']);
         self::assertSame('"variations":[]', $resources[0]['name']);
@@ -288,7 +289,7 @@ final class RemoteMediaWidgetTest extends TestCase
 
         self::assertFalse($form->isValid());
 
-        $resources = json_decode(self::container($this->renderWidget($form))->getAttribute('v-init:selected-image'), true)['uploadedResources'];
+        $resources = json_decode($this->container($this->renderWidget($form))->getAttribute('v-init:selected-image'), true)['uploadedResources'];
 
         self::assertSame(['altText' => '', 'caption' => '', 'tags' => []], $resources[0]['loaded']);
         self::assertSame('', $resources[0]['alternateText']);
@@ -330,17 +331,17 @@ final class RemoteMediaWidgetTest extends TestCase
         return $this->twig->createTemplate('{{ form_widget(form) }}')->render(['form' => $form->createView()]);
     }
 
-    private static function payloadInput(string $html, string $formName = 'gallery'): DOMElement
+    private function payloadInput(string $html, string $formName = 'gallery'): DOMElement
     {
-        return self::query($html, '//input[@name="' . $formName . '[collectionPayload]"]');
+        return $this->query($html, '//input[@name="' . $formName . '[collectionPayload]"]');
     }
 
-    private static function container(string $html): DOMElement
+    private function container(string $html): DOMElement
     {
-        return self::query($html, '//div[@class="ngremotemedia-container"]');
+        return $this->query($html, '//div[@class="ngremotemedia-container"]');
     }
 
-    private static function query(string $html, string $expression): DOMElement
+    private function query(string $html, string $expression): DOMElement
     {
         $document = new DOMDocument();
         @$document->loadHTML('<?xml encoding="UTF-8"><html><body>' . $html . '</body></html>');

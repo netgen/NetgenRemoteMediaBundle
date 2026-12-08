@@ -8,15 +8,15 @@ use Cloudinary\Configuration\Configuration;
 
 final class CloudinaryConfigurationInitializer
 {
-    public const CLOUD_NAME = 'testcloud';
+    public const string CLOUD_NAME = 'testcloud';
 
-    public const API_KEY = 'apikey';
+    public const string API_KEY = 'apikey';
 
-    public const API_SECRET = 'apisecret';
+    public const string API_SECRET = 'apisecret';
 
-    public const UPLOAD_PREFIX = 'https://api.cloudinary.com';
+    public const string UPLOAD_PREFIX = 'https://api.cloudinary.com';
 
-    public const ENCRYPTION_KEY = '38128319a3a49e1d589a31a217e1a3f8';
+    public const string ENCRYPTION_KEY = '38128319a3a49e1d589a31a217e1a3f8';
 
     public static function getConfiguration(): Configuration
     {

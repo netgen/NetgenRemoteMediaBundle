@@ -108,6 +108,7 @@ final class NetgenRemoteMediaExtensionTest extends AbstractExtensionTestCase
         $this->assertContainerBuilderHasParameter('netgen_remote_media.cloudinary.use_asset_folder_as_public_id_prefix', true);
     }
 
+    #[\Override]
     protected function getContainerExtensions(): array
     {
         return [
@@ -115,6 +116,7 @@ final class NetgenRemoteMediaExtensionTest extends AbstractExtensionTestCase
         ];
     }
 
+    #[\Override]
     protected function getMinimalConfiguration(): array
     {
         return [
