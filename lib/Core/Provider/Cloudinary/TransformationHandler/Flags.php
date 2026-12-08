@@ -17,7 +17,7 @@ use function array_intersect;
  */
 final class Flags implements HandlerInterface
 {
-    private const SUPPORTED_FLAGS = [
+    private const array SUPPORTED_FLAGS = [
         'alternate',
         'animated',
         'any_format',
@@ -69,6 +69,7 @@ final class Flags implements HandlerInterface
      * Takes list of flags from the configuration
      * and removes all those that are not supported.
      */
+    #[\Override]
     public function process(array $config = []): array
     {
         $flags = array_intersect($config, self::SUPPORTED_FLAGS);

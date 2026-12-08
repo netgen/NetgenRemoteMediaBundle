@@ -11,6 +11,7 @@ final class Version030000 extends AbstractMigration
 {
     use MySqlOnly;
 
+    #[\Override]
     public function up(Schema $schema): void
     {
         $this->abortIfNotMySql();
@@ -61,6 +62,7 @@ final class Version030000 extends AbstractMigration
         );
     }
 
+    #[\Override]
     public function down(Schema $schema): void
     {
         $this->abortIfNotMySql();

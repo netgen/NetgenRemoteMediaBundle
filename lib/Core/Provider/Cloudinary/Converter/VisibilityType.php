@@ -10,42 +10,29 @@ final class VisibilityType
 {
     public function fromCloudinaryType(string $type): string
     {
-        switch ($type) {
-            case 'private':
-            case 'authenticated':
-                return RemoteResource::VISIBILITY_PROTECTED;
-
-            case 'upload':
-            default:
-                return RemoteResource::VISIBILITY_PUBLIC;
-        }
+        return match ($type) {
+            'private', 'authenticated' => RemoteResource::VISIBILITY_PROTECTED,
+            default => RemoteResource::VISIBILITY_PUBLIC,
+        };
     }
 
     public function toCloudinaryType(string $visibility): string
     {
-        switch ($visibility) {
-            case RemoteResource::VISIBILITY_PROTECTED:
-                return 'authenticated';
-
-            case RemoteResource::VISIBILITY_PUBLIC:
-            default:
-                return 'upload';
-        }
+        return match ($visibility) {
+            RemoteResource::VISIBILITY_PROTECTED => 'authenticated',
+            default => 'upload',
+        };
     }
 
     public function toCloudinaryAccessControl(string $visibility): array
     {
-        switch ($visibility) {
-            case RemoteResource::VISIBILITY_PROTECTED:
-                return [
-                    ['access_type' => 'token'],
-                ];
-
-            case RemoteResource::VISIBILITY_PUBLIC:
-            default:
-                return [
-                    ['access_type' => 'anonymous'],
-                ];
-        }
+        return match ($visibility) {
+            RemoteResource::VISIBILITY_PROTECTED => [
+                ['access_type' => 'token'],
+            ],
+            default => [
+                ['access_type' => 'anonymous'],
+            ],
+        };
     }
 }

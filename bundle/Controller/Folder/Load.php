@@ -8,18 +8,12 @@ use Netgen\RemoteMedia\API\ProviderInterface;
 use Netgen\RemoteMedia\API\Values\Folder;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
-use Symfony\Component\HttpFoundation\Response;
 
-final class Load
+final readonly class Load
 {
-    private ProviderInterface $provider;
+    public function __construct(private ProviderInterface $provider) {}
 
-    public function __construct(ProviderInterface $provider)
-    {
-        $this->provider = $provider;
-    }
-
-    public function __invoke(Request $request): Response
+    public function __invoke(Request $request): JsonResponse
     {
         $parent = $request->query->get('folder') ? Folder::fromPath($request->query->get('folder')) : null;
 

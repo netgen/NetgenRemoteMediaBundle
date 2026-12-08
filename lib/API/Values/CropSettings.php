@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Netgen\RemoteMedia\API\Values;
 
-final class CropSettings
+final readonly class CropSettings
 {
     public function __construct(
         private string $variationName,

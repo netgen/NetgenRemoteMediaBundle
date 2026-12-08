@@ -27,14 +27,15 @@ final class Version040100 extends AbstractMigration
 {
     use MySqlOnly;
 
-    private const BATCH_SIZE = 1000;
+    private const int BATCH_SIZE = 1000;
 
-    private const MAX_BATCH_BYTES = 1048576;
+    private const int MAX_BATCH_BYTES = 1048576;
 
-    private const MAX_REPORTED_ERRORS = 20;
+    private const int MAX_REPORTED_ERRORS = 20;
 
     private SerializedValueConverter $converter;
 
+    #[\Override]
     public function getDescription(): string
     {
         return 'Store folders of remote resources as paths and the other serialized values as JSON';
@@ -43,11 +44,13 @@ final class Version040100 extends AbstractMigration
     /**
      * MySQL commits the schema changes right away, so the migration can't run in a transaction.
      */
+    #[\Override]
     public function isTransactional(): bool
     {
         return false;
     }
 
+    #[\Override]
     public function up(Schema $schema): void
     {
         $this->abortIfNotMySql();
@@ -82,6 +85,7 @@ final class Version040100 extends AbstractMigration
         $this->addSql('ALTER TABLE ngrm_remote_resource_location MODIFY crop_settings JSON NOT NULL');
     }
 
+    #[\Override]
     public function down(Schema $schema): void
     {
         $this->abortIfNotMySql();
@@ -98,7 +102,7 @@ final class Version040100 extends AbstractMigration
             EOT
         );
 
-        $this->addSql('ALTER TABLE ngrm_remote_resource_location MODIFY crop_settings LONGTEXT NOT NULL COMMENT \'(DC2Type:array)\'');
+        $this->addSql("ALTER TABLE ngrm_remote_resource_location MODIFY crop_settings LONGTEXT NOT NULL COMMENT '(DC2Type:array)'");
 
         $this->queueConversion(
             'ngrm_remote_resource',

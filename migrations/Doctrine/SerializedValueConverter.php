@@ -9,6 +9,7 @@ use Netgen\RemoteMedia\API\Values\CropSettings;
 use Netgen\RemoteMedia\API\Values\Folder;
 use UnexpectedValueException;
 
+use function in_array;
 use function is_array;
 use function json_decode;
 use function json_encode;
@@ -122,7 +123,7 @@ final class SerializedValueConverter
      */
     private function unserialize(?string $value, array|false $allowedClasses): mixed
     {
-        if ($value === null || $value === '' || $value === 'N;') {
+        if (in_array($value, [null, '', 'N;'], true)) {
             return null;
         }
 
@@ -142,12 +143,12 @@ final class SerializedValueConverter
     {
         try {
             $json = json_encode($array, self::JSON_FLAGS);
-        } catch (JsonException $exception) {
-            throw new UnexpectedValueException('The value can\'t be stored as JSON: ' . $exception->getMessage() . '.', 0, $exception);
+        } catch (JsonException $jsonException) {
+            throw new UnexpectedValueException("The value can't be stored as JSON: " . $jsonException->getMessage() . '.', 0, $jsonException);
         }
 
         if ($this->decode($json) !== $array) {
-            throw new UnexpectedValueException('The value can\'t be stored as JSON without changes, it contains objects.');
+            throw new UnexpectedValueException("The value can't be stored as JSON without changes, it contains objects.");
         }
 
         return $json;
@@ -160,8 +161,8 @@ final class SerializedValueConverter
     {
         try {
             $array = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
-        } catch (JsonException $exception) {
-            throw new UnexpectedValueException('The value is not valid JSON: ' . $exception->getMessage() . '.', 0, $exception);
+        } catch (JsonException $jsonException) {
+            throw new UnexpectedValueException('The value is not valid JSON: ' . $jsonException->getMessage() . '.', 0, $jsonException);
         }
 
         if (!is_array($array)) {

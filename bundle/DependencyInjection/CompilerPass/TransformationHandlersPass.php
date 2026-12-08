@@ -14,6 +14,7 @@ final class TransformationHandlersPass implements CompilerPassInterface
     /**
      * Adds all registered transformation handlers to the registry.
      */
+    #[\Override]
     public function process(ContainerBuilder $container): void
     {
         if (!$container->hasDefinition('netgen_remote_media.handler_registry')) {

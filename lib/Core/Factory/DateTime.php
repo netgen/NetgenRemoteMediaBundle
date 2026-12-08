@@ -9,6 +9,7 @@ use Netgen\RemoteMedia\API\Factory\DateTime as DateTimeFactoryInterface;
 
 final class DateTime implements DateTimeFactoryInterface
 {
+    #[\Override]
     public function createCurrent(): DateTimeImmutable
     {
         return new DateTimeImmutable('now');

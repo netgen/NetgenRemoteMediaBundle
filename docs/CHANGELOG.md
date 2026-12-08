@@ -23,6 +23,8 @@
 * conflicts with `doctrine/common` below 3.1, which can't create Doctrine ORM 2 proxies for methods with union types
 * data transformers now declare `mixed` parameter and return types
 * `VisibilityType::toCloudinaryAccessMode()` is removed
+* the code uses PHP 8.3: the value objects (`Folder`, `CropSettings`, `RemoteResourceVariation`, `Result`, `FileStruct`, `ResourceStruct`), controllers and most services are `readonly` classes, constants of final classes are typed, protected properties of final classes are private, overriding methods have `#[\Override]`
+* `ResourceStruct::getResourceType()` and `ResourceStruct::getFilename()` return `string` instead of `?string`, the controllers return `JsonResponse` instead of `Response`
 * the `ngrm_remote_resource.folder` column stores the folder path as `TEXT`, `tags`, `metadata` and `context` of `ngrm_remote_resource` and `crop_settings` of `ngrm_remote_resource_location` are `JSON` columns, Doctrine DBAL 4 has no `array` and `object` types anymore, run the `Version040100` migration which converts the stored values, the entity getters and setters are unchanged, clear the cache pool of the bundle, see [UPGRADE.md](UPGRADE.md)
 
 ### Added
@@ -70,6 +72,8 @@
 * Norwegian translations cover the whole interface
 * the Croatian label of the root folder is `(korijenska mapa)`
 * the Cloudinary provider reads the alt text of a resource loaded from the API (eg. `loadFromRemote()`) from `alt` in the context, as it's written, it was always `null` (`alt_text` is still read for older resources)
+* the console commands are configured with `#[AsCommand]`
+* `CloudinaryApiGateway` passes its Cloudinary configuration to the SDK API clients instead of relying on the global instance
 * `AbstractProvider` calls `EntityManager::flush()` without the entity (the argument is removed in Doctrine ORM 3), on Doctrine ORM 2 storing or removing a resource or a location also flushes the other pending changes of the entity manager
 
 ### Removed

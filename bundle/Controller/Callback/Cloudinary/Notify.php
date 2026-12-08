@@ -31,24 +31,33 @@ use const PATHINFO_FILENAME;
 
 final class Notify extends AbstractController
 {
-    private const RESOURCE_UPLOAD = 'upload';
-    private const RESOURCE_DELETE = 'delete';
-    private const RESOURCE_MOVE = 'move';
-    private const RESOURCE_TAGS_CHANGED = 'resource_tags_changed';
-    private const RESOURCE_CONTEXT_CHANGED = 'resource_context_changed';
-    private const RESOURCE_RENAME = 'rename';
-    private const RESOURCE_DISPLAY_NAME_CHANGED = 'resource_display_name_changed';
-    private const FOLDER_CREATE = 'create_folder';
-    private const FOLDER_DELETE = 'delete_folder';
-    private const FOLDER_MOVE_RENAME = 'move_or_rename_asset_folder';
+    private const string RESOURCE_UPLOAD = 'upload';
+
+    private const string RESOURCE_DELETE = 'delete';
+
+    private const string RESOURCE_MOVE = 'move';
+
+    private const string RESOURCE_TAGS_CHANGED = 'resource_tags_changed';
+
+    private const string RESOURCE_CONTEXT_CHANGED = 'resource_context_changed';
+
+    private const string RESOURCE_RENAME = 'rename';
+
+    private const string RESOURCE_DISPLAY_NAME_CHANGED = 'resource_display_name_changed';
+
+    private const string FOLDER_CREATE = 'create_folder';
+
+    private const string FOLDER_DELETE = 'delete_folder';
+
+    private const string FOLDER_MOVE_RENAME = 'move_or_rename_asset_folder';
 
     public function __construct(
-        private GatewayInterface $gateway,
-        private ProviderInterface $provider,
-        private RequestVerifierInterface $signatureVerifier,
-        private EntityManagerInterface $entityManager,
-        private EventDispatcherInterface $eventDispatcher,
-        private string $folderMode,
+        private readonly GatewayInterface $gateway,
+        private readonly ProviderInterface $provider,
+        private readonly RequestVerifierInterface $signatureVerifier,
+        private readonly EntityManagerInterface $entityManager,
+        private readonly EventDispatcherInterface $eventDispatcher,
+        private readonly string $folderMode,
     ) {}
 
     public function __invoke(Request $request): Response
@@ -110,12 +119,12 @@ final class Notify extends AbstractController
         return $this->returnSuccess();
     }
 
-    private function returnUnverified(): Response
+    private function returnUnverified(): JsonResponse
     {
         return new JsonResponse('Signature did not pass data verification!', Response::HTTP_BAD_REQUEST);
     }
 
-    private function returnSuccess(): Response
+    private function returnSuccess(): JsonResponse
     {
         return new JsonResponse('Notification handled.');
     }
@@ -147,7 +156,7 @@ final class Notify extends AbstractController
                 ->setTags($requestContent['tags']);
 
             $this->provider->store($resource);
-        } catch (RemoteResourceNotFoundException $e) {
+        } catch (RemoteResourceNotFoundException) {
         }
     }
 
@@ -171,7 +180,7 @@ final class Notify extends AbstractController
             try {
                 $resource = $this->provider->loadByRemoteId($cloudinaryRemoteId->getRemoteId());
                 $this->provider->remove($resource);
-            } catch (RemoteResourceNotFoundException $e) {
+            } catch (RemoteResourceNotFoundException) {
                 continue;
             }
         }
@@ -199,7 +208,7 @@ final class Notify extends AbstractController
 
             try {
                 $resource = $this->provider->loadByRemoteId($cloudinaryRemoteId->getRemoteId());
-            } catch (RemoteResourceNotFoundException $e) {
+            } catch (RemoteResourceNotFoundException) {
                 continue;
             }
 
@@ -241,7 +250,7 @@ final class Notify extends AbstractController
                         'resource_type' => CloudinaryRemoteId::fromRemoteId($resource->getRemoteId())->getResourceType(),
                     ],
                 );
-            } catch (CloudinaryNotFound $e) {
+            } catch (CloudinaryNotFound) {
                 continue;
             }
 
@@ -296,7 +305,7 @@ final class Notify extends AbstractController
                 $resource = $this->provider->loadByRemoteId(
                     $cloudinaryRemoteId->getRemoteId(),
                 );
-            } catch (RemoteResourceNotFoundException $e) {
+            } catch (RemoteResourceNotFoundException) {
                 continue;
             }
 
@@ -325,7 +334,7 @@ final class Notify extends AbstractController
                 $resource = $this->provider->loadByRemoteId(
                     $cloudinaryRemoteId->getRemoteId(),
                 );
-            } catch (RemoteResourceNotFoundException $e) {
+            } catch (RemoteResourceNotFoundException) {
                 continue;
             }
 
@@ -358,7 +367,7 @@ final class Notify extends AbstractController
 
             try {
                 $resource = $this->provider->loadByRemoteId($cloudinaryRemoteId->getRemoteId());
-            } catch (RemoteResourceNotFoundException $e) {
+            } catch (RemoteResourceNotFoundException) {
                 continue;
             }
 
@@ -374,7 +383,7 @@ final class Notify extends AbstractController
                 );
 
                 basename($apiResource['secure_url']);
-            } catch (CloudinaryNotFound $e) {
+            } catch (CloudinaryNotFound) {
                 continue;
             }
 

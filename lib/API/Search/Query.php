@@ -11,7 +11,7 @@ use function http_build_query;
 use function implode;
 use function is_array;
 
-final class Query
+final class Query implements \Stringable
 {
     /**
      * @param string[] $types
@@ -23,19 +23,20 @@ final class Query
      * @param array<string,string> $sortBy
      */
     public function __construct(
-        private ?string $query = null,
-        private array $types = [],
-        private array $folders = [],
-        private array $visibilities = [],
-        private array $tags = [],
-        private array $remoteIds = [],
-        private array $md5s = [],
-        private array $context = [],
-        private int $limit = 25,
+        private readonly ?string $query = null,
+        private readonly array $types = [],
+        private readonly array $folders = [],
+        private readonly array $visibilities = [],
+        private readonly array $tags = [],
+        private readonly array $remoteIds = [],
+        private readonly array $md5s = [],
+        private readonly array $context = [],
+        private readonly int $limit = 25,
         private ?string $nextCursor = null,
-        private array $sortBy = ['created_at' => 'desc']
+        private readonly array $sortBy = ['created_at' => 'desc']
     ) {}
 
+    #[\Override]
     public function __toString(): string
     {
         $vars = get_object_vars($this);

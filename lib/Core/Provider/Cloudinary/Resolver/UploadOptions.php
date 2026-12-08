@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Netgen\RemoteMedia\Core\Provider\Cloudinary\Resolver;
 
 use Netgen\RemoteMedia\API\Upload\ResourceStruct;
+use Netgen\RemoteMedia\API\Values\Folder;
 use Netgen\RemoteMedia\Core\Provider\Cloudinary\CloudinaryProvider;
 use Netgen\RemoteMedia\Core\Provider\Cloudinary\Converter\VisibilityType as VisibilityTypeConverter;
 
@@ -12,7 +13,7 @@ use function in_array;
 use function is_string;
 use function pathinfo;
 
-final class UploadOptions
+final readonly class UploadOptions
 {
     public function __construct(
         private VisibilityTypeConverter $visibilityTypeConverter,
@@ -26,7 +27,7 @@ final class UploadOptions
     {
         $filenameOverride = $resourceStruct->getFilename();
 
-        if ($this->appendExtension === true) {
+        if ($this->appendExtension) {
             $pathInfo = pathinfo($resourceStruct->getFilename());
             $filenameOverride = ($pathInfo['extension'] ?? null)
                 ? $pathInfo['filename'] . '_' . $pathInfo['extension'] . '.' . $pathInfo['extension']
@@ -47,15 +48,15 @@ final class UploadOptions
             'tags' => $resourceStruct->getTags(),
         ];
 
-        if ($resourceStruct->getFolder() && $this->folderMode === CloudinaryProvider::FOLDER_MODE_DYNAMIC) {
+        if ($resourceStruct->getFolder() instanceof Folder && $this->folderMode === CloudinaryProvider::FOLDER_MODE_DYNAMIC) {
             $options['asset_folder'] = $resourceStruct->getFolder()->getPath();
 
-            if ($this->useAssetFolderAsPublicIdPrefix === true) {
+            if ($this->useAssetFolderAsPublicIdPrefix) {
                 $options['use_asset_folder_as_public_id_prefix'] = true;
             }
         }
 
-        if ($resourceStruct->getFolder() && $this->folderMode === CloudinaryProvider::FOLDER_MODE_FIXED) {
+        if ($resourceStruct->getFolder() instanceof Folder && $this->folderMode === CloudinaryProvider::FOLDER_MODE_FIXED) {
             $options['folder'] = $resourceStruct->getFolder()->getPath();
         }
 

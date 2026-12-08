@@ -31,7 +31,7 @@ use function is_readable;
 use function is_string;
 use function mb_strlen;
 use function preg_match;
-use function strpos;
+use function str_starts_with;
 use function strrpos;
 use function strtolower;
 use function substr;
@@ -53,33 +53,27 @@ final class Upload extends AbstractController
      *
      * The upload panel checks the same limit before it sends a file.
      */
-    public const MAX_PATH_LENGTH = 240;
-
-    private FileHashFactoryInterface $fileHashFactory;
-
-    private TranslatorInterface $translator;
+    public const int MAX_PATH_LENGTH = 240;
 
     /**
      * Whether the folder of an upload is part of its public ID. In the dynamic
      * folder mode it is only the asset folder, unless it's used as the prefix.
      */
-    private bool $folderInPublicId;
+    private readonly bool $folderInPublicId;
 
     public function __construct(
         ProviderInterface $provider,
-        FileHashFactoryInterface $fileHashFactory,
-        TranslatorInterface $translator,
+        private readonly FileHashFactoryInterface $fileHashFactory,
+        private readonly TranslatorInterface $translator,
         string $folderMode = CloudinaryProvider::FOLDER_MODE_FIXED,
         bool $useAssetFolderAsPublicIdPrefix = false,
     ) {
         parent::__construct($provider);
-
-        $this->fileHashFactory = $fileHashFactory;
-        $this->translator = $translator;
         $this->folderInPublicId = $folderMode === CloudinaryProvider::FOLDER_MODE_FIXED || $useAssetFolderAsPublicIdPrefix;
     }
 
-    public function __invoke(Request $request): Response
+    #[\Override]
+    public function __invoke(Request $request): JsonResponse
     {
         if (!$request->files->has('file')) {
             return $this->createErrorResponse(
@@ -167,8 +161,8 @@ final class Upload extends AbstractController
         try {
             $resource = $this->provider->upload($resourceStruct);
             $httpCode = 200;
-        } catch (RemoteResourceExistsException $e) {
-            $resource = $e->getRemoteResource();
+        } catch (RemoteResourceExistsException $remoteResourceExistsException) {
+            $resource = $remoteResourceExistsException->getRemoteResource();
             $httpCode = $resource->getMd5() === $md5 ? 200 : 409;
         }
 
@@ -215,7 +209,7 @@ final class Upload extends AbstractController
 
         fclose($fp);
 
-        if (strpos($content, '%PDF-') !== 0) {
+        if (!str_starts_with($content, '%PDF-')) {
             return false;
         }
 

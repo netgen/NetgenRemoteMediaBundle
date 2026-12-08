@@ -24,17 +24,25 @@ use function implode;
 use function str_replace;
 use function trim;
 
-final class Psr6CachedGateway implements CacheableGatewayInterface
+final readonly class Psr6CachedGateway implements CacheableGatewayInterface
 {
-    public const PROJECT_KEY = 'ngremotemedia';
-    public const PROVIDER_KEY = 'cloudinary';
-    public const SEARCH = 'search';
-    public const SEARCH_COUNT = 'search_count';
-    public const FOLDER_LIST = 'folder_list';
-    public const TAG_LIST = 'tag_list';
-    public const COUNT = 'resources_count';
-    public const FOLDER_COUNT = 'folder_count';
-    public const RESOURCE_ID = 'resource';
+    public const string PROJECT_KEY = 'ngremotemedia';
+
+    public const string PROVIDER_KEY = 'cloudinary';
+
+    public const string SEARCH = 'search';
+
+    public const string SEARCH_COUNT = 'search_count';
+
+    public const string FOLDER_LIST = 'folder_list';
+
+    public const string TAG_LIST = 'tag_list';
+
+    public const string COUNT = 'resources_count';
+
+    public const string FOLDER_COUNT = 'folder_count';
+
+    public const string RESOURCE_ID = 'resource';
 
     public function __construct(
         private GatewayInterface $gateway,
@@ -43,16 +51,19 @@ final class Psr6CachedGateway implements CacheableGatewayInterface
         private int $ttl = 7200,
     ) {}
 
+    #[\Override]
     public function usage(): StatusData
     {
         return $this->gateway->usage();
     }
 
+    #[\Override]
     public function isEncryptionEnabled(): bool
     {
         return $this->gateway->isEncryptionEnabled();
     }
 
+    #[\Override]
     public function countResources(): int
     {
         $cacheKey = $this->washKey(
@@ -78,6 +89,7 @@ final class Psr6CachedGateway implements CacheableGatewayInterface
         return $count;
     }
 
+    #[\Override]
     public function countResourcesInFolder(string $folder): int
     {
         $cacheKey = $this->washKey(
@@ -103,6 +115,7 @@ final class Psr6CachedGateway implements CacheableGatewayInterface
         return $count;
     }
 
+    #[\Override]
     public function listFolders(): array
     {
         $cacheKey = $this->washKey(
@@ -128,6 +141,7 @@ final class Psr6CachedGateway implements CacheableGatewayInterface
         return $list;
     }
 
+    #[\Override]
     public function listSubFolders(string $parentFolder): array
     {
         $cacheKey = $this->washKey(
@@ -153,12 +167,14 @@ final class Psr6CachedGateway implements CacheableGatewayInterface
         return $list;
     }
 
+    #[\Override]
     public function createFolder(string $path): void
     {
         $this->gateway->createFolder($path);
         $this->invalidateFoldersCache();
     }
 
+    #[\Override]
     public function get(CloudinaryRemoteId $remoteId): RemoteResource
     {
         $cacheKey = $this->washKey(
@@ -195,6 +211,7 @@ final class Psr6CachedGateway implements CacheableGatewayInterface
         return $resource;
     }
 
+    #[\Override]
     public function upload(string $fileUri, array $options): RemoteResource
     {
         $uploadResult = $this->gateway->upload($fileUri, $options);
@@ -207,6 +224,7 @@ final class Psr6CachedGateway implements CacheableGatewayInterface
         return $uploadResult;
     }
 
+    #[\Override]
     public function update(CloudinaryRemoteId $remoteId, array $options): void
     {
         $this->gateway->update($remoteId, $options);
@@ -216,6 +234,7 @@ final class Psr6CachedGateway implements CacheableGatewayInterface
         $this->invalidateTagsCache();
     }
 
+    #[\Override]
     public function rename(CloudinaryRemoteId $fromRemoteId, CloudinaryRemoteId $toRemoteId): void
     {
         $this->gateway->rename($fromRemoteId, $toRemoteId);
@@ -224,6 +243,7 @@ final class Psr6CachedGateway implements CacheableGatewayInterface
         $this->invalidateResourceListCache();
     }
 
+    #[\Override]
     public function removeAllTagsFromResource(CloudinaryRemoteId $remoteId): void
     {
         $this->gateway->removeAllTagsFromResource($remoteId);
@@ -233,6 +253,7 @@ final class Psr6CachedGateway implements CacheableGatewayInterface
         $this->invalidateTagsCache();
     }
 
+    #[\Override]
     public function delete(CloudinaryRemoteId $remoteId): void
     {
         $this->gateway->delete($remoteId);
@@ -241,16 +262,19 @@ final class Psr6CachedGateway implements CacheableGatewayInterface
         $this->invalidateResourceListCache();
     }
 
+    #[\Override]
     public function getAuthenticatedUrl(CloudinaryRemoteId $remoteId, AuthToken $token): string
     {
         return $this->gateway->getAuthenticatedUrl($remoteId, $token);
     }
 
+    #[\Override]
     public function getVariationUrl(CloudinaryRemoteId $remoteId, array $transformations, ?AuthToken $token = null): string
     {
         return $this->gateway->getVariationUrl($remoteId, $transformations, $token);
     }
 
+    #[\Override]
     public function search(Query $query): Result
     {
         $cacheKey = $this->washKey(
@@ -277,6 +301,7 @@ final class Psr6CachedGateway implements CacheableGatewayInterface
         return $result;
     }
 
+    #[\Override]
     public function searchCount(Query $query): int
     {
         $cacheKey = $this->washKey(
@@ -305,6 +330,7 @@ final class Psr6CachedGateway implements CacheableGatewayInterface
         return $result;
     }
 
+    #[\Override]
     public function listTags(): array
     {
         $cacheKey = $this->washKey(
@@ -330,26 +356,31 @@ final class Psr6CachedGateway implements CacheableGatewayInterface
         return $list;
     }
 
+    #[\Override]
     public function getVideoThumbnail(CloudinaryRemoteId $remoteId, array $options = [], ?AuthToken $token = null): string
     {
         return $this->gateway->getVideoThumbnail($remoteId, $options, $token);
     }
 
+    #[\Override]
     public function getImageTag(CloudinaryRemoteId $remoteId, array $options = [], ?AuthToken $token = null): string
     {
         return $this->gateway->getImageTag($remoteId, $options, $token);
     }
 
+    #[\Override]
     public function getVideoTag(CloudinaryRemoteId $remoteId, array $options = [], ?AuthToken $token = null): string
     {
         return $this->gateway->getVideoTag($remoteId, $options, $token);
     }
 
+    #[\Override]
     public function getDownloadLink(CloudinaryRemoteId $remoteId, array $options = [], ?AuthToken $token = null): string
     {
         return $this->gateway->getDownloadLink($remoteId, $options, $token);
     }
 
+    #[\Override]
     public function invalidateResourceListCache(): void
     {
         if (!$this->isCacheTaggable()) {
@@ -372,6 +403,7 @@ final class Psr6CachedGateway implements CacheableGatewayInterface
         $this->cache->invalidateTags($tags);
     }
 
+    #[\Override]
     public function invalidateResourceCache(CloudinaryRemoteId $remoteId): void
     {
         if (!$this->isCacheTaggable()) {
@@ -389,6 +421,7 @@ final class Psr6CachedGateway implements CacheableGatewayInterface
         $this->cache->invalidateTags($tags);
     }
 
+    #[\Override]
     public function invalidateFoldersCache(): void
     {
         if (!$this->isCacheTaggable()) {
@@ -409,6 +442,7 @@ final class Psr6CachedGateway implements CacheableGatewayInterface
         $this->cache->invalidateTags($tags);
     }
 
+    #[\Override]
     public function invalidateTagsCache(): void
     {
         if (!$this->isCacheTaggable()) {
@@ -458,7 +492,7 @@ final class Psr6CachedGateway implements CacheableGatewayInterface
             self::PROJECT_KEY . '-' . self::PROVIDER_KEY . '-' . self::RESOURCE_ID . '-' . $type . '-' . $resourceType . '-' . $resourceId,
         ];
 
-        array_walk($tags, function (&$tag): void {
+        array_walk($tags, function (string &$tag): void {
             $tag = $this->washKey($tag);
         });
 

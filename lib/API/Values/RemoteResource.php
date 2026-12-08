@@ -17,12 +17,17 @@ class RemoteResource
     use TimestampableTrait;
 
     public const TYPE_IMAGE = 'image';
+
     public const TYPE_VIDEO = 'video';
+
     public const TYPE_AUDIO = 'audio';
+
     public const TYPE_DOCUMENT = 'document';
+
     public const TYPE_OTHER = 'other';
 
     public const VISIBILITY_PUBLIC = 'public';
+
     public const VISIBILITY_PROTECTED = 'protected';
 
     public const SUPPORTED_TYPES = [

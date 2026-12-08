@@ -6,7 +6,7 @@ namespace Netgen\RemoteMedia\Core\Provider\Cloudinary\Factory;
 
 use Cloudinary\Configuration\Configuration;
 
-final class CloudinaryConfiguration
+final readonly class CloudinaryConfiguration
 {
     public function __construct(
         private string $cloudName,

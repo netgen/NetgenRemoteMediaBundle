@@ -11,6 +11,7 @@ final class Version030100 extends AbstractMigration
 {
     use MySqlOnly;
 
+    #[\Override]
     public function up(Schema $schema): void
     {
         $this->abortIfNotMySql();
@@ -25,6 +26,7 @@ final class Version030100 extends AbstractMigration
     /**
      * Drops the overrides stored in the columns.
      */
+    #[\Override]
     public function down(Schema $schema): void
     {
         $this->abortIfNotMySql();

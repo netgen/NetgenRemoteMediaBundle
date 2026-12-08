@@ -123,7 +123,7 @@ class RemoteResourceLocation
      */
     public function setAltTextOverride(?string $altTextOverride): self
     {
-        $this->altTextOverride = self::normalizeOverride($altTextOverride);
+        $this->altTextOverride = $this->normalizeOverride($altTextOverride);
 
         return $this;
     }
@@ -141,7 +141,7 @@ class RemoteResourceLocation
      */
     public function setCaptionOverride(?string $captionOverride): self
     {
-        $this->captionOverride = self::normalizeOverride($captionOverride);
+        $this->captionOverride = $this->normalizeOverride($captionOverride);
 
         return $this;
     }
@@ -191,7 +191,7 @@ class RemoteResourceLocation
         return $this;
     }
 
-    private static function normalizeOverride(?string $value): ?string
+    private function normalizeOverride(?string $value): ?string
     {
         return $value === null || trim($value) === '' ? null : $value;
     }

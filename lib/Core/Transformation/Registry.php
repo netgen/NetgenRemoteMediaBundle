@@ -13,9 +13,7 @@ final class Registry
 
     public function addHandler(string $provider, string $identifier, HandlerInterface $transformationHandler): void
     {
-        if (!isset($this->transformationHandlers[$provider][$identifier])) {
-            $this->transformationHandlers[$provider][$identifier] = $transformationHandler;
-        }
+        $this->transformationHandlers[$provider][$identifier] ??= $transformationHandler;
     }
 
     public function getHandler(string $identifier, string $provider): HandlerInterface

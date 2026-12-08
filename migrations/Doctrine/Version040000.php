@@ -11,6 +11,7 @@ final class Version040000 extends AbstractMigration
 {
     use MySqlOnly;
 
+    #[\Override]
     public function up(Schema $schema): void
     {
         $this->abortIfNotMySql();
@@ -25,6 +26,7 @@ final class Version040000 extends AbstractMigration
     /**
      * Drops the order of the locations stored in the column.
      */
+    #[\Override]
     public function down(Schema $schema): void
     {
         $this->abortIfNotMySql();

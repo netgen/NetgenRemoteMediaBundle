@@ -6,7 +6,7 @@ namespace Netgen\RemoteMedia\API\Search;
 
 use Netgen\RemoteMedia\API\Values\RemoteResource;
 
-final class Result
+final readonly class Result
 {
     /**
      * @param RemoteResource[] $resources

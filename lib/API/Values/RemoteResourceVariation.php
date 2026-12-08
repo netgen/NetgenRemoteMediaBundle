@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Netgen\RemoteMedia\API\Values;
 
-final class RemoteResourceVariation
+final readonly class RemoteResourceVariation
 {
     public function __construct(
         private RemoteResource $resource,

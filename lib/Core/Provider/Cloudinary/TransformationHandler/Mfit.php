@@ -23,6 +23,7 @@ final class Mfit implements HandlerInterface
      * Takes options from the configuration and returns
      * properly configured array of options.
      */
+    #[\Override]
     public function process(array $config = []): array
     {
         $options = ['crop' => 'mfit'];

@@ -16,7 +16,7 @@ use function in_array;
  */
 final class WatermarkText implements HandlerInterface
 {
-    private const SUPPORTED_CONFIG = [
+    private const array SUPPORTED_CONFIG = [
         'text',
         'font_family',
         'font_size',
@@ -33,6 +33,7 @@ final class WatermarkText implements HandlerInterface
      * Takes options from the configuration and returns
      * properly configured array of options.
      */
+    #[\Override]
     public function process(array $config = []): array
     {
         if (!($config['text'] ?? null)) {

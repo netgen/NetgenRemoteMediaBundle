@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Netgen\Bundle\RemoteMediaBundle\Command;
 
 use Netgen\RemoteMedia\API\ProviderInterface;
+use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
@@ -12,24 +13,15 @@ use Symfony\Component\Console\Output\OutputInterface;
 use function str_replace;
 use function ucfirst;
 
+#[AsCommand(name: 'netgen:remote_media:usage', description: 'Show API usage (rate limits etc.)')]
 final class ShowApiUsageCommand extends Command
 {
-    private ProviderInterface $provider;
-
-    public function __construct(ProviderInterface $provider)
+    public function __construct(private readonly ProviderInterface $provider)
     {
-        $this->provider = $provider;
-
-        parent::__construct(null);
+        parent::__construct();
     }
 
-    protected function configure(): void
-    {
-        $this
-            ->setName('netgen:remote_media:usage')
-            ->setDescription('Show API usage (rate limits etc.)');
-    }
-
+    #[\Override]
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         $statusData = $this->provider->status();

@@ -22,12 +22,13 @@ use const CURLINFO_HTTP_CODE;
 use const CURLOPT_HEADERFUNCTION;
 use const CURLOPT_NOBODY;
 
-final class Md5FileHash implements FileHashFactoryInterface
+final readonly class Md5FileHash implements FileHashFactoryInterface
 {
     public function __construct(
-        private readonly FileHashFactoryInterface $fileHashFactory,
+        private FileHashFactoryInterface $fileHashFactory,
     ) {}
 
+    #[\Override]
     public function createHash(string $path): string
     {
         return $this->getUsingHead($path) ?? $this->fileHashFactory->createHash($path);
@@ -42,7 +43,7 @@ final class Md5FileHash implements FileHashFactoryInterface
         curl_setopt(
             $ch,
             CURLOPT_HEADERFUNCTION,
-            static function ($curl, $header) use (&$headers) {
+            static function ($curl, $header) use (&$headers): int {
                 $len = mb_strlen($header);
                 $header = explode(':', $header, 2);
                 if (count($header) < 2) {

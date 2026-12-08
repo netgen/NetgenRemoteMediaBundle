@@ -39,9 +39,9 @@ abstract class AbstractProvider implements ProviderInterface
         private array $namedRemoteResources,
         private array $namedRemoteResourceLocations,
         protected ?LoggerInterface $logger = null,
-        private bool $shouldDeleteFromRemote = false
+        private readonly bool $shouldDeleteFromRemote = false
     ) {
-        $this->logger = $this->logger ?? new NullLogger();
+        $this->logger ??= new NullLogger();
 
         $this->resourceRepository = $entityManager->getRepository(RemoteResource::class);
         $this->locationRepository = $entityManager->getRepository(RemoteResourceLocation::class);
@@ -52,6 +52,7 @@ abstract class AbstractProvider implements ProviderInterface
      *
      * @throws NotSupportedException
      */
+    #[\Override]
     public function listFolders(?Folder $parent = null): array
     {
         if (!$this->supportsFolders()) {
@@ -64,6 +65,7 @@ abstract class AbstractProvider implements ProviderInterface
     /**
      * @throws NotSupportedException
      */
+    #[\Override]
     public function createFolder(string $name, ?Folder $parent = null): Folder
     {
         if (!$this->supportsFolders()) {
@@ -76,6 +78,7 @@ abstract class AbstractProvider implements ProviderInterface
     /**
      * @throws NotSupportedException
      */
+    #[\Override]
     public function countInFolder(Folder $folder): int
     {
         if (!$this->supportsFolders()) {
@@ -90,6 +93,7 @@ abstract class AbstractProvider implements ProviderInterface
      *
      * @throws NotSupportedException
      */
+    #[\Override]
     public function listTags(): array
     {
         if (!$this->supportsTags()) {
@@ -102,6 +106,7 @@ abstract class AbstractProvider implements ProviderInterface
     /**
      * @throws RemoteResourceNotFoundException
      */
+    #[\Override]
     public function load(int $id): RemoteResource
     {
         $remoteResource = $this->resourceRepository->find($id);
@@ -116,6 +121,7 @@ abstract class AbstractProvider implements ProviderInterface
     /**
      * @throws RemoteResourceNotFoundException
      */
+    #[\Override]
     public function loadByRemoteId(string $remoteId): RemoteResource
     {
         $remoteResource = $this->resourceRepository->findOneBy(['remoteId' => $remoteId]);
@@ -127,6 +133,7 @@ abstract class AbstractProvider implements ProviderInterface
         throw new RemoteResourceNotFoundException($remoteId);
     }
 
+    #[\Override]
     public function store(RemoteResource $resource): RemoteResource
     {
         if ($resource->getId()) {
@@ -156,6 +163,7 @@ abstract class AbstractProvider implements ProviderInterface
         return $existingResource;
     }
 
+    #[\Override]
     public function move(RemoteResource $resource, ?Folder $destinationFolder): RemoteResource
     {
         $newResource = $this->moveOnRemote($resource, $destinationFolder);
@@ -170,12 +178,13 @@ abstract class AbstractProvider implements ProviderInterface
             $this->store($existingResource);
 
             return $existingResource;
-        } catch (RemoteResourceNotFoundException $e) {
+        } catch (RemoteResourceNotFoundException) {
         }
 
         return $newResource;
     }
 
+    #[\Override]
     public function remove(RemoteResource $resource): void
     {
         $this->entityManager->remove($resource);
@@ -189,6 +198,7 @@ abstract class AbstractProvider implements ProviderInterface
     /**
      * @throws RemoteResourceLocationNotFoundException
      */
+    #[\Override]
     public function loadLocation(int $id): RemoteResourceLocation
     {
         $remoteResourceLocation = $this->locationRepository->find($id);
@@ -200,6 +210,7 @@ abstract class AbstractProvider implements ProviderInterface
         throw new RemoteResourceLocationNotFoundException($id);
     }
 
+    #[\Override]
     public function storeLocation(RemoteResourceLocation $location): RemoteResourceLocation
     {
         $this->entityManager->persist($location);
@@ -208,12 +219,14 @@ abstract class AbstractProvider implements ProviderInterface
         return $location;
     }
 
+    #[\Override]
     public function removeLocation(RemoteResourceLocation $resourceLocation): void
     {
         $this->entityManager->remove($resourceLocation);
         $this->entityManager->flush();
     }
 
+    #[\Override]
     public function loadNamedRemoteResource(string $name): RemoteResource
     {
         if (($this->namedRemoteResources[$name] ?? null) === null) {
@@ -224,7 +237,7 @@ abstract class AbstractProvider implements ProviderInterface
 
         try {
             return $this->loadByRemoteId($remoteId);
-        } catch (RemoteResourceNotFoundException $exception) {
+        } catch (RemoteResourceNotFoundException) {
             $resource = $this->loadFromRemote($remoteId);
 
             $this->store($resource);
@@ -233,6 +246,7 @@ abstract class AbstractProvider implements ProviderInterface
         }
     }
 
+    #[\Override]
     public function loadNamedRemoteResourceLocation(string $name): RemoteResourceLocation
     {
         if (($this->namedRemoteResourceLocations[$name] ?? null) === null) {
@@ -259,14 +273,14 @@ abstract class AbstractProvider implements ProviderInterface
             }
 
             return $location;
-        } catch (RemoteResourceLocationNotFoundException $e) {
+        } catch (RemoteResourceLocationNotFoundException) {
         }
 
         $remoteId = $this->namedRemoteResourceLocations[$name]['resource_remote_id'];
 
         try {
             $resource = $this->loadByRemoteId($remoteId);
-        } catch (RemoteResourceNotFoundException $exception) {
+        } catch (RemoteResourceNotFoundException) {
             $resource = $this->loadFromRemote($remoteId);
 
             $this->store($resource);
@@ -284,6 +298,7 @@ abstract class AbstractProvider implements ProviderInterface
         return $location;
     }
 
+    #[\Override]
     public function upload(ResourceStruct $resourceStruct): RemoteResource
     {
         $remoteResource = $this->internalUpload($resourceStruct);
@@ -291,6 +306,7 @@ abstract class AbstractProvider implements ProviderInterface
         return $this->store($remoteResource);
     }
 
+    #[\Override]
     public function buildVariation(RemoteResourceLocation $location, string $variationGroup, string $variationName): RemoteResourceVariation
     {
         $transformations = $this->variationResolver->processConfiguredVariation(
@@ -303,16 +319,19 @@ abstract class AbstractProvider implements ProviderInterface
         return $this->internalBuildVariation($location->getRemoteResource(), $transformations);
     }
 
+    #[\Override]
     public function buildRawVariation(RemoteResource $resource, array $transformations): RemoteResourceVariation
     {
         return $this->internalBuildVariation($resource, $transformations);
     }
 
+    #[\Override]
     public function buildVideoThumbnail(RemoteResource $resource, ?int $startOffset = null): RemoteResourceVariation
     {
         return $this->internalBuildVideoThumbnail($resource, [], $startOffset);
     }
 
+    #[\Override]
     public function buildVideoThumbnailVariation(
         RemoteResourceLocation $location,
         string $variationGroup,
@@ -329,16 +348,19 @@ abstract class AbstractProvider implements ProviderInterface
         return $this->internalBuildVideoThumbnail($location->getRemoteResource(), $transformations, $startOffset);
     }
 
+    #[\Override]
     public function buildVideoThumbnailRawVariation(RemoteResource $resource, array $transformations = [], ?int $startOffset = null): RemoteResourceVariation
     {
         return $this->internalBuildVideoThumbnail($resource, $transformations, $startOffset);
     }
 
+    #[\Override]
     public function generateHtmlTag(RemoteResource $resource, array $htmlAttributes = [], bool $forceVideo = false, bool $useThumbnail = false): string
     {
         return $this->generateRawVariationHtmlTag($resource, [], $htmlAttributes, $forceVideo, $useThumbnail);
     }
 
+    #[\Override]
     public function generateLocationHtmlTag(RemoteResourceLocation $location, array $htmlAttributes = [], bool $forceVideo = false, bool $useThumbnail = false): string
     {
         return $this->generateRawVariationHtmlTag(
@@ -350,6 +372,7 @@ abstract class AbstractProvider implements ProviderInterface
         );
     }
 
+    #[\Override]
     public function generateVariationHtmlTag(
         RemoteResourceLocation $location,
         string $variationGroup,
@@ -374,6 +397,7 @@ abstract class AbstractProvider implements ProviderInterface
         );
     }
 
+    #[\Override]
     public function generateRawVariationHtmlTag(
         RemoteResource $resource,
         array $transformations = [],

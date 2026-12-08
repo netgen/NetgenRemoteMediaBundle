@@ -50,15 +50,15 @@ final class CloudinaryApiGateway implements GatewayInterface
     private SearchApi $searchApi;
 
     public function __construct(
-        private Configuration $configuration,
-        private RemoteResourceFactoryInterface $remoteResourceFactory,
-        private SearchResultFactoryInterface $searchResultFactory,
-        private SearchExpressionResolver $searchExpressionResolver,
-        private AuthTokenResolver $authTokenResolver
+        Configuration $configuration,
+        private readonly RemoteResourceFactoryInterface $remoteResourceFactory,
+        private readonly SearchResultFactoryInterface $searchResultFactory,
+        private readonly SearchExpressionResolver $searchExpressionResolver,
+        private readonly AuthTokenResolver $authTokenResolver
     ) {
-        $this->adminApi = new AdminApi();
-        $this->uploadApi = new UploadApi();
-        $this->searchApi = new SearchApi();
+        $this->adminApi = new AdminApi($configuration);
+        $this->uploadApi = new UploadApi($configuration);
+        $this->searchApi = new SearchApi($configuration);
     }
 
     public function setServices(
@@ -71,6 +71,7 @@ final class CloudinaryApiGateway implements GatewayInterface
         $this->searchApi = $searchApi;
     }
 
+    #[\Override]
     public function usage(): StatusData
     {
         $usage = $this->adminApi->usage();
@@ -95,11 +96,13 @@ final class CloudinaryApiGateway implements GatewayInterface
         ]);
     }
 
+    #[\Override]
     public function isEncryptionEnabled(): bool
     {
         return $this->authTokenResolver->hasEncryptionKey();
     }
 
+    #[\Override]
     public function countResources(): int
     {
         $usage = $this->adminApi->usage();
@@ -107,6 +110,7 @@ final class CloudinaryApiGateway implements GatewayInterface
         return (int) $usage['resources'];
     }
 
+    #[\Override]
     public function countResourcesInFolder(string $folder): int
     {
         $search = $this->searchApi
@@ -118,35 +122,39 @@ final class CloudinaryApiGateway implements GatewayInterface
         return (int) $response['total_count'];
     }
 
+    #[\Override]
     public function listFolders(): array
     {
         return array_map(
-            static fn ($value) => $value['path'],
+            static fn (array $value) => $value['path'],
             $this->adminApi
                 ->rootFolders()
                 ->getArrayCopy()['folders'],
         );
     }
 
+    #[\Override]
     public function listSubFolders(string $parentFolder): array
     {
         try {
             return array_map(
-                static fn ($value) => $value['path'],
+                static fn (array $value) => $value['path'],
                 $this->adminApi
                     ->subFolders($parentFolder)
                     ->getArrayCopy()['folders'],
             );
-        } catch (CloudinaryNotFound $e) {
+        } catch (CloudinaryNotFound) {
             throw new FolderNotFoundException(Folder::fromPath($parentFolder));
         }
     }
 
+    #[\Override]
     public function createFolder(string $path): void
     {
         $this->adminApi->createFolder($path);
     }
 
+    #[\Override]
     public function get(CloudinaryRemoteId $remoteId): RemoteResource
     {
         try {
@@ -162,11 +170,12 @@ final class CloudinaryApiGateway implements GatewayInterface
             );
 
             return $this->remoteResourceFactory->create((array) $response);
-        } catch (CloudinaryNotFound $e) {
+        } catch (CloudinaryNotFound) {
             throw new RemoteResourceNotFoundException($remoteId->getRemoteId());
         }
     }
 
+    #[\Override]
     public function upload(string $fileUri, array $options): RemoteResource
     {
         $response = $this->uploadApi->upload($fileUri, $options);
@@ -179,6 +188,7 @@ final class CloudinaryApiGateway implements GatewayInterface
         return $resource;
     }
 
+    #[\Override]
     public function update(CloudinaryRemoteId $remoteId, array $options): void
     {
         $options['type'] = $remoteId->getType();
@@ -186,11 +196,12 @@ final class CloudinaryApiGateway implements GatewayInterface
 
         try {
             $this->uploadApi->explicit($remoteId->getResourceId(), $options);
-        } catch (CloudinaryNotFound $e) {
+        } catch (CloudinaryNotFound) {
             throw new RemoteResourceNotFoundException($remoteId->getRemoteId());
         }
     }
 
+    #[\Override]
     public function rename(CloudinaryRemoteId $fromRemoteId, CloudinaryRemoteId $toRemoteId): void
     {
         $options = [
@@ -201,17 +212,18 @@ final class CloudinaryApiGateway implements GatewayInterface
 
         try {
             $this->uploadApi->rename($fromRemoteId->getResourceId(), $toRemoteId->getResourceId(), $options);
-        } catch (CloudinaryNotFound $e) {
+        } catch (CloudinaryNotFound) {
             throw new RemoteResourceNotFoundException($fromRemoteId->getRemoteId());
         } catch (CloudinaryBadRequest $e) {
             try {
                 throw new RemoteResourceExistsException($this->get($toRemoteId));
-            } catch (CloudinaryNotFound $e2) {
+            } catch (CloudinaryNotFound) {
                 throw $e;
             }
         }
     }
 
+    #[\Override]
     public function removeAllTagsFromResource(CloudinaryRemoteId $remoteId): void
     {
         $options = [
@@ -221,11 +233,12 @@ final class CloudinaryApiGateway implements GatewayInterface
 
         try {
             $this->uploadApi->removeAllTags([$remoteId->getResourceId()], $options);
-        } catch (CloudinaryNotFound $e) {
+        } catch (CloudinaryNotFound) {
             throw new RemoteResourceNotFoundException($remoteId->getRemoteId());
         }
     }
 
+    #[\Override]
     public function delete(CloudinaryRemoteId $remoteId): void
     {
         $options = [
@@ -237,6 +250,7 @@ final class CloudinaryApiGateway implements GatewayInterface
         $this->uploadApi->destroy($remoteId->getResourceId(), $options);
     }
 
+    #[\Override]
     public function getAuthenticatedUrl(CloudinaryRemoteId $remoteId, AuthToken $token): string
     {
         $options = array_merge(
@@ -251,6 +265,7 @@ final class CloudinaryApiGateway implements GatewayInterface
         return (string) Media::fromParams($remoteId->getResourceId(), $options)->toUrl();
     }
 
+    #[\Override]
     public function getVariationUrl(CloudinaryRemoteId $remoteId, array $transformations, ?AuthToken $token = null): string
     {
         $options = [
@@ -270,6 +285,7 @@ final class CloudinaryApiGateway implements GatewayInterface
         return (string) Media::fromParams($remoteId->getResourceId(), $options)->toUrl();
     }
 
+    #[\Override]
     public function search(Query $query): Result
     {
         $search = $this->searchApi
@@ -287,6 +303,7 @@ final class CloudinaryApiGateway implements GatewayInterface
         return $this->searchResultFactory->create($response);
     }
 
+    #[\Override]
     public function searchCount(Query $query): int
     {
         $search = $this->searchApi
@@ -298,6 +315,7 @@ final class CloudinaryApiGateway implements GatewayInterface
         return $response['total_count'] ?? 0;
     }
 
+    #[\Override]
     public function listTags(): array
     {
         $options = [
@@ -318,6 +336,7 @@ final class CloudinaryApiGateway implements GatewayInterface
         return $tags;
     }
 
+    #[\Override]
     public function getVideoThumbnail(CloudinaryRemoteId $remoteId, array $options = [], ?AuthToken $token = null): string
     {
         $options['type'] = $remoteId->getType();
@@ -340,6 +359,7 @@ final class CloudinaryApiGateway implements GatewayInterface
         return (string) Image::fromParams($remoteId->getResourceId(), $options)->toUrl();
     }
 
+    #[\Override]
     public function getImageTag(CloudinaryRemoteId $remoteId, array $options = [], ?AuthToken $token = null): string
     {
         $options['type'] = $remoteId->getType();
@@ -356,6 +376,7 @@ final class CloudinaryApiGateway implements GatewayInterface
         return ImageTag::fromParams($remoteId->getResourceId(), $options)->toTag();
     }
 
+    #[\Override]
     public function getVideoTag(CloudinaryRemoteId $remoteId, array $options = [], ?AuthToken $token = null): string
     {
         $options['type'] = $remoteId->getType();
@@ -372,6 +393,7 @@ final class CloudinaryApiGateway implements GatewayInterface
         return VideoTag::fromParams($remoteId->getResourceId(), $options)->toTag();
     }
 
+    #[\Override]
     public function getDownloadLink(CloudinaryRemoteId $remoteId, array $options = [], ?AuthToken $token = null): string
     {
         $options['type'] = $remoteId->getType();

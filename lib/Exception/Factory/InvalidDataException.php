@@ -10,9 +10,7 @@ final class InvalidDataException extends Exception
 {
     public function __construct(?string $message = null)
     {
-        if ($message === null) {
-            $message = 'Invalid data has been provided to the remote resource factory.';
-        }
+        $message ??= 'Invalid data has been provided to the remote resource factory.';
 
         parent::__construct($message);
     }

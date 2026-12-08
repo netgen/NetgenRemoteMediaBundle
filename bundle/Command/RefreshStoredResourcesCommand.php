@@ -9,6 +9,7 @@ use Doctrine\Persistence\ObjectRepository;
 use Netgen\RemoteMedia\API\ProviderInterface;
 use Netgen\RemoteMedia\API\Search\Query;
 use Netgen\RemoteMedia\API\Values\RemoteResource;
+use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Helper\ProgressBar;
 use Symfony\Component\Console\Input\InputInterface;
@@ -21,9 +22,10 @@ use function count;
 
 use const PHP_EOL;
 
+#[AsCommand(name: 'netgen:remote_media:refresh', description: 'This command will refresh all stored resources in the database with newest data. WARNING: this might consume API rate limits.')]
 final class RefreshStoredResourcesCommand extends Command
 {
-    private ObjectRepository $resourceRepository;
+    private readonly ObjectRepository $resourceRepository;
 
     private ProgressBar $progressBar;
 
@@ -34,22 +36,22 @@ final class RefreshStoredResourcesCommand extends Command
 
     public function __construct(
         EntityManagerInterface $entityManager,
-        private ProviderInterface $provider,
+        private readonly ProviderInterface $provider,
     ) {
         $this->resourceRepository = $entityManager->getRepository(RemoteResource::class);
 
         parent::__construct();
     }
 
+    #[\Override]
     protected function configure(): void
     {
         $this
-            ->setName('netgen:remote_media:refresh')
-            ->setDescription('This command will refresh all stored resources in the database with newest data. WARNING: this might consume API rate limits.')
             ->addOption('batch-size', 'bs', InputOption::VALUE_OPTIONAL, 'Size of batch', 500)
             ->addOption('delete', 'd', InputOption::VALUE_NONE, 'Force deleting resources that are not found on remote.');
     }
 
+    #[\Override]
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         $this->batchSize = $input->getOption('batch-size');

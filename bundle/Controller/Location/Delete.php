@@ -7,7 +7,7 @@ namespace Netgen\Bundle\RemoteMediaBundle\Controller\Location;
 use Netgen\RemoteMedia\API\ProviderInterface;
 use Symfony\Component\HttpFoundation\Response;
 
-final class Delete
+final readonly class Delete
 {
     public function __construct(
         private ProviderInterface $provider,

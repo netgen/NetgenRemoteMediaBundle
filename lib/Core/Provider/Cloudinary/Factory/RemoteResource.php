@@ -22,7 +22,7 @@ use function pathinfo;
 
 use const PATHINFO_FILENAME;
 
-final class RemoteResource implements RemoteResourceFactoryInterface
+final readonly class RemoteResource implements RemoteResourceFactoryInterface
 {
     public function __construct(
         private ResourceTypeConverter $resourceTypeConverter,
@@ -31,6 +31,7 @@ final class RemoteResource implements RemoteResourceFactoryInterface
         private string $folderMode,
     ) {}
 
+    #[\Override]
     public function create($data): RemoteResourceValue
     {
         $this->validateData($data);
@@ -57,11 +58,9 @@ final class RemoteResource implements RemoteResourceFactoryInterface
     }
 
     /**
-     * @param mixed $data
-     *
      * @throws InvalidDataException
      */
-    private function validateData($data): void
+    private function validateData(array $data): void
     {
         if (($data['public_id'] ?? null) === null) {
             throw new InvalidDataException('Missing required "public_id" property!');

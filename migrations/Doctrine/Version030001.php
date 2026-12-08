@@ -11,6 +11,7 @@ final class Version030001 extends AbstractMigration
 {
     use MySqlOnly;
 
+    #[\Override]
     public function up(Schema $schema): void
     {
         $this->abortIfNotMySql();
@@ -31,6 +32,7 @@ final class Version030001 extends AbstractMigration
     /**
      * Fails if values longer than 255 characters exist in the narrowed columns (expected).
      */
+    #[\Override]
     public function down(Schema $schema): void
     {
         $this->abortIfNotMySql();

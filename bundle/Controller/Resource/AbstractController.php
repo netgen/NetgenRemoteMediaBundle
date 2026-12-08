@@ -6,6 +6,7 @@ namespace Netgen\Bundle\RemoteMediaBundle\Controller\Resource;
 
 use Netgen\RemoteMedia\API\ProviderInterface;
 use Netgen\RemoteMedia\API\Values\AuthToken;
+use Netgen\RemoteMedia\API\Values\Folder;
 use Netgen\RemoteMedia\API\Values\RemoteResource;
 use Netgen\RemoteMedia\API\Values\RemoteResourceLocation;
 use Symfony\Component\HttpFoundation\InputBag;
@@ -17,12 +18,7 @@ use function str_starts_with;
 
 abstract class AbstractController
 {
-    protected ProviderInterface $provider;
-
-    public function __construct(ProviderInterface $provider)
-    {
-        $this->provider = $provider;
-    }
+    public function __construct(protected ProviderInterface $provider) {}
 
     abstract public function __invoke(Request $request): Response;
 
@@ -33,7 +29,7 @@ abstract class AbstractController
     {
         return [
             'remoteId' => $resource->getRemoteId(),
-            'folder' => $resource->getFolder() ? $resource->getFolder()->getPath() : null,
+            'folder' => $resource->getFolder() instanceof Folder ? $resource->getFolder()->getPath() : null,
             'tags' => $resource->getTags(),
             'type' => $resource->getType(),
             'visibility' => $resource->getVisibility(),

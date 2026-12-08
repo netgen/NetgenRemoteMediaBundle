@@ -9,13 +9,14 @@ use function count;
 use function explode;
 use function implode;
 
-final class Folder
+final readonly class Folder implements \Stringable
 {
     public function __construct(
         private string $name,
         private ?self $parent = null
     ) {}
 
+    #[\Override]
     public function __toString(): string
     {
         return $this->getPath();

@@ -11,11 +11,11 @@ use function pathinfo;
 use const PATHINFO_BASENAME;
 use const PATHINFO_EXTENSION;
 
-final class FileStruct
+final readonly class FileStruct
 {
-    public const TYPE_LOCAL = 'local';
+    public const string TYPE_LOCAL = 'local';
 
-    public const TYPE_EXTERNAL = 'external';
+    public const string TYPE_EXTERNAL = 'external';
 
     private function __construct(
         private string $uri,

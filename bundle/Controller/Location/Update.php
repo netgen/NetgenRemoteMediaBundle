@@ -13,7 +13,7 @@ use Symfony\Component\HttpFoundation\Response;
 use function in_array;
 use function json_decode;
 
-final class Update
+final readonly class Update
 {
     public function __construct(
         private ProviderInterface $provider,
