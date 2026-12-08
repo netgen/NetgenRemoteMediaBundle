@@ -30,7 +30,7 @@ For usage documentation see [USAGE.md](docs/USAGE.md)
 
 ## Contributing
 
-For frontend development see [FRONTEND.md](docs/frontend.md)
+For frontend development see [FRONTEND.md](docs/FRONTEND.md)
 
 ### Unit tests
 
