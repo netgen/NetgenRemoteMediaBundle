@@ -9,9 +9,11 @@ use Doctrine\Migrations\AbstractMigration;
 
 final class Version030001 extends AbstractMigration
 {
+    use MySqlOnly;
+
     public function up(Schema $schema): void
     {
-        $this->abortIf($this->connection->getDatabasePlatform()->getName() !== 'mysql', 'Migration can only be executed safely on MySQL.');
+        $this->abortIfNotMySql();
 
         $this->addSql(
             <<<'EOT'
@@ -31,7 +33,7 @@ final class Version030001 extends AbstractMigration
      */
     public function down(Schema $schema): void
     {
-        $this->abortIf($this->connection->getDatabasePlatform()->getName() !== 'mysql', 'Migration can only be executed safely on MySQL.');
+        $this->abortIfNotMySql();
 
         $this->addSql(
             <<<'EOT'

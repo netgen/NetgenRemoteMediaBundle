@@ -6,6 +6,7 @@ namespace Netgen\RemoteMedia\Tests\Migrations\Doctrine;
 
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Platforms\AbstractPlatform;
+use Doctrine\DBAL\Platforms\MySQL80Platform;
 use Doctrine\DBAL\Schema\Schema;
 use Doctrine\Migrations\Exception\AbortMigration;
 use Netgen\RemoteMedia\Migrations\Doctrine\Version040000;
@@ -25,7 +26,7 @@ final class Version040000Test extends TestCase
 {
     public function testUpAddsThePositionColumn(): void
     {
-        $migration = $this->createMigration('mysql');
+        $migration = $this->createMigration(MySQL80Platform::class);
 
         $migration->up(new Schema());
 
@@ -37,7 +38,7 @@ final class Version040000Test extends TestCase
 
     public function testDownDropsThePositionColumn(): void
     {
-        $migration = $this->createMigration('mysql');
+        $migration = $this->createMigration(MySQL80Platform::class);
 
         $migration->down(new Schema());
 
@@ -50,7 +51,7 @@ final class Version040000Test extends TestCase
     #[DataProvider('directionDataProvider')]
     public function testOtherPlatformsAreRefused(bool $up): void
     {
-        $migration = $this->createMigration('postgresql');
+        $migration = $this->createMigration(AbstractPlatform::class);
 
         $this->expectException(AbortMigration::class);
         $this->expectExceptionMessage('Migration can only be executed safely on MySQL.');
@@ -66,10 +67,14 @@ final class Version040000Test extends TestCase
         ];
     }
 
-    private function createMigration(string $platformName): Version040000
+    /**
+     * The platform classes exist in DBAL 2, 3 and 4.
+     *
+     * @param class-string<AbstractPlatform> $platformClass
+     */
+    private function createMigration(string $platformClass): Version040000
     {
-        $platform = $this->createMock(AbstractPlatform::class);
-        $platform->method('getName')->willReturn($platformName);
+        $platform = $this->createMock($platformClass);
 
         $connection = $this->createMock(Connection::class);
         $connection->method('getDatabasePlatform')->willReturn($platform);

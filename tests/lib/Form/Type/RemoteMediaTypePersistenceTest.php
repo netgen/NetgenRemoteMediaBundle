@@ -271,7 +271,7 @@ final class RemoteMediaTypePersistenceTest extends TestCase
         $configuration->setProxyNamespace('NetgenRemoteMediaTestProxies');
         $configuration->setAutoGenerateProxyClasses(true);
 
-        $entityManager = EntityManager::create(
+        $entityManager = new EntityManager(
             DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true], $configuration),
             $configuration,
         );
