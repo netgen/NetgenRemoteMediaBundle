@@ -20,6 +20,7 @@
 * supported Symfony versions are 5.4, 7.4 and 8.x (6.x is no longer supported)
 * supported Doctrine ORM versions are 2.20+ and 3.6+
 * `cloudinary/cloudinary_php` is now required in version 3.3+
+* conflicts with `doctrine/common` below 3.1, which can't create Doctrine ORM 2 proxies for methods with union types
 * data transformers now declare `mixed` parameter and return types
 * the `ngrm_remote_resource.folder` column stores the folder path as `TEXT`, `tags`, `metadata` and `context` of `ngrm_remote_resource` and `crop_settings` of `ngrm_remote_resource_location` are `JSON` columns, Doctrine DBAL 4 has no `array` and `object` types anymore, run the `Version040100` migration which converts the stored values, the entity getters and setters are unchanged, clear the cache pool of the bundle, see [UPGRADE.md](UPGRADE.md)
 
