@@ -38,15 +38,6 @@ final class VisibilityTypeTest extends TestCase
         );
     }
 
-    #[DataProvider('toCloudinaryAccessModeProvider')]
-    public function testToCloudinaryAccessMode(string $visibility, string $expectedMode): void
-    {
-        self::assertSame(
-            $expectedMode,
-            $this->converter->toCloudinaryAccessMode($visibility),
-        );
-    }
-
     #[DataProvider('toCloudinaryAccessControlProvider')]
     public function testToCloudinaryAccessControl(string $visibility, array $expectedSettings): void
     {
@@ -68,14 +59,6 @@ final class VisibilityTypeTest extends TestCase
     {
         return [
             [RemoteResource::VISIBILITY_PUBLIC, 'upload'],
-            [RemoteResource::VISIBILITY_PROTECTED, 'authenticated'],
-        ];
-    }
-
-    public static function toCloudinaryAccessModeProvider(): iterable
-    {
-        return [
-            [RemoteResource::VISIBILITY_PUBLIC, 'public'],
             [RemoteResource::VISIBILITY_PROTECTED, 'authenticated'],
         ];
     }

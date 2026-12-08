@@ -43,7 +43,6 @@ final class UploadOptions
             'context' => $this->resolveContext($resourceStruct),
             'type' => $this->visibilityTypeConverter->toCloudinaryType($resourceStruct->getVisibility()),
             'resource_type' => $resourceStruct->getResourceType(),
-            'access_mode' => $this->visibilityTypeConverter->toCloudinaryAccessMode($resourceStruct->getVisibility()),
             'access_control' => $this->visibilityTypeConverter->toCloudinaryAccessControl($resourceStruct->getVisibility()),
             'tags' => $resourceStruct->getTags(),
         ];

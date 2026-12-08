@@ -22,6 +22,7 @@
 * `cloudinary/cloudinary_php` is now required in version 3.3+
 * conflicts with `doctrine/common` below 3.1, which can't create Doctrine ORM 2 proxies for methods with union types
 * data transformers now declare `mixed` parameter and return types
+* `VisibilityType::toCloudinaryAccessMode()` is removed
 * the `ngrm_remote_resource.folder` column stores the folder path as `TEXT`, `tags`, `metadata` and `context` of `ngrm_remote_resource` and `crop_settings` of `ngrm_remote_resource_location` are `JSON` columns, Doctrine DBAL 4 has no `array` and `object` types anymore, run the `Version040100` migration which converts the stored values, the entity getters and setters are unchanged, clear the cache pool of the bundle, see [UPGRADE.md](UPGRADE.md)
 
 ### Added
@@ -78,6 +79,7 @@
 * unused `ngrm.edit.vue.*` labels (`browse.empty_folder`, `browse.empty_folder_hint`, `browse.select`, `browse.load_more`, `interactions.remove_media`, `interactions.quick_upload`, `upload.modal_title` and `upload.button.upload`)
 * the upload modal, uploads go through the upload panel
 * `symfony/proxy-manager-bridge` dependency (it was not used)
+* the `access_mode` upload parameter, Cloudinary no longer supports it, the visibility is still set with `type` and `access_control`
 
 ### Fixed
 

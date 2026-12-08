@@ -33,18 +33,6 @@ final class VisibilityType
         }
     }
 
-    public function toCloudinaryAccessMode(string $visibility): string
-    {
-        switch ($visibility) {
-            case RemoteResource::VISIBILITY_PROTECTED:
-                return 'authenticated';
-
-            case RemoteResource::VISIBILITY_PUBLIC:
-            default:
-                return 'public';
-        }
-    }
-
     public function toCloudinaryAccessControl(string $visibility): array
     {
         switch ($visibility) {
