@@ -41,7 +41,10 @@ use function array_map;
 use function is_array;
 use function json_decode;
 use function json_encode;
+use function method_exists;
 use function sys_get_temp_dir;
+
+use const PHP_VERSION_ID;
 
 /**
  * Submits the form onto an entity stored with Doctrine, then flushes and
@@ -271,6 +274,11 @@ final class RemoteMediaTypePersistenceTest extends TestCase
         $configuration->setProxyDir(sys_get_temp_dir());
         $configuration->setProxyNamespace('NetgenRemoteMediaTestProxies');
         $configuration->setAutoGenerateProxyClasses(true);
+
+        // Symfony 8 VarExporter has no LazyGhost, so ORM 3 needs the native lazy objects of PHP 8.4.
+        if (PHP_VERSION_ID >= 80400 && method_exists($configuration, 'enableNativeLazyObjects')) {
+            $configuration->enableNativeLazyObjects(true);
+        }
 
         $entityManager = new EntityManager(
             DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true], $configuration),
