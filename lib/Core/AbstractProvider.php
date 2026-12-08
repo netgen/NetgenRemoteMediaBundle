@@ -133,7 +133,7 @@ abstract class AbstractProvider implements ProviderInterface
             $resource->setUpdatedAt($this->dateTimeFactory->createCurrent());
 
             $this->entityManager->persist($resource);
-            $this->entityManager->flush($resource);
+            $this->entityManager->flush();
 
             return $resource;
         }
@@ -142,7 +142,7 @@ abstract class AbstractProvider implements ProviderInterface
 
         if (!$existingResource instanceof RemoteResource) {
             $this->entityManager->persist($resource);
-            $this->entityManager->flush($resource);
+            $this->entityManager->flush();
 
             return $resource;
         }
@@ -151,7 +151,7 @@ abstract class AbstractProvider implements ProviderInterface
         $existingResource->setUpdatedAt($this->dateTimeFactory->createCurrent());
 
         $this->entityManager->persist($existingResource);
-        $this->entityManager->flush($existingResource);
+        $this->entityManager->flush();
 
         return $existingResource;
     }
@@ -179,7 +179,7 @@ abstract class AbstractProvider implements ProviderInterface
     public function remove(RemoteResource $resource): void
     {
         $this->entityManager->remove($resource);
-        $this->entityManager->flush($resource);
+        $this->entityManager->flush();
 
         if ($this->shouldDeleteFromRemote && $this->supportsDelete()) {
             $this->deleteFromRemote($resource);
@@ -203,7 +203,7 @@ abstract class AbstractProvider implements ProviderInterface
     public function storeLocation(RemoteResourceLocation $location): RemoteResourceLocation
     {
         $this->entityManager->persist($location);
-        $this->entityManager->flush($location);
+        $this->entityManager->flush();
 
         return $location;
     }
@@ -211,7 +211,7 @@ abstract class AbstractProvider implements ProviderInterface
     public function removeLocation(RemoteResourceLocation $resourceLocation): void
     {
         $this->entityManager->remove($resourceLocation);
-        $this->entityManager->flush($resourceLocation);
+        $this->entityManager->flush();
     }
 
     public function loadNamedRemoteResource(string $name): RemoteResource

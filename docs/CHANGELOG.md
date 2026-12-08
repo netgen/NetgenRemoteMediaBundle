@@ -69,6 +69,7 @@
 * Norwegian translations cover the whole interface
 * the Croatian label of the root folder is `(korijenska mapa)`
 * the Cloudinary provider reads the alt text of a resource loaded from the API (eg. `loadFromRemote()`) from `alt` in the context, as it's written, it was always `null` (`alt_text` is still read for older resources)
+* `AbstractProvider` calls `EntityManager::flush()` without the entity (the argument is removed in Doctrine ORM 3), on Doctrine ORM 2 storing or removing a resource or a location also flushes the other pending changes of the entity manager
 
 ### Removed
 
