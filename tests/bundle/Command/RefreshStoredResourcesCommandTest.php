@@ -82,8 +82,8 @@ final class RefreshStoredResourcesCommandTest extends TestCase
                 static fn (
                     array $criteria,
                     ?array $orderBy = null,
-                    $limit = null,
-                    $offset = null
+                    ?int $limit = null,
+                    ?int $offset = null
                 ): array => match ([$criteria, $orderBy, $limit, $offset]) {
                     [[], null, 500, 0] => $resources,
                     [[], null, 500, 500] => [],
@@ -144,8 +144,8 @@ final class RefreshStoredResourcesCommandTest extends TestCase
                 static fn (
                     array $criteria,
                     ?array $orderBy = null,
-                    $limit = null,
-                    $offset = null
+                    ?int $limit = null,
+                    ?int $offset = null
                 ): array => match ([$criteria, $orderBy, $limit, $offset]) {
                     [[], null, 500, 0] => $resources,
                     [[], null, 500, 500] => [],
@@ -201,8 +201,8 @@ final class RefreshStoredResourcesCommandTest extends TestCase
                 static fn (
                     array $criteria,
                     ?array $orderBy = null,
-                    $limit = null,
-                    $offset = null
+                    ?int $limit = null,
+                    ?int $offset = null
                 ): array => match ([$criteria, $orderBy, $limit, $offset]) {
                     [[], null, 500, 0] => $resources,
                     [[], null, 500, 500] => [],
@@ -292,8 +292,8 @@ final class RefreshStoredResourcesCommandTest extends TestCase
                 static fn (
                     array $criteria,
                     ?array $orderBy = null,
-                    $limit = null,
-                    $offset = null
+                    ?int $limit = null,
+                    ?int $offset = null
                 ): array => match ([$criteria, $orderBy, $limit, $offset]) {
                     [[], null, 2, 0] => array_slice($resources, 0, 2),
                     [[], null, 2, 2] => array_slice($resources, 2, 2),

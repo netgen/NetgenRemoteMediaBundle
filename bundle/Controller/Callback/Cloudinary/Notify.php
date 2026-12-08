@@ -60,7 +60,7 @@ final class Notify extends AbstractController
         private readonly string $folderMode,
     ) {}
 
-    public function __invoke(Request $request): Response
+    public function __invoke(Request $request): JsonResponse
     {
         if (!$this->signatureVerifier->verify($request)) {
             return $this->returnUnverified();
