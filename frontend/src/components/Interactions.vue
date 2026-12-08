@@ -225,20 +225,25 @@ export default {
         return;
       }
 
+      // A CKEditor embed stores its changes right away, so its value is already stored.
+      const stored = this.config.mode === "embed";
+
       document.dispatchEvent(
         new CustomEvent(CLOUD_VALUES_EVENT, {
-          detail: { source: this, remoteId: resource.id, field, value },
+          detail: { source: this, remoteId: resource.id, field, value, stored },
         })
       );
     },
 
     // Takes over a value edited in another field. The values loaded by this field
     // (`loaded`) stay as they are, so the server sees the new value as a change here too.
+    // A value an embed already stored becomes the loaded value instead, so changing it
+    // back in the form field is still a change.
     // A CKEditor embed stores its changes right away, so it only shows a value taken
     // over: the value is stored by the field it was edited in. The field is marked in
     // `takenOver`, and the embed keeps the stored value when it saves something else.
     handleCloudValueAnnounced(event) {
-      const { source, remoteId, field, value } = event.detail;
+      const { source, remoteId, field, value, stored } = event.detail;
       if (source === this || !this.resources.some((resource) => resource.id === remoteId)) {
         return;
       }
@@ -251,8 +256,11 @@ export default {
           }
 
           const takenOver = isEmbed ? [...new Set([...resource.takenOver, field])] : resource.takenOver;
+          const loadedKey = field === "alternateText" ? "altText" : field;
+          const loaded =
+            stored && !isEmbed ? { ...resource.loaded, [loadedKey]: Array.isArray(value) ? [...value] : value } : resource.loaded;
 
-          return { ...resource, [field]: Array.isArray(value) ? [...value] : value, takenOver };
+          return { ...resource, [field]: Array.isArray(value) ? [...value] : value, takenOver, loaded };
         })
       );
 
