@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Netgen\RemoteMedia\Tests\Core\Provider\Cloudinary;
 
+use Cloudinary\Api\ApiUtils;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\EntityRepository;
 use Netgen\RemoteMedia\API\Search\Query;
@@ -495,6 +496,39 @@ final class CloudinaryProviderTest extends AbstractTestCase
             ->with(CloudinaryRemoteId::fromRemoteId($resource->getRemoteId()), $expectedOptions);
 
         $this->cloudinaryProvider->updateOnRemote($resource);
+    }
+
+    public function testUpdateOnRemoteWithoutAltTextAndCaption(): void
+    {
+        $resource = new RemoteResource(
+            remoteId: 'upload|image|media/images/image.jpg',
+            type: 'image',
+            url: 'https://cloudinary.com/test/upload/images/image.jpg',
+            md5: 'e522f43cf89aa0afd03387c37e2b6e29',
+            name: 'image.jpg',
+            originalFilename: 'image.jpg',
+            size: 95,
+            tags: ['tag1'],
+        );
+
+        // Cloudinary SDK 3 can't serialize a null context value, an empty one clears it on the remote.
+        $expectedOptions = [
+            'context' => [
+                'alt' => '',
+                'caption' => '',
+                'original_filename' => 'image.jpg',
+            ],
+            'tags' => ['tag1'],
+        ];
+
+        $this->gateway
+            ->expects(self::once())
+            ->method('update')
+            ->with(CloudinaryRemoteId::fromRemoteId($resource->getRemoteId()), self::identicalTo($expectedOptions));
+
+        $this->cloudinaryProvider->updateOnRemote($resource);
+
+        self::assertSame('alt=|caption=|original_filename=image.jpg', ApiUtils::serializeContext($expectedOptions['context']));
     }
 
     public function testUpdateOnRemoteWithEmptyTags(): void

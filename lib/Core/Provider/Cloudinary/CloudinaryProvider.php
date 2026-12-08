@@ -181,8 +181,8 @@ final class CloudinaryProvider extends AbstractProvider
             'context' => array_merge(
                 $resource->getContext(),
                 [
-                    'alt' => $resource->getAltText(),
-                    'caption' => $resource->getCaption(),
+                    'alt' => $resource->getAltText() ?? '',
+                    'caption' => $resource->getCaption() ?? '',
                     'original_filename' => (string) $resource->getOriginalFilename(),
                 ],
             ),
