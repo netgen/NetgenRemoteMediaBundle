@@ -25,6 +25,20 @@ final class CropSettings
         );
     }
 
+    /**
+     * @return array{variationName: string, x: int, y: int, width: int, height: int}
+     */
+    public function toArray(): array
+    {
+        return [
+            'variationName' => $this->variationName,
+            'x' => $this->x,
+            'y' => $this->y,
+            'width' => $this->width,
+            'height' => $this->height,
+        ];
+    }
+
     public function getVariationName(): string
     {
         return $this->variationName;

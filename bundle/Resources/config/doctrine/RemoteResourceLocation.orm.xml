@@ -14,7 +14,7 @@
         </id>
 
         <field name="source" column="source" type="string" length="255" nullable="true" />
-        <field name="cropSettings" column="crop_settings" type="array" />
+        <field name="cropSettings" column="crop_settings" type="json" />
         <field name="watermarkText" column="watermark_text" type="text" length="1000" nullable="true" />
         <field name="altTextOverride" column="alt_text_override" type="text" length="1000" nullable="true" />
         <field name="captionOverride" column="caption_override" type="text" length="1000" nullable="true" />

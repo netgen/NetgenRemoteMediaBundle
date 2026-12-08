@@ -21,6 +21,7 @@
 * supported Doctrine ORM versions are 2.20+ and 3.6+
 * `cloudinary/cloudinary_php` is now required in version 3.3+
 * data transformers now declare `mixed` parameter and return types
+* the `ngrm_remote_resource.folder` column stores the folder path as `TEXT`, `tags`, `metadata` and `context` of `ngrm_remote_resource` and `crop_settings` of `ngrm_remote_resource_location` are `JSON` columns, Doctrine DBAL 4 has no `array` and `object` types anymore, run the `Version040100` migration which converts the stored values, the entity getters and setters are unchanged, clear the cache pool of the bundle, see [UPGRADE.md](UPGRADE.md)
 
 ### Added
 
@@ -32,6 +33,8 @@
 * reordering of the field's resources by drag and drop, with buttons and in a compact view with small tiles for long galleries, the page scrolls while an item is dragged to its edge
 * `position` on `RemoteResourceLocation` (`getPosition()` and `setPosition()`), the form sets it to the index of the location in the collection, use `#[ORM\OrderBy(['position' => 'ASC'])]` to load the collection in that order
 * Doctrine migration `Version040000` which adds the `position` column to `ngrm_remote_resource_location`
+* Doctrine migration `Version040100` which converts the serialized folders to paths and the other serialized values to JSON, it runs on MySQL only and lists the values it can't convert without changing anything
+* `CropSettings::toArray()`
 * `ngrm_vue_translations()` TWIG function which returns the translated labels of the interface, the templates and the `/configuration` endpoint build the labels from the same list
 * `validators` translation domain with the `ngrm.form.upload_limit_exceeded` message (en, hr and no), it says how many resources are over the limit (`{{ excess }}`)
 * a resource can be added to a `RemoteMediaType` field only once: a `collectionPayload` entry without `locationId` is ignored if an earlier entry, or any entry with a `locationId`, has the same `remoteId`, stored locations of the same resource are kept

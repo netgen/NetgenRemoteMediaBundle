@@ -15,7 +15,7 @@ Upgrade from 3.1 to 4.0
 
 ### Database
 
-* Version 4.0 ships the `Version040000` migration. Run it with:
+* Version 4.0 ships the `Version040000` and `Version040100` migrations. Back up the `ngrm_remote_resource` and `ngrm_remote_resource_location` tables first, then run them with:
 
     ```
     php bin/console doctrine:migrations:migrate --configuration=vendor/netgen/remote-media-bundle/migrations/doctrine.yaml
@@ -25,6 +25,17 @@ Upgrade from 3.1 to 4.0
 * Run it before you generate the migration of a `OneToOne` relation (see below) with `doctrine:migrations:diff`. Otherwise the diff also adds `position`, and `Version040000` then fails with "Duplicate column name 'position'". The other way round, the `SET l.position = 0` of the example fails if `Version040000` didn't run.
 * Pass the diff the `--filter-expression` from [Upgrade from 3.0.1 to 3.0.2](#upgrade-from-301-to-302), so it doesn't drop `ngrm_migration_versions`.
 * The `down()` method drops the column together with the stored order.
+* `Version040100` changes the columns which were stored with the Doctrine `array` and `object` types. Doctrine DBAL 4 has no such types anymore. The values are converted in place:
+    * `ngrm_remote_resource.folder` becomes a `TEXT` column with the folder path (`root/child`).
+    * `ngrm_remote_resource.tags`, `metadata` and `context`, and `ngrm_remote_resource_location.crop_settings`, become `JSON` columns.
+* The getters and setters of `RemoteResource` and `RemoteResourceLocation` are unchanged, they still take and return `Folder` and `CropSettings` objects. Only code which reads the columns directly with SQL is affected.
+* `Version040100` runs on MySQL only. It reads all rows first and changes nothing if a value can't be converted, for example a folder name with a `/` or tags which contain objects. The error lists up to 20 such values with their table, column and ID. Fix them and run the migration again.
+* MySQL commits schema changes right away, so `Version040100` doesn't run in a transaction. If it fails while updating, restore the backup.
+* To see the statements first, run it with `--dry-run`. It reads the rows and changes nothing. Add `--write-sql=<file>` to write them to a file, which can be run with the `mysql` client and `--default-character-set=utf8mb4`. Without `--dry-run`, `--write-sql` also runs the migration.
+* It takes about a minute for 165,000 resources and 175,000 locations.
+* MySQL sorts the keys of JSON objects, so `getMetadata()` and `getContext()` can return the keys in a different order than before. The values are the same.
+* The `down()` method converts the values back and restores the old column types.
+* Clear the cache pool of the bundle after the upgrade (`netgen_remote_media.cache.pool`, `cache.app` by default), for example with `php bin/console cache:pool:clear cache.app`. It contains remote resources serialized with the old folder property.
 * If the Doctrine metadata cache is stored outside of the Symfony cache directory (for example in Redis), clear it after the upgrade with `php bin/console doctrine:cache:clear-metadata`.
 
 ### Code changes

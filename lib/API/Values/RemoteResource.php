@@ -39,6 +39,11 @@ class RemoteResource
     ];
 
     /**
+     * The path of the folder, it's stored as a string.
+     */
+    private ?string $folder = null;
+
+    /**
      * @param string[] $tags
      * @param array<string,mixed> $metadata
      * @param array<string,mixed> $context
@@ -54,7 +59,7 @@ class RemoteResource
         private ?string $originalFilename = null,
         private ?string $version = null,
         private string $visibility = self::VISIBILITY_PUBLIC,
-        private ?Folder $folder = null,
+        ?Folder $folder = null,
         private int $size = 0,
         private ?string $altText = null,
         private ?string $caption = null,
@@ -62,7 +67,9 @@ class RemoteResource
         private array $metadata = [],
         private array $context = [],
         private array|Collection $locations = [],
-    ) {}
+    ) {
+        $this->setFolder($folder);
+    }
 
     public function getId(): ?int
     {
@@ -143,12 +150,12 @@ class RemoteResource
 
     public function getFolder(): ?Folder
     {
-        return $this->folder;
+        return $this->folder !== null ? Folder::fromPath($this->folder) : null;
     }
 
     public function setFolder(?Folder $folder): self
     {
-        $this->folder = $folder;
+        $this->folder = $folder?->getPath();
 
         return $this;
     }
