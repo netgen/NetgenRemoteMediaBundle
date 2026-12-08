@@ -40,7 +40,6 @@ use function log;
 use function max;
 use function min;
 use function round;
-use function sprintf;
 
 final class CloudinaryApiGateway implements GatewayInterface
 {
@@ -110,10 +109,8 @@ final class CloudinaryApiGateway implements GatewayInterface
 
     public function countResourcesInFolder(string $folder): int
     {
-        $expression = sprintf('folder:%s/*', $folder);
-
         $search = $this->searchApi
-            ->expression($expression)
+            ->expression($this->searchExpressionResolver->resolveFolderWithSubfolders($folder))
             ->maxResults(0);
 
         $response = $search->execute();

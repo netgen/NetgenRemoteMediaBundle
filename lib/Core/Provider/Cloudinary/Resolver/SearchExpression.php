@@ -51,6 +51,16 @@ final class SearchExpression
         return implode(' AND ', array_filter($expressions));
     }
 
+    /**
+     * Expression which matches the resources in the folder and in its subfolders.
+     */
+    public function resolveFolderWithSubfolders(string $folder): string
+    {
+        $key = $this->folderMode === CloudinaryProvider::FOLDER_MODE_DYNAMIC ? 'asset_folder' : 'folder';
+
+        return sprintf('%s:%s/*', $key, $folder);
+    }
+
     private function resolveTypes(Query $query): ?string
     {
         if (count($query->getVisibilities()) === 0) {

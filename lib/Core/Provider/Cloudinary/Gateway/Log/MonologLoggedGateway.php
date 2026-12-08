@@ -46,7 +46,7 @@ final class MonologLoggedGateway implements GatewayInterface
 
     public function countResourcesInFolder(string $folder): int
     {
-        $this->logger->info("[API][LIMITED] countResourcesInFolder(\"{$folder}\") -> Cloudinary\\Search::execute(\"folder:{$folder}/*\")");
+        $this->logger->info("[API][LIMITED] countResourcesInFolder(\"{$folder}\") -> Cloudinary\\Search::execute()");
 
         return $this->gateway->countResourcesInFolder($folder);
     }

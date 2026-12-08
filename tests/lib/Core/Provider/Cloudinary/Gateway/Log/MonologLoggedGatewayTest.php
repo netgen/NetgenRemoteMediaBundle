@@ -118,7 +118,7 @@ final class MonologLoggedGatewayTest extends AbstractTestCase
         $this->loggerMock
             ->expects(self::once())
             ->method('info')
-            ->with("[API][LIMITED] countResourcesInFolder(\"{$folder}\") -> Cloudinary\\Search::execute(\"folder:{$folder}/*\")");
+            ->with("[API][LIMITED] countResourcesInFolder(\"{$folder}\") -> Cloudinary\\Search::execute()");
 
         self::assertSame(
             200,

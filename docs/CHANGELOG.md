@@ -85,6 +85,7 @@
 
 * API usage no longer fails when Cloudinary does not return the rate limit reset header
 * bundle configuration no longer defines default values on required nodes (invalid since Symfony 8)
+* counting the resources in a folder searches by `asset_folder` in the dynamic folder mode, it always searched by `folder`, which only the fixed folder mode has
 
 ## 3.1.0
 

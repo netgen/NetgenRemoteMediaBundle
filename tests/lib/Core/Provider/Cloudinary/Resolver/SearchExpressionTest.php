@@ -36,6 +36,19 @@ final class SearchExpressionTest extends TestCase
         );
     }
 
+    public function testResolveFolderWithSubfolders(): void
+    {
+        self::assertSame(
+            'folder:media/images/*',
+            $this->fixedFolderModeResolver->resolveFolderWithSubfolders('media/images'),
+        );
+
+        self::assertSame(
+            'asset_folder:media/images/*',
+            $this->dynamicFolderModeResolver->resolveFolderWithSubfolders('media/images'),
+        );
+    }
+
     #[DataProvider('dataProvider')]
     public function testResolve(Query $query, string $expression, string $folderMode = CloudinaryProvider::FOLDER_MODE_FIXED): void
     {

@@ -288,6 +288,49 @@ class CloudinaryApiGatewayTest extends AbstractTestCase
         );
     }
 
+    public function testCountResourcesInFolderInDynamicFolderMode(): void
+    {
+        $apiGateway = new CloudinaryApiGateway(
+            CloudinaryConfigurationInitializer::getConfiguration(),
+            $this->remoteResourceFactoryMock,
+            $this->searchResultFactoryMock,
+            new SearchExpressionResolver(
+                new ResourceTypeConverter(),
+                new VisibilityTypeConverter(),
+                CloudinaryProvider::FOLDER_MODE_DYNAMIC,
+            ),
+            new AuthTokenResolver(CloudinaryConfigurationInitializer::ENCRYPTION_KEY),
+        );
+
+        $apiGateway->setServices(
+            $this->adminApiMock,
+            $this->uploadApiMock,
+            $this->searchApiMock,
+        );
+
+        $this->searchApiMock
+            ->expects(self::once())
+            ->method('expression')
+            ->with('asset_folder:folderName/*')
+            ->willReturn($this->searchApiMock);
+
+        $this->searchApiMock
+            ->expects(self::once())
+            ->method('maxResults')
+            ->with(0)
+            ->willReturn($this->searchApiMock);
+
+        $this->searchApiMock
+            ->expects(self::once())
+            ->method('execute')
+            ->willReturn($this->getSearchResponse());
+
+        self::assertSame(
+            200,
+            $apiGateway->countResourcesInFolder('folderName'),
+        );
+    }
+
     public function testListFolders(): void
     {
         $folders = [
