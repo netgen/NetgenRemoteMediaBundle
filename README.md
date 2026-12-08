@@ -1,7 +1,6 @@
 # Netgen Remote Media Bundle
 
 [![Build Status](https://img.shields.io/github/actions/workflow/status/netgen/NetgenRemoteMediaBundle/tests.yml?branch=master&style=flat-square)](https://github.com/netgen/NetgenRemoteMediaBundle/actions/workflows/tests.yml)
-[![Code Coverage](https://img.shields.io/codecov/c/github/netgen/NetgenRemoteMediaBundle.svg?style=flat-square)](https://codecov.io/gh/netgen/NetgenRemoteMediaBundle)
 [![Downloads](https://img.shields.io/packagist/dt/netgen/remote-media-bundle.svg?style=flat-square)](https://packagist.org/packages/netgen/remote-media-bundle)
 [![Latest stable](https://img.shields.io/packagist/v/netgen/remote-media-bundle.svg?style=flat-square)](https://packagist.org/packages/netgen/remote-media-bundle)
 [![License](https://img.shields.io/github/license/netgen/NetgenRemoteMediaBundle.svg?style=flat-square)](LICENCE)
