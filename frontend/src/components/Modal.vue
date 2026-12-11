@@ -18,9 +18,29 @@
 export default {
   name: "Modal",
   props: ["title"],
+  mounted() {
+    this.keydownListener = (event) => this.handleKeydown(event);
+    document.addEventListener("keydown", this.keydownListener);
+  },
+  beforeDestroy() {
+    document.removeEventListener("keydown", this.keydownListener);
+  },
   methods: {
     close() {
       this.$emit("close");
+    },
+    // In a folder select and in the new folder input, Escape closes the menu or
+    // cancels the new folder, not the modal.
+    handleKeydown(event) {
+      if (event.key !== "Escape" && event.key !== "Esc") {
+        return;
+      }
+
+      if (event.target.closest && event.target.closest(".vue-treeselect, .create-folder-inline")) {
+        return;
+      }
+
+      this.close();
     }
   }
 };

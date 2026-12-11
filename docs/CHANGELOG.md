@@ -1,5 +1,14 @@
 # Netgen Remote Media Bundle changelog
 
+## 3.3.1
+
+### Fixed
+
+* a resource which isn't stored locally yet, picked in several `RemoteMediaType` fields of one form, is loaded from the remote once and stored once, the save no longer fails with a duplicate entry on the `ngrm_remote_resource` remote ID
+* the media modal of a CKEditor embed closes after a pick, and the modals of the next widget open in `<body>` instead of a stale target (the CKEditor plugin renders the widget again as a new instance with the same field id)
+* the modals close on Escape, except in a folder select, where Escape closes the menu
+* Enter in the media browser search no longer throws `TypeError: null is not a function`
+
 ## 3.3.0
 
 ### Added
