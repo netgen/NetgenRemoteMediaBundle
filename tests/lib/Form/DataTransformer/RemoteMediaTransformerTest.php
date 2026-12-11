@@ -202,6 +202,52 @@ class RemoteMediaTransformerTest extends AbstractTestCase
         self::assertNotSame($firstLocation?->getRemoteResource(), $secondLocation?->getRemoteResource());
     }
 
+    public function testReverseTransformLoadsFromRemoteAgainAfterResourceIsGoneFromRemote(): void
+    {
+        $data = [
+            'locationId' => null,
+            'remoteId' => 'upload|image|media/images/example.jpg',
+            'type' => 'image',
+            'altText' => 'Test alt text',
+            'caption' => null,
+            'tags' => [],
+            'cropSettings' => null,
+            'source' => null,
+            'watermarkText' => null,
+        ];
+
+        $this->providerMock
+            ->expects(self::exactly(2))
+            ->method('loadByRemoteId')
+            ->with('upload|image|media/images/example.jpg')
+            ->willThrowException(new RemoteResourceNotFoundException('upload|image|media/images/example.jpg'));
+
+        $this->providerMock
+            ->expects(self::exactly(2))
+            ->method('loadFromRemote')
+            ->with('upload|image|media/images/example.jpg')
+            ->willReturnCallback(
+                static fn (): RemoteResource => new RemoteResource(
+                    remoteId: 'upload|image|media/images/example.jpg',
+                    type: 'image',
+                    url: 'https://cloudinary.com/test/upload/image/media/images/example.jpg',
+                    md5: 'e522f43cf89aa0afd03387c37e2b6e29',
+                ),
+            );
+
+        $this->providerMock
+            ->expects(self::exactly(2))
+            ->method('updateOnRemote')
+            ->willThrowException(new RemoteResourceNotFoundException('upload|image|media/images/example.jpg'));
+
+        $this->providerMock
+            ->expects(self::exactly(2))
+            ->method('remove');
+
+        self::assertNull($this->dataTransformer->reverseTransform($data));
+        self::assertNull($this->dataTransformer->reverseTransform($data));
+    }
+
     public function testReverseTransformWithNonExistingResource(): void
     {
         $data = [
