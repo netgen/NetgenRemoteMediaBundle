@@ -12,14 +12,24 @@ use Netgen\RemoteMedia\Exception\RemoteResourceNotFoundException;
 use Netgen\RemoteMedia\Service\RemoteResourceService;
 use Symfony\Component\Form\DataTransformerInterface;
 
+use function array_key_exists;
 use function is_array;
 use function sort;
 
-final readonly class RemoteMediaTransformer implements DataTransformerInterface
+final class RemoteMediaTransformer implements DataTransformerInterface
 {
+    /**
+     * Resources loaded from the remote in this request, which aren't stored
+     * yet. Every field of a form shares this transformer, so a resource picked
+     * in two fields becomes one object, and one row when the form is saved.
+     *
+     * @var array<string, RemoteResource>
+     */
+    private array $loadedFromRemote = [];
+
     public function __construct(
-        private ProviderInterface $provider,
-        private RemoteResourceService $service,
+        private readonly ProviderInterface $provider,
+        private readonly RemoteResourceService $service,
     ) {}
 
     #[\Override]
@@ -51,16 +61,11 @@ final readonly class RemoteMediaTransformer implements DataTransformerInterface
             return null;
         }
 
-        try {
-            $remoteResource = $this->provider->loadByRemoteId((string) $value['remoteId']);
-        } catch (RemoteResourceNotFoundException) {
-            try {
-                $remoteResource = $this->provider->loadFromRemote((string) $value['remoteId']);
-            } catch (RemoteResourceNotFoundException) {
-                $this->service->logMissingResource((string) $value['remoteId']);
+        $remoteResource = $this->loadRemoteResource((string) $value['remoteId']);
+        if (!$remoteResource instanceof RemoteResource) {
+            $this->service->logMissingResource((string) $value['remoteId']);
 
-                return null;
-            }
+            return null;
         }
 
         $locationId = $value['locationId'] ?? null;
@@ -90,6 +95,29 @@ final readonly class RemoteMediaTransformer implements DataTransformerInterface
         );
 
         return $remoteResourceLocation;
+    }
+
+    public function reset(): void
+    {
+        $this->loadedFromRemote = [];
+    }
+
+    private function loadRemoteResource(string $remoteId): ?RemoteResource
+    {
+        try {
+            return $this->provider->loadByRemoteId($remoteId);
+        } catch (RemoteResourceNotFoundException) {
+        }
+
+        if (array_key_exists($remoteId, $this->loadedFromRemote)) {
+            return $this->loadedFromRemote[$remoteId];
+        }
+
+        try {
+            return $this->loadedFromRemote[$remoteId] = $this->provider->loadFromRemote($remoteId);
+        } catch (RemoteResourceNotFoundException) {
+            return null;
+        }
     }
 
     /**

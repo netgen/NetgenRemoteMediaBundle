@@ -28,6 +28,10 @@ ngrm:
             select_folder_interaction:
                 button: 'Velg mappe'
                 empty: 'Ingen mappe valgt'
+            ckeditor:
+                location_load_error: 'Remote media could not be loaded in the editor. The stored media is kept unchanged.'
+                location_create_error: 'Selected remote media could not be saved. Select it again.'
+                location_update_error: 'Changes to the remote media could not be saved. Make the change again.'
             preview:
                 alternate_text: 'Alternativ tekst'
                 alternate_text_info: 'Den alternative teksten lagres direkte på ressursen i skyen. Endrer du den her, endres den også alle andre steder der den samme ressursen brukes.'
