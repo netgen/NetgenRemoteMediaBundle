@@ -1,5 +1,12 @@
 # Netgen Remote Media Bundle changelog
 
+## 3.3.2
+
+### Fixed
+
+* the Cloudinary provider reads the alt text of a resource loaded from the API (eg. `loadFromRemote()`) from `alt` in the context, as it's written, it was always `null` (`alt_text` is still read for older resources)
+* the Croatian label of the root folder is `(korijenska mapa)`, and a typo in the existing resource upload errors
+
 ## 3.3.1
 
 ### Fixed
