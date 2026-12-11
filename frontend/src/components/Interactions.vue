@@ -50,7 +50,7 @@
                           :visibilities="visibilities" @close="handleUploadModalClose"
                           @uploaded="handleResourceUploaded"></upload-modal>
         </portal>
-        <portal-target :class="`ngrm-model-portal-${fieldId}`" :name="`ngrm-body-modal-${fieldId}`"></portal-target>
+        <portal-target ref="modalPortal" :class="`ngrm-model-portal-${fieldId}`" :name="`ngrm-body-modal-${fieldId}`"></portal-target>
     </div>
 </template>
 
@@ -280,11 +280,18 @@ export default {
     }
   },
   mounted() {
-    this.$nextTick(function () {
-      const modalPortal = document.querySelector(`.ngrm-model-portal-${this.fieldId}`);
-
-      document.body.prepend(modalPortal);
-    })
+    // The modals are shown in a target moved to <body>, out of containers which would
+    // clip them. It is this instance's own target: the CKEditor plugin renders a widget
+    // again as a new instance with the same field id, and destroys the old one. The
+    // target is taken back then, otherwise a modal open at that moment stays on the
+    // page with nothing left to close it.
+    this.modalPortalEl = this.$refs.modalPortal.$el;
+    document.body.prepend(this.modalPortalEl);
+  },
+  beforeDestroy() {
+    if (this.modalPortalEl.parentNode) {
+      this.modalPortalEl.parentNode.removeChild(this.modalPortalEl);
+    }
   },
 };
 </script>
