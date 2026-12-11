@@ -17,7 +17,8 @@ final readonly class VueTranslations
     public const string DOMAIN = 'ngremotemedia';
 
     /**
-     * Key read by the Vue app => message id in the "ngremotemedia" domain.
+     * Key read by the Vue app or the CKEditor plugin => message id in the
+     * "ngremotemedia" domain.
      */
     public const array MESSAGES = [
         'browse_title' => 'ngrm.edit.vue.browse.title',
@@ -144,6 +145,9 @@ final readonly class VueTranslations
         'limit_reached' => 'ngrm.edit.vue.limit_reached',
         'limit_exceeded' => 'ngrm.edit.vue.limit_exceeded',
         'limit_remaining' => 'ngrm.edit.vue.limit_remaining',
+        'ckeditor_location_load_error' => 'ngrm.edit.vue.ckeditor.location_load_error',
+        'ckeditor_location_create_error' => 'ngrm.edit.vue.ckeditor.location_create_error',
+        'ckeditor_location_update_error' => 'ngrm.edit.vue.ckeditor.location_update_error',
     ];
 
     public function __construct(

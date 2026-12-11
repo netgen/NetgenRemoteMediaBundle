@@ -50,16 +50,17 @@ final class VueTranslationsTest extends TestCase
 
     /**
      * The Vue app reads its labels as `translations.<key>` (or `t.<key>` in the
-     * upload panel). Every such key must be in the list, and the list must not
-     * hold keys that nothing reads.
+     * upload panel), the CKEditor plugin reads its error messages with
+     * `reportError(editor, '<key>', ...)`. Every such key must be in the list,
+     * and the list must not hold keys that nothing reads.
      */
     public function testKeysMatchTheKeysTheVueAppReads(): void
     {
-        $usedKeys = $this->findKeysUsedByVueApp();
+        $usedKeys = [...$this->findKeysUsedByVueApp(), ...$this->findKeysUsedByCKEditorPlugin()];
         $listedKeys = array_keys(VueTranslations::MESSAGES);
 
         self::assertSame([], array_values(array_diff($usedKeys, $listedKeys)), 'Keys used by the Vue app are missing from VueTranslations::MESSAGES');
-        self::assertSame([], array_values(array_diff($listedKeys, $usedKeys)), 'VueTranslations::MESSAGES contains keys the Vue app does not use');
+        self::assertSame([], array_values(array_diff($listedKeys, $usedKeys)), 'VueTranslations::MESSAGES contains keys neither the Vue app nor the CKEditor plugin uses');
     }
 
     #[DataProvider('localeDataProvider')]
@@ -142,6 +143,32 @@ final class VueTranslationsTest extends TestCase
         sort($keys);
 
         return $keys;
+    }
+
+    /**
+     * @return string[]
+     */
+    private function findKeysUsedByCKEditorPlugin(): array
+    {
+        $files = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator(self::ROOT_DIR . '/bundle/Resources/public/js/ckeditor-plugin', RecursiveDirectoryIterator::SKIP_DOTS),
+        );
+
+        $keys = [];
+
+        /** @var SplFileInfo $file */
+        foreach ($files as $file) {
+            if ($file->getExtension() !== 'js') {
+                continue;
+            }
+
+            preg_match_all("/reportError\\(editor, '([a-z_]+)'/", (string) file_get_contents($file->getPathname()), $matches);
+            foreach ($matches[1] as $key) {
+                $keys[] = $key;
+            }
+        }
+
+        return array_values(array_unique($keys));
     }
 
     /**

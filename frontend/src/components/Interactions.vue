@@ -84,6 +84,7 @@
       </media-modal>
     </portal>
     <portal-target
+      ref="modalPortal"
       :class="`ngrm-model-portal-${fieldId}`"
       :name="`ngrm-body-modal-${fieldId}`"
     >
@@ -614,15 +615,18 @@ export default {
     this.cloudValuesListener = (event) => this.handleCloudValueAnnounced(event);
     document.addEventListener(CLOUD_VALUES_EVENT, this.cloudValuesListener);
 
-    this.$nextTick(function() {
-      const modalPortal = document.querySelector(
-        `.ngrm-model-portal-${this.fieldId}`
-      );
-
-      document.body.prepend(modalPortal);
-    });
+    // The modals are shown in a target moved to <body>, out of containers which would
+    // clip them. It is this instance's own target: the CKEditor plugin renders a widget
+    // again as a new instance with the same field id, and destroys the old one. The
+    // target is taken back then, otherwise a modal open at that moment stays on the
+    // page with nothing left to close it.
+    this.modalPortalEl = this.$refs.modalPortal.$el;
+    document.body.prepend(this.modalPortalEl);
   },
   beforeDestroy() {
+    if (this.modalPortalEl.parentNode) {
+      this.modalPortalEl.parentNode.removeChild(this.modalPortalEl);
+    }
     if (this.limitNoticeTimer) clearTimeout(this.limitNoticeTimer);
     clearTimeout(this.cloudValuesChangeTimer);
     document.removeEventListener(CLOUD_VALUES_EVENT, this.cloudValuesListener);
