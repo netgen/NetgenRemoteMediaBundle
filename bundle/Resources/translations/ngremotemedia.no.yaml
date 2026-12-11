@@ -20,6 +20,8 @@ ngrm:
             browse: 'Bla gjennom media'
             upload: 'Last opp'
         vue:
+            error:
+                invalid_csrf_token: 'Forespørselen kunne ikke bekreftes. Last inn siden på nytt og prøv igjen.'
             interactions:
                 scale: 'Skalér'
                 no_media_selected: 'Ingen media valgt'
@@ -114,8 +116,11 @@ ngrm:
                     unsupported_resource_type: 'Ressursen er lastet opp, men typen støttes ikke her, så den kan ikke brukes! Støttede typer: '
                     invalid_visibility: 'Ugyldig synlighet "%visibility%", gyldige valg: "%supported_visibilities%"'
                     file_upload_failed: 'Opplastingen mislyktes; filen kan være for stor eller skadet. Sjekk innstillingene for filopplasting på serveren.'
+                    empty_file: 'Filen er tom.'
+                    file_too_large: 'Filen er for stor. Filer kan være på maksimalt %max%.'
                     name_too_long: 'Mappen og filnavnet er for lange til sammen (%length% tegn, maksimalt %max%). Forkort filnavnet.'
                     create_folder_failed: 'Kunne ikke opprette mappen'
+                    folder_not_found: 'Mappen "%folder%" finnes ikke.'
             multi_upload:
                 drop_zone: 'Slipp filer her eller klikk for å bla gjennom'
                 drop_zone_single: 'Slipp filen her eller klikk for å bla gjennom'

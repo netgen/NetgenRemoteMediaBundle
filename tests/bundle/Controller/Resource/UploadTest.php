@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Netgen\Bundle\RemoteMediaBundle\Tests\Controller\Resource;
 
+use Cloudinary\Api\Exception\BadRequest as CloudinaryBadRequest;
 use Netgen\Bundle\RemoteMediaBundle\Controller\Resource\AbstractController;
 use Netgen\Bundle\RemoteMediaBundle\Controller\Resource\Upload as UploadController;
 use Netgen\RemoteMedia\API\Factory\FileHash as FileHashFactoryInterface;
@@ -31,10 +32,15 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 use function file_put_contents;
 use function json_decode;
 use function json_encode;
+use function preg_match;
 use function str_repeat;
 use function sys_get_temp_dir;
 use function tempnam;
 use function unlink;
+
+use const PHP_INT_MAX;
+use const UPLOAD_ERR_FORM_SIZE;
+use const UPLOAD_ERR_INI_SIZE;
 
 #[CoversClass(UploadController::class)]
 #[CoversClass(AbstractController::class)]
@@ -1259,6 +1265,152 @@ final class UploadTest extends TestCase
         self::assertSame(Response::HTTP_OK, $response->getStatusCode());
     }
 
+    public function testEmptyFileIsRejectedBeforeUploading(): void
+    {
+        $request = new Request();
+
+        $uploadedFileMock = $this->createMock(UploadedFile::class);
+        $uploadedFileMock->method('isFile')->willReturn(true);
+        $uploadedFileMock->method('getSize')->willReturn(0);
+
+        $request->files->add(['file' => $uploadedFileMock]);
+
+        $this->providerMock
+            ->expects(self::never())
+            ->method('upload');
+
+        $this->translatorMock
+            ->expects(self::once())
+            ->method('trans')
+            ->with('ngrm.edit.vue.upload.error.empty_file', [], 'ngremotemedia')
+            ->willReturn('The file is empty.');
+
+        $response = $this->controller->__invoke($request);
+
+        self::assertSame(Response::HTTP_BAD_REQUEST, $response->getStatusCode());
+        self::assertSame(['detail' => 'The file is empty.'], json_decode((string) $response->getContent(), true));
+    }
+
+    #[DataProvider('fileSizeUploadErrorDataProvider')]
+    public function testFileOverServerLimitIsRejected(int $error): void
+    {
+        $request = new Request();
+
+        $uploadedFileMock = $this->createMock(UploadedFile::class);
+        $uploadedFileMock->method('getError')->willReturn($error);
+        $uploadedFileMock->method('isFile')->willReturn(false);
+
+        $request->files->add(['file' => $uploadedFileMock]);
+
+        $this->providerMock
+            ->expects(self::never())
+            ->method('upload');
+
+        $this->translatorMock
+            ->expects(self::once())
+            ->method('trans')
+            ->with(
+                'ngrm.edit.vue.upload.error.file_too_large',
+                self::callback(static fn (array $parameters): bool => (bool) preg_match('/^\d+(\.\d)? (MB|kB|B)$/', $parameters['%max%'] ?? '')),
+                'ngremotemedia',
+            )
+            ->willReturn('The file is too large.');
+
+        $response = $this->controller->__invoke($request);
+
+        self::assertSame(Response::HTTP_BAD_REQUEST, $response->getStatusCode());
+        self::assertSame(['detail' => 'The file is too large.'], json_decode((string) $response->getContent(), true));
+    }
+
+    public static function fileSizeUploadErrorDataProvider(): iterable
+    {
+        return [
+            'upload_max_filesize' => [UPLOAD_ERR_INI_SIZE],
+            'MAX_FILE_SIZE of the form' => [UPLOAD_ERR_FORM_SIZE],
+        ];
+    }
+
+    public function testRequestOverPostMaxSizeIsRejectedAsTooLarge(): void
+    {
+        $request = new Request();
+        $request->server->set('CONTENT_LENGTH', (string) PHP_INT_MAX);
+
+        $this->translatorMock
+            ->expects(self::once())
+            ->method('trans')
+            ->with('ngrm.edit.vue.upload.error.file_too_large', self::arrayHasKey('%max%'), 'ngremotemedia')
+            ->willReturn('The file is too large.');
+
+        $response = $this->controller->__invoke($request);
+
+        self::assertSame(Response::HTTP_BAD_REQUEST, $response->getStatusCode());
+        self::assertSame(['detail' => 'The file is too large.'], json_decode((string) $response->getContent(), true));
+    }
+
+    #[DataProvider('rejectedByCloudinaryDataProvider')]
+    public function testFileRejectedByCloudinaryReturnsTranslatedMessage(string $cloudinaryMessage, string $expectedMessageId, array $expectedParameters): void
+    {
+        $request = $this->createRequestWithValidFile();
+
+        $this->providerMock
+            ->expects(self::once())
+            ->method('upload')
+            ->willThrowException(new CloudinaryBadRequest($cloudinaryMessage));
+
+        $this->translatorMock
+            ->expects(self::once())
+            ->method('trans')
+            ->with($expectedMessageId, $expectedParameters, 'ngremotemedia')
+            ->willReturn('Translated');
+
+        $response = $this->controller->__invoke($request);
+
+        self::assertSame(Response::HTTP_BAD_REQUEST, $response->getStatusCode());
+        self::assertSame(['detail' => 'Translated'], json_decode((string) $response->getContent(), true));
+    }
+
+    public static function rejectedByCloudinaryDataProvider(): iterable
+    {
+        return [
+            'empty file' => [
+                'Empty file',
+                'ngrm.edit.vue.upload.error.empty_file',
+                [],
+            ],
+            'over the limit of the plan' => [
+                'File size too large. Got 43306258. Maximum is 41943040.',
+                'ngrm.edit.vue.upload.error.file_too_large',
+                ['%max%' => '40 MB'],
+            ],
+            'limit of the free plan' => [
+                'File size too large. Got 20000000. Maximum is 10485760.',
+                'ngrm.edit.vue.upload.error.file_too_large',
+                ['%max%' => '10 MB'],
+            ],
+            'limit under a megabyte' => [
+                'File size too large. Got 2000. Maximum is 1536.',
+                'ngrm.edit.vue.upload.error.file_too_large',
+                ['%max%' => '1.5 kB'],
+            ],
+        ];
+    }
+
+    public function testOtherCloudinaryErrorIsNotHandled(): void
+    {
+        $request = $this->createRequestWithValidFile();
+
+        $exception = new CloudinaryBadRequest('Invalid image file');
+
+        $this->providerMock
+            ->expects(self::once())
+            ->method('upload')
+            ->willThrowException($exception);
+
+        $this->expectExceptionObject($exception);
+
+        $this->controller->__invoke($request);
+    }
+
     public static function tooLongNameDataProvider(): iterable
     {
         yield 'file name sent by the interface' => [
@@ -1295,5 +1447,27 @@ final class UploadTest extends TestCase
         yield 'undefined string' => ['undefined'];
 
         yield 'root sentinel' => ['(root)'];
+    }
+
+    private function createRequestWithValidFile(): Request
+    {
+        $request = new Request();
+        $request->request->add(['folder' => 'media/image']);
+
+        $uploadedFileMock = $this->createMock(UploadedFile::class);
+        $uploadedFileMock->method('isFile')->willReturn(true);
+        $uploadedFileMock->method('getSize')->willReturn(123);
+        $uploadedFileMock->method('getRealPath')->willReturn('/var/www/project/media/images/sample_image.jpg');
+        $uploadedFileMock->method('getClientOriginalName')->willReturn('sample_image.jpg');
+        $uploadedFileMock->method('getClientOriginalExtension')->willReturn('jpg');
+
+        $request->files->add(['file' => $uploadedFileMock]);
+
+        $this->fileHashFactoryMock
+            ->expects(self::once())
+            ->method('createHash')
+            ->willReturn('a522f23sf81aa0afd03387c37e2b6eax');
+
+        return $request;
     }
 }

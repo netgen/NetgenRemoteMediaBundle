@@ -147,6 +147,24 @@ netgen_remote_media:
     upload_prefix: 'https://api.cloudinary.com'
 ```
 
+### CSRF protection of the AJAX endpoints
+
+The AJAX endpoints of the interface which change something (`resource/upload`, `folder/create`, `location/create`, `location/update` and `location/delete`) can require a CSRF token. The protection is disabled by default. Enable it with:
+
+```yaml
+netgen_remote_media:
+    csrf_protection: true
+```
+
+It needs `symfony/security-csrf` with `framework.csrf_protection` enabled, and a session, since the token is stored there. A request without a valid token gets `403 Forbidden` with the translated message in `detail` of a JSON body.
+
+The interface sends the token in the `X-CSRF-Token` header. It reads it from `csrfToken` in its configuration, which is set by:
+
+* the templates of the form fields (`@NetgenRemoteMedia/app/interactions.html.twig` and `select_folder.html.twig`), with the `ngrm_csrf_token()` TWIG function,
+* the `/configuration` endpoint, which the CKEditor plugin is configured with (pass its response as `config` of the plugin). The plugin sends the token for `location/create`, `location/update` and `location/delete` too.
+
+An application which builds the configuration of the widget itself, or calls the endpoints from its own code, has to add the token before it enables the protection: `csrfToken` in the configuration, from `ngrm_csrf_token()` or the `netgen_remote_media.security.csrf_protection` service (`getToken()`), and the `X-CSRF-Token` header in its own requests. That's why the protection is not enabled by default.
+
 ## Require the bundle
 
 Run the following from your website root folder:

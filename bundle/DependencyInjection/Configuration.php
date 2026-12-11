@@ -27,6 +27,7 @@ final class Configuration implements ConfigurationInterface
         $this->addCloudinaryConfiguration($treeBuilder->getRootNode());
         $this->addNamedObjectsConfiguration($treeBuilder->getRootNode());
         $this->addTemplateConfiguration($treeBuilder->getRootNode());
+        $this->addCsrfProtectionConfiguration($treeBuilder->getRootNode());
 
         return $treeBuilder;
     }
@@ -243,6 +244,17 @@ final class Configuration implements ConfigurationInterface
                             ->end()
                         ->end()
                     ->end()
+                ->end()
+            ->end();
+    }
+
+    private function addCsrfProtectionConfiguration(ArrayNodeDefinition $rootNode): void
+    {
+        $rootNode
+            ->children()
+                ->arrayNode('csrf_protection')
+                    ->info('Requires a CSRF token for the AJAX endpoints which change something (upload, folder create, location create, update and delete), needs "framework.csrf_protection"')
+                    ->canBeEnabled()
                 ->end()
             ->end();
     }

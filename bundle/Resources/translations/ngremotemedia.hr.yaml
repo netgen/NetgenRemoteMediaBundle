@@ -20,6 +20,8 @@ ngrm:
             browse: 'Pretraži resurse'
             upload: 'Učitaj'
         vue:
+            error:
+                invalid_csrf_token: 'Zahtjev nije moguće provjeriti. Ponovno učitajte stranicu i pokušajte još jednom.'
             interactions:
                 scale: 'Skaliraj'
                 no_media_selected: 'Nema odabranog resursa'
@@ -114,8 +116,11 @@ ngrm:
                     unsupported_resource_type: 'Resurs je uspješno učitan no njegov tip nije podržan na ovome mjestu! Podržani tipovi: '
                     invalid_visibility: 'Odabrana je nepodržana vidljivost "%visibility%", podržane vidljivosti: "%supported_visibilities%"'
                     file_upload_failed: 'Učitavanje datoteke neuspješno; datoteka je možda prevelika ili neispravna. Provjerite postavke servera za učitavanje datoteka.'
+                    empty_file: 'Datoteka je prazna.'
+                    file_too_large: 'Datoteka je prevelika. Datoteke mogu imati najviše %max%.'
                     name_too_long: 'Mapa i naziv datoteke zajedno su predugi (%length% znakova, dopušteno je %max%). Skratite naziv datoteke.'
                     create_folder_failed: 'Kreiranje mape nije uspjelo'
+                    folder_not_found: 'Mapa "%folder%" ne postoji.'
             multi_upload:
                 drop_zone: 'Ispustite datoteke ovdje ili kliknite za odabir'
                 drop_zone_single: 'Ispustite datoteku ovdje ili kliknite za odabir'

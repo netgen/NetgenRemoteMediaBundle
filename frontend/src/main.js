@@ -8,6 +8,7 @@ import { initDirective } from './utility/directives';
 import './utility/polyfills';
 import SelectFolderInteraction from "./components/SelectFolderInteraction.vue";
 import { blockSubmitIfUploadsPending } from './utility/uploadPanels';
+import { flushPendingChanges } from './utility/widgets';
 
 Vue.config.productionTip = false;
 Vue.use(PortalVue);
@@ -19,6 +20,13 @@ Vue.use(vueDebounce);
 // has unfinished files, and the save must not go on. The panels show their
 // message and dispatch "ngrm-submit-blocked", as for a blocked form submit.
 window.ngrmBlockSubmitIfUploadsPending = (root) => blockSubmitIfUploadsPending(root);
+
+// The text inputs of a widget (alt text, caption, overrides, watermark text, CSS
+// class) send "ngrm-change" only once the typing has stopped for 500 ms. Hosts
+// which read the value from that event call this before they read it, eg. on
+// save: every widget inside the root (the document by default) sends its waiting
+// events at once, synchronously. Returns whether there was one.
+window.ngrmFlushPendingChanges = (root) => flushPendingChanges(root);
 
 // The CKEditor plugin renders a widget again on every change, which throws away
 // the DOM of the previous instance. That instance is destroyed, otherwise its

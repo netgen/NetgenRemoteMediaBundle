@@ -1,4 +1,5 @@
 import { attributes, pluginKey } from '../constants';
+import csrfHeaders from './csrf-headers';
 import { getEndpoint } from './location-requests';
 
 /** Editors on the page, a location is kept while any of them references it */
@@ -89,7 +90,7 @@ export const deleteUnusedLocations = (form = null) => {
       locations.delete(locationId);
       ownLocations.get(editor)?.delete(locationId);
 
-      requests.push(fetch(getEndpoint(editor, 'deleteLocation')(locationId), { method: 'DELETE', keepalive: true }));
+      requests.push(fetch(getEndpoint(editor, 'deleteLocation')(locationId), { method: 'DELETE', headers: csrfHeaders(editor), keepalive: true }));
     });
   });
 
@@ -114,7 +115,7 @@ export const deleteOwnLocations = (form = null) => {
       locations.delete(locationId);
       deletableLocations.get(editor)?.delete(locationId);
 
-      requests.push(fetch(getEndpoint(editor, 'deleteLocation')(locationId), { method: 'DELETE', keepalive: true }));
+      requests.push(fetch(getEndpoint(editor, 'deleteLocation')(locationId), { method: 'DELETE', headers: csrfHeaders(editor), keepalive: true }));
     });
   });
 

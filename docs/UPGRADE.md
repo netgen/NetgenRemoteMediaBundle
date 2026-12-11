@@ -65,10 +65,13 @@ Upgrade from 3.1 to 4.0
 * `RemoteMediaType` has only one child now, the hidden JSON field `collectionPayload`. The children `locationId`, `remoteId`, `type`, `altText`, `caption`, `altTextOverride`, `captionOverride`, `watermarkText`, `tags`, `cropSettings` and `source` are removed. Custom form themes which render them, and code which submits them (tests, import scripts), must use `collectionPayload` instead. Its format is described in [FORM.md](FORM.md#how-the-field-is-submitted).
 * A submission without `collectionPayload` keeps the field's value. Send an empty list, `[]`, to clear the field.
 * If a resource no longer exists on the remote, the form and the CKEditor `location/create` and `location/update` endpoints keep it. The change is stored locally and a warning with the remote ID is logged. In 3.x the resource was deleted together with all its locations. `RemoteResourceService::handleRemoteUpdate()` returns `false` in that case. The Cloudinary notification callback and `netgen:remote_media:refresh --delete` still delete such resources.
+* `ProviderInterface::storeLocation()`, `store()`, `removeLocation()` and `remove()` flush the entity manager, as before, so the location or resource has its ID when they return. Doctrine ORM 2 flushes only the given entity, but runs all scheduled orphan removals with it, also those of other entities. Code which calls them while a form is submitted, before it is validated, deletes the items the editor removed from an `orphanRemoval` collection even if the form is invalid. With the data of `RemoteMediaType` now always a collection, this concerns every field. Persist new locations there with the entity manager instead (`$entityManager->persist($location)`) and let the flush which saves the form write them, see [FORM.md](FORM.md#add-relation-to-your-entity).
 * Constructor changes, if you create these services yourself:
     * `RemoteMediaType` takes the `RemoteResourceService` as the 3rd argument.
     * `RemoteResourceService` takes an optional logger as the 2nd argument.
     * The `Configuration` controller takes `VueTranslations` instead of `TranslatorInterface` as the 2nd argument.
+    * The folder `Load` controller takes the translator as the 2nd argument.
+    * The `Configuration` controller takes the CSRF protection service (`netgen_remote_media.security.csrf_protection`) as an optional 6th argument.
     * The `Upload` controller takes the folder mode and `use_asset_folder_as_public_id_prefix` as the optional 4th and 5th argument.
 
 ### Migrate a `OneToOne` relation to a collection
@@ -147,6 +150,7 @@ The index and foreign key names above are the ones Doctrine generates for these 
 * The `detail` of the `ngrm-change` browser event now also has `config`, the configuration of the widget.
 * `detail.selectedImage.uploadedResources` holds all resources of the field, in order. The other fields of `selectedImage` still describe the first resource.
 * In form fields the widget posts only the `collectionPayload` input, named `inputFields.collectionPayload` in `detail`. The named inputs of 3.x (`remoteId`, `locationId` etc.) are not rendered anymore. Listeners which read them must read `collectionPayload` or `selectedImage.uploadedResources`. In CKEditor (`mode: 'embed'`) the named inputs stay.
+* The text inputs (alt text, caption, overrides, watermark text and CSS class) still send the event 500 ms after the typing stopped, now also after a paste with the mouse. Hosts which read the value from the event right after an edit, for example on save, call `window.ngrmFlushPendingChanges(root)` first: every widget inside `root` (the whole document if it's left out) sends its waiting events at once, synchronously, and the function returns `true` if there was one. See [FORM.md](FORM.md#reading-the-value-from-the-ngrm-change-event).
 
 ### Markup of the interface
 
@@ -175,9 +179,14 @@ The interface of 3.x had one resource and one row of buttons. Scripts, styles an
     The function looks at every upload panel inside `root` (an element, the whole document if it's left out). If one of them has unfinished files, that panel shows the same message as for a blocked submit and dispatches `ngrm-submit-blocked`, with the closest form of the panel or `null` as `form`. Otherwise the function does nothing and returns `false`.
 * The root element of every upload panel (`.multi-upload-inline`) has the `data-ngrm-uploads-pending` attribute with the current number of unfinished files, `0` if there are none.
 
+### CSRF protection
+
+* The AJAX endpoints which change something can require a CSRF token, with `csrf_protection: true` in the bundle configuration. It's disabled by default, nothing changes without it. Before you enable it, make sure every place which configures the widget or calls the endpoints itself sends the token, see [INSTALL.md](INSTALL.md#csrf-protection-of-the-ajax-endpoints). The templates of the bundle, the `/configuration` endpoint and the CKEditor plugin do that already.
+
 ### Upload endpoint
 
 * The upload endpoint answers a missing file, an unsupported visibility and a failed file upload with `400 Bad Request` and the translated message in `detail` of a JSON body. In 3.x it threw an `InvalidArgumentException`, which ended in a `500` response.
+* An empty file and a file over the upload size limit are also answered with `400 Bad Request` and the translated message in `detail`. The limit is the smaller of `upload_max_filesize` and `post_max_size` of PHP, or the file size limit of the Cloudinary plan. Both ended in a `500` response before.
 * The upload endpoint refuses a file whose folder path and file name have more than 240 characters together, with `400 Bad Request` and the message in `detail`. They become the public ID of the resource on Cloudinary (`<folder>/<file name>`), which can have at most 255 characters, the rest is kept for the suffix of unique file names and an appended extension. In the dynamic folder mode without `use_asset_folder_as_public_id_prefix` the folder is not part of the public ID, so only the file name is counted. The upload panel shows the same error on the file's row before it uploads anything, the file can be renamed there.
 
 Upgrade from 3.0.3 to 3.1.0

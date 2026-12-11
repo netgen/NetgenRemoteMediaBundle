@@ -1,6 +1,7 @@
 import { attributes, pluginKey } from '../../../constants';
 import { enqueueLocationRequest, getEndpoint, reportError, request } from '../../../utils/location-requests';
 import { addOwnLocation } from '../../../utils/locations';
+import csrfHeaders from '../../../utils/csrf-headers';
 
 /**
  * Creates a location for the newly selected resource. When the request fails, the element goes back to the
@@ -13,6 +14,7 @@ const createLocation = ({ editor, model, selectedImage, previousImage }) => {
   enqueueLocationRequest(model, async () => {
     const response = await request(getEndpoint(editor, 'createLocation'), {
       method: 'POST',
+      headers: csrfHeaders(editor),
       body: JSON.stringify({
         ...selectedImage,
         source: editor.config.get(pluginKey).source,

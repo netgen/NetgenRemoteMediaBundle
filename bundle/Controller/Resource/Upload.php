@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Netgen\Bundle\RemoteMediaBundle\Controller\Resource;
 
+use Cloudinary\Api\Exception\BadRequest as CloudinaryBadRequest;
 use Netgen\RemoteMedia\API\Factory\FileHash as FileHashFactoryInterface;
 use Netgen\RemoteMedia\API\ProviderInterface;
 use Netgen\RemoteMedia\API\Upload\FileStruct;
@@ -31,12 +32,16 @@ use function is_readable;
 use function is_string;
 use function mb_strlen;
 use function preg_match;
+use function round;
+use function sprintf;
 use function str_starts_with;
 use function strrpos;
 use function strtolower;
 use function substr;
 
 use const SEEK_END;
+use const UPLOAD_ERR_FORM_SIZE;
+use const UPLOAD_ERR_INI_SIZE;
 
 final class Upload extends AbstractController
 {
@@ -76,6 +81,11 @@ final class Upload extends AbstractController
     public function __invoke(Request $request): JsonResponse
     {
         if (!$request->files->has('file')) {
+            // A request body over "post_max_size" arrives without any fields.
+            if ((int) $request->server->get('CONTENT_LENGTH') > UploadedFile::getMaxFilesize()) {
+                return $this->createFileTooLargeResponse(UploadedFile::getMaxFilesize());
+            }
+
             return $this->createErrorResponse(
                 $this->translator->trans(
                     'ngrm.edit.vue.upload.error.missing_file',
@@ -111,10 +121,24 @@ final class Upload extends AbstractController
         /** @var UploadedFile $file */
         $file = $request->files->get('file');
 
+        if (in_array($file->getError(), [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true)) {
+            return $this->createFileTooLargeResponse(UploadedFile::getMaxFilesize());
+        }
+
         if (!$file->isFile()) {
             return $this->createErrorResponse(
                 $this->translator->trans(
                     'ngrm.edit.vue.upload.error.file_upload_failed',
+                    [],
+                    'ngremotemedia',
+                ),
+            );
+        }
+
+        if ($file->getSize() === 0) {
+            return $this->createErrorResponse(
+                $this->translator->trans(
+                    'ngrm.edit.vue.upload.error.empty_file',
                     [],
                     'ngremotemedia',
                 ),
@@ -164,6 +188,8 @@ final class Upload extends AbstractController
         } catch (RemoteResourceExistsException $remoteResourceExistsException) {
             $resource = $remoteResourceExistsException->getRemoteResource();
             $httpCode = $resource->getMd5() === $md5 ? 200 : 409;
+        } catch (CloudinaryBadRequest $e) {
+            return $this->createRejectedFileResponse($e);
         }
 
         return new JsonResponse($this->formatResource($resource), $httpCode);
@@ -176,6 +202,55 @@ final class Upload extends AbstractController
     private function createErrorResponse(string $message): JsonResponse
     {
         return new JsonResponse(['detail' => $message], Response::HTTP_BAD_REQUEST);
+    }
+
+    private function createFileTooLargeResponse(float|int $maxSize): JsonResponse
+    {
+        return $this->createErrorResponse(
+            $this->translator->trans(
+                'ngrm.edit.vue.upload.error.file_too_large',
+                ['%max%' => $this->formatSize($maxSize)],
+                'ngremotemedia',
+            ),
+        );
+    }
+
+    /**
+     * Cloudinary refuses an empty file and a file over the size limit of the
+     * plan with a "400 Bad Request". Other refusals are left to the kernel.
+     */
+    private function createRejectedFileResponse(CloudinaryBadRequest $exception): JsonResponse
+    {
+        $message = $exception->getMessage();
+
+        if ($message === 'Empty file') {
+            return $this->createErrorResponse(
+                $this->translator->trans(
+                    'ngrm.edit.vue.upload.error.empty_file',
+                    [],
+                    'ngremotemedia',
+                ),
+            );
+        }
+
+        if (preg_match('/^File size too large\. Got \d+\. Maximum is (\d+)\./', $message, $matches) === 1) {
+            return $this->createFileTooLargeResponse((int) $matches[1]);
+        }
+
+        throw $exception;
+    }
+
+    private function formatSize(float|int $bytes): string
+    {
+        if ($bytes >= 1024 * 1024) {
+            return sprintf('%s MB', round($bytes / (1024 * 1024), 1));
+        }
+
+        if ($bytes >= 1024) {
+            return sprintf('%s kB', round($bytes / 1024, 1));
+        }
+
+        return sprintf('%d B', $bytes);
     }
 
     private function isEncryptedPdf(UploadedFile $file): bool

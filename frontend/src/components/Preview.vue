@@ -146,8 +146,8 @@
               :id="getInputId('altText', index)"
               :name="getInputName('altText', index)"
               :value="resource.alternateText"
-              @input="updateResource(index, 'alternateText', $event.target.value)"
-              v-debounce:500ms="() => dispatchChangeEvent(getFieldName('altText', index))"
+              @input="updateResource(index, 'alternateText', $event.target.value); scheduleChangeEvent(getFieldName('altText', index))"
+              @keyup="scheduleChangeEvent(getFieldName('altText', index))"
               class="media-alttext data"
             />
           </div>
@@ -162,8 +162,8 @@
               :id="getInputId('caption', index)"
               :name="getInputName('caption', index)"
               :value="resource.caption"
-              @input="updateResource(index, 'caption', $event.target.value)"
-              v-debounce:500ms="() => dispatchChangeEvent(getFieldName('caption', index))"
+              @input="updateResource(index, 'caption', $event.target.value); scheduleChangeEvent(getFieldName('caption', index))"
+              @keyup="scheduleChangeEvent(getFieldName('caption', index))"
               class="media-caption data"
             />
           </div>
@@ -179,8 +179,8 @@
               :id="getInputId('altTextOverride', index)"
               :name="getInputName('altTextOverride', index)"
               :value="resource.altTextOverride"
-              @input="updateResource(index, 'altTextOverride', $event.target.value)"
-              v-debounce:500ms="() => dispatchChangeEvent(getFieldName('altTextOverride', index))"
+              @input="updateResource(index, 'altTextOverride', $event.target.value); scheduleChangeEvent(getFieldName('altTextOverride', index))"
+              @keyup="scheduleChangeEvent(getFieldName('altTextOverride', index))"
               :placeholder="resource.alternateText"
               class="media-alttext-override data"
             />
@@ -196,8 +196,8 @@
               :id="getInputId('captionOverride', index)"
               :name="getInputName('captionOverride', index)"
               :value="resource.captionOverride"
-              @input="updateResource(index, 'captionOverride', $event.target.value)"
-              v-debounce:500ms="() => dispatchChangeEvent(getFieldName('captionOverride', index))"
+              @input="updateResource(index, 'captionOverride', $event.target.value); scheduleChangeEvent(getFieldName('captionOverride', index))"
+              @keyup="scheduleChangeEvent(getFieldName('captionOverride', index))"
               :placeholder="resource.caption"
               class="media-caption-override data"
             />
@@ -244,8 +244,8 @@
               :id="getInputId('watermarkText', index)"
               :name="getInputName('watermarkText', index)"
               :value="resource.watermarkText"
-              @input="updateResource(index, 'watermarkText', $event.target.value)"
-              v-debounce:500ms="() => dispatchChangeEvent(getFieldName('watermarkText', index))"
+              @input="updateResource(index, 'watermarkText', $event.target.value); scheduleChangeEvent(getFieldName('watermarkText', index))"
+              @keyup="scheduleChangeEvent(getFieldName('watermarkText', index))"
               class="media-watermarktext data"
             />
           </div>
@@ -261,8 +261,8 @@
               :id="getInputId('cssClass', index)"
               :name="config.inputFields.cssClass"
               :value="selectedImage.cssClass"
-              @input="updateImage('cssClass', $event.target.value)"
-              v-debounce:500ms="() => dispatchChangeEvent(config.inputFields.cssClass)"
+              @input="updateImage('cssClass', $event.target.value); scheduleChangeEvent(config.inputFields.cssClass)"
+              @keyup="scheduleChangeEvent(config.inputFields.cssClass)"
               class="media-css-class data"
             />
           </div>
@@ -323,12 +323,16 @@ import brokenImages from "../utility/brokenImages";
 import vSelect from "vue-select";
 import draggable from "vuedraggable";
 
+const CHANGE_EVENT_DELAY_MS = 500;
+
 export default {
   name: "Preview",
   mixins: [brokenImages],
   created() {
     // Not reactive: only kept to enable the inputs again when the widget is destroyed.
     this.serverRenderedPayloadInputs = [];
+    // Not reactive: the timers of the change events waiting for the typing to stop, by field.
+    this.pendingChangeTimers = {};
   },
   props: {
     config: Object,
@@ -499,6 +503,24 @@ export default {
     },
     dispatchChangeEvent(inputField) {
       this.$emit("preview-change", inputField);
+    },
+    // The text inputs send their change event once the typing has stopped for a
+    // while, so CKEditor does not render the widget again while the user types.
+    scheduleChangeEvent(inputField) {
+      clearTimeout(this.pendingChangeTimers[inputField]);
+      this.pendingChangeTimers[inputField] = setTimeout(() => {
+        delete this.pendingChangeTimers[inputField];
+        this.dispatchChangeEvent(inputField);
+      }, CHANGE_EVENT_DELAY_MS);
+    },
+    // Cancels the change events which wait for the typing to stop and returns their
+    // fields, the caller sends them at once (see `window.ngrmFlushPendingChanges`).
+    takePendingChanges() {
+      const fields = Object.keys(this.pendingChangeTimers);
+      fields.forEach((field) => clearTimeout(this.pendingChangeTimers[field]));
+      this.pendingChangeTimers = {};
+
+      return fields;
     },
     // The form theme renders the payload input as well, so the field keeps its value
     // when the widget doesn't load. Once the widget is there, its own input is the one

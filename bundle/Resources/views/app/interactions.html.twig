@@ -43,6 +43,12 @@
     'locationSource': location_source,
 } %}
 
+{# Only with "netgen_remote_media.csrf_protection" enabled #}
+{% set csrf_token = ngrm_csrf_token() %}
+{% if csrf_token is not null %}
+    {% set config = config|merge({'csrfToken': csrf_token}) %}
+{% endif %}
+
 {% set selected_resources = [] %}
 {% for location in locations %}
     {% set browse_url = '' %}
