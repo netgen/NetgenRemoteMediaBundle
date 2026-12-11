@@ -11,7 +11,7 @@ final class AuthToken
 {
     private function __construct(
         private ?DateTimeImmutable $startsAt = null,
-        private ?DateTimeImmutable $expiresAt = null,
+        private readonly ?DateTimeImmutable $expiresAt = null,
         private ?string $ipAddress = null
     ) {}
 

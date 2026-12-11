@@ -19,10 +19,10 @@ use function str_replace;
 final class CloudinaryRemoteId
 {
     public function __construct(
-        private string $type,
-        private string $resourceType,
+        private readonly string $type,
+        private readonly string $resourceType,
         private string $resourceId,
-        private string $folderMode = CloudinaryProvider::FOLDER_MODE_FIXED,
+        private readonly string $folderMode = CloudinaryProvider::FOLDER_MODE_FIXED,
     ) {}
 
     public static function fromCloudinaryData(array $data, string $folderMode = CloudinaryProvider::FOLDER_MODE_FIXED): self

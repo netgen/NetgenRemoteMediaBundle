@@ -34,6 +34,7 @@ final class CachePoolPassTest extends AbstractCompilerPassTestCase
         );
     }
 
+    #[\Override]
     protected function registerCompilerPass(ContainerBuilder $container): void
     {
         $container->addCompilerPass(new CachePoolPass());

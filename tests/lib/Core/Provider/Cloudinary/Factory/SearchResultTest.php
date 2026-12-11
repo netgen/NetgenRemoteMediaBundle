@@ -20,10 +20,11 @@ use function count;
 #[CoversClass(SearchResultFactory::class)]
 final class SearchResultTest extends AbstractTestCase
 {
-    protected SearchResultFactoryInterface $searchResultFactory;
+    private SearchResultFactoryInterface $searchResultFactory;
 
-    protected MockObject|RemoteResourceFactory $remoteResourceFactoryMock;
+    private MockObject $remoteResourceFactoryMock;
 
+    #[\Override]
     protected function setUp(): void
     {
         $this->remoteResourceFactoryMock = self::createMock(RemoteResourceFactory::class);
@@ -49,100 +50,101 @@ final class SearchResultTest extends AbstractTestCase
 
     public static function createDataProvider(): iterable
     {
-        return [
+        yield [
             [
-                [
-                    'total_count' => 2,
-                    'next_cursor' => 'dsr943565kjosdf',
-                    'resources' => [
-                        [
-                            'public_id' => 'c87hg9xfxrd4itiim3t0',
-                            'vesrion' => 435464523,
-                            'resource_type' => 'image',
-                            'type' => 'upload',
-                            'secure_url' => 'https://res.cloudinary.com/demo/image/upload/v1371995958/c87hg9xfxrd4itiim3t0.jpg',
-                        ],
-                        [
-                            'public_id' => 'c87hg9xfxrd4defe3t0',
-                            'resource_type' => 'video',
-                            'version' => 547034322,
-                            'type' => 'upload',
-                            'secure_url' => 'https://res.cloudinary.com/demo/image/upload/v1371995958/c87hg9xfxrd4defe3t0.mp4',
-                        ],
-                    ],
-                ],
-                new SearchResult(
-                    2,
-                    'dsr943565kjosdf',
+                'total_count' => 2,
+                'next_cursor' => 'dsr943565kjosdf',
+                'resources' => [
                     [
-                        new RemoteResource(
-                            remoteId: 'upload|image|c87hg9xfxrd4itiim3t0',
-                            type: 'image',
-                            url: 'https://res.cloudinary.com/demo/image/upload/c87hg9xfxrd4itiim3t0.jpg',
-                            md5: 'e522f43cf89aa0afd03387c37e2b6e29',
-                            name: 'c87hg9xfxrd4itiim3t0',
-                            version: '435464523',
-                        ),
-                        new RemoteResource(
-                            remoteId: 'upload|video|c87hg9xfxrd4defe3t0',
-                            type: 'video',
-                            url: 'https://res.cloudinary.com/demo/image/upload/c87hg9xfxrd4defe3t0.mp4',
-                            md5: 'e522f43cf89aa0afd03387c37e2b6e29',
-                            name: 'c87hg9xfxrd4defe3t0',
-                            version: '547034322',
-                        ),
+                        'public_id' => 'c87hg9xfxrd4itiim3t0',
+                        'vesrion' => 435464523,
+                        'resource_type' => 'image',
+                        'type' => 'upload',
+                        'secure_url' => 'https://res.cloudinary.com/demo/image/upload/v1371995958/c87hg9xfxrd4itiim3t0.jpg',
                     ],
-                ),
-            ],
-            [
-                [
-                    'total_count' => 1,
-                    'resources' => [
-                        [
-                            'public_id' => 'media/image/c87hg9xfxrd4itiim3t0',
-                            'version' => 465788331,
-                            'resource_type' => 'image',
-                            'type' => 'upload',
-                            'secure_url' => 'https://res.cloudinary.com/demo/image/upload/v1371995958/media/image/c87hg9xfxrd4itiim3t0.jpg',
-                        ],
-                    ],
-                ],
-                new SearchResult(
-                    1,
-                    null,
                     [
-                        new RemoteResource(
-                            remoteId: 'upload|image|c87hg9xfxrd4itiim3t0',
-                            type: 'image',
-                            url: 'https://res.cloudinary.com/demo/image/upload/media/image/c87hg9xfxrd4itiim3t0.jpg',
-                            md5: 'e522f43cf89aa0afd03387c37e2b6e29',
-                            name: 'c87hg9xfxrd4itiim3t0',
-                            version: '465788331',
-                            folder: Folder::fromPath('media/image'),
-                        ),
+                        'public_id' => 'c87hg9xfxrd4defe3t0',
+                        'resource_type' => 'video',
+                        'version' => 547034322,
+                        'type' => 'upload',
+                        'secure_url' => 'https://res.cloudinary.com/demo/image/upload/v1371995958/c87hg9xfxrd4defe3t0.mp4',
                     ],
-                ),
-            ],
-            [
-                [
-                    'total_count' => 0,
-                    'next_cursor' => null,
-                    'resources' => [],
                 ],
-                new SearchResult(
-                    0,
-                    null,
-                    [],
-                ),
             ],
+            new SearchResult(
+                2,
+                'dsr943565kjosdf',
+                [
+                    new RemoteResource(
+                        remoteId: 'upload|image|c87hg9xfxrd4itiim3t0',
+                        type: 'image',
+                        url: 'https://res.cloudinary.com/demo/image/upload/c87hg9xfxrd4itiim3t0.jpg',
+                        md5: 'e522f43cf89aa0afd03387c37e2b6e29',
+                        name: 'c87hg9xfxrd4itiim3t0',
+                        version: '435464523',
+                    ),
+                    new RemoteResource(
+                        remoteId: 'upload|video|c87hg9xfxrd4defe3t0',
+                        type: 'video',
+                        url: 'https://res.cloudinary.com/demo/image/upload/c87hg9xfxrd4defe3t0.mp4',
+                        md5: 'e522f43cf89aa0afd03387c37e2b6e29',
+                        name: 'c87hg9xfxrd4defe3t0',
+                        version: '547034322',
+                    ),
+                ],
+            ),
+        ];
+
+        yield [
             [
+                'total_count' => 1,
+                'resources' => [
+                    [
+                        'public_id' => 'media/image/c87hg9xfxrd4itiim3t0',
+                        'version' => 465788331,
+                        'resource_type' => 'image',
+                        'type' => 'upload',
+                        'secure_url' => 'https://res.cloudinary.com/demo/image/upload/v1371995958/media/image/c87hg9xfxrd4itiim3t0.jpg',
+                    ],
+                ],
+            ],
+            new SearchResult(
+                1,
+                null,
+                [
+                    new RemoteResource(
+                        remoteId: 'upload|image|c87hg9xfxrd4itiim3t0',
+                        type: 'image',
+                        url: 'https://res.cloudinary.com/demo/image/upload/media/image/c87hg9xfxrd4itiim3t0.jpg',
+                        md5: 'e522f43cf89aa0afd03387c37e2b6e29',
+                        name: 'c87hg9xfxrd4itiim3t0',
+                        version: '465788331',
+                        folder: Folder::fromPath('media/image'),
+                    ),
+                ],
+            ),
+        ];
+
+        yield [
+            [
+                'total_count' => 0,
+                'next_cursor' => null,
+                'resources' => [],
+            ],
+            new SearchResult(
+                0,
+                null,
                 [],
-                new SearchResult(
-                    0,
-                    null,
-                    [],
-                ),
-            ],
+            ),
+        ];
+
+        yield [
+            [],
+            new SearchResult(
+                0,
+                null,
+                [],
+            ),
         ];
     }
 }

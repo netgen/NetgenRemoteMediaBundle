@@ -6,22 +6,34 @@ namespace Netgen\RemoteMedia\API\Values;
 
 use Netgen\RemoteMedia\Exception\CropSettingsNotFoundException;
 
+use function array_map;
 use function trim;
 
 class RemoteResourceLocation
 {
     use TimestampableTrait;
 
+    /**
+     * The crop settings are stored as arrays, see CropSettings::toArray().
+     *
+     * @var array<array{variationName: string, x: int, y: int, width: int, height: int}>
+     */
+    private array $cropSettings = [];
+
+    /**
+     * @param CropSettings[] $cropSettings
+     */
     public function __construct(
         private RemoteResource $remoteResource,
         private ?string $source = null,
-        private array $cropSettings = [],
+        array $cropSettings = [],
         private ?string $watermarkText = null,
         private ?int $id = null,
         private ?string $altTextOverride = null,
         private ?string $captionOverride = null,
         private ?int $position = null,
     ) {
+        $this->setCropSettings($cropSettings);
         $this->setAltTextOverride($altTextOverride);
         $this->setCaptionOverride($captionOverride);
     }
@@ -53,7 +65,10 @@ class RemoteResourceLocation
      */
     public function getCropSettings(): array
     {
-        return $this->cropSettings;
+        return array_map(
+            static fn (array $cropSettings): CropSettings => CropSettings::fromArray($cropSettings['variationName'], $cropSettings),
+            $this->cropSettings,
+        );
     }
 
     /**
@@ -61,7 +76,10 @@ class RemoteResourceLocation
      */
     public function setCropSettings(array $cropSettings): self
     {
-        $this->cropSettings = $cropSettings;
+        $this->cropSettings = array_map(
+            static fn (CropSettings $cropSettings): array => $cropSettings->toArray(),
+            $cropSettings,
+        );
 
         return $this;
     }
@@ -71,7 +89,7 @@ class RemoteResourceLocation
      */
     public function getCropSettingsForVariation(string $variationName): CropSettings
     {
-        foreach ($this->cropSettings as $cropSettings) {
+        foreach ($this->getCropSettings() as $cropSettings) {
             if ($cropSettings->getVariationName() === $variationName) {
                 return $cropSettings;
             }
@@ -105,7 +123,7 @@ class RemoteResourceLocation
      */
     public function setAltTextOverride(?string $altTextOverride): self
     {
-        $this->altTextOverride = self::normalizeOverride($altTextOverride);
+        $this->altTextOverride = $this->normalizeOverride($altTextOverride);
 
         return $this;
     }
@@ -123,7 +141,7 @@ class RemoteResourceLocation
      */
     public function setCaptionOverride(?string $captionOverride): self
     {
-        $this->captionOverride = self::normalizeOverride($captionOverride);
+        $this->captionOverride = $this->normalizeOverride($captionOverride);
 
         return $this;
     }
@@ -173,7 +191,7 @@ class RemoteResourceLocation
         return $this;
     }
 
-    private static function normalizeOverride(?string $value): ?string
+    private function normalizeOverride(?string $value): ?string
     {
         return $value === null || trim($value) === '' ? null : $value;
     }

@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace Netgen\RemoteMedia\Tests\Core\Provider\Cloudinary;
 
+use Cloudinary\Api\ApiUtils;
 use Doctrine\ORM\EntityManagerInterface;
-use Doctrine\Persistence\ObjectRepository;
+use Doctrine\ORM\EntityRepository;
 use Netgen\RemoteMedia\API\Search\Query;
 use Netgen\RemoteMedia\API\Search\Result;
 use Netgen\RemoteMedia\API\Upload\FileStruct;
@@ -38,14 +39,15 @@ use function sprintf;
 #[CoversClass(CloudinaryProvider::class)]
 final class CloudinaryProviderTest extends AbstractTestCase
 {
-    protected CloudinaryProvider $cloudinaryProvider;
+    private CloudinaryProvider $cloudinaryProvider;
 
-    protected CloudinaryProvider $cloudinaryProviderDynamic;
+    private CloudinaryProvider $cloudinaryProviderDynamic;
 
-    protected GatewayInterface|MockObject $gateway;
+    private MockObject $gateway;
 
-    protected LoggerInterface|MockObject $logger;
+    private MockObject $logger;
 
+    #[\Override]
     protected function setUp(): void
     {
         $this->gateway = $this->createMock(GatewayInterface::class);
@@ -58,8 +60,8 @@ final class CloudinaryProviderTest extends AbstractTestCase
             ->method('getRepository')
             ->willReturnMap(
                 [
-                    [RemoteResource::class, $this->createMock(ObjectRepository::class)],
-                    [RemoteResourceLocation::class, $this->createMock(ObjectRepository::class)],
+                    [RemoteResource::class, $this->createMock(EntityRepository::class)],
+                    [RemoteResourceLocation::class, $this->createMock(EntityRepository::class)],
                 ],
             );
 
@@ -497,6 +499,39 @@ final class CloudinaryProviderTest extends AbstractTestCase
         $this->cloudinaryProvider->updateOnRemote($resource);
     }
 
+    public function testUpdateOnRemoteWithoutAltTextAndCaption(): void
+    {
+        $resource = new RemoteResource(
+            remoteId: 'upload|image|media/images/image.jpg',
+            type: 'image',
+            url: 'https://cloudinary.com/test/upload/images/image.jpg',
+            md5: 'e522f43cf89aa0afd03387c37e2b6e29',
+            name: 'image.jpg',
+            originalFilename: 'image.jpg',
+            size: 95,
+            tags: ['tag1'],
+        );
+
+        // Cloudinary SDK 3 can't serialize a null context value, an empty one clears it on the remote.
+        $expectedOptions = [
+            'context' => [
+                'alt' => '',
+                'caption' => '',
+                'original_filename' => 'image.jpg',
+            ],
+            'tags' => ['tag1'],
+        ];
+
+        $this->gateway
+            ->expects(self::once())
+            ->method('update')
+            ->with(CloudinaryRemoteId::fromRemoteId($resource->getRemoteId()), self::identicalTo($expectedOptions));
+
+        $this->cloudinaryProvider->updateOnRemote($resource);
+
+        self::assertSame('alt=|caption=|original_filename=image.jpg', ApiUtils::serializeContext($expectedOptions['context']));
+    }
+
     public function testUpdateOnRemoteWithEmptyTags(): void
     {
         $resource = new RemoteResource(
@@ -883,7 +918,6 @@ final class CloudinaryProviderTest extends AbstractTestCase
             ],
             'type' => 'upload',
             'resource_type' => 'image',
-            'access_mode' => 'public',
             'access_control' => [['access_type' => 'anonymous']],
             'tags' => [],
             'folder' => 'upload/images',

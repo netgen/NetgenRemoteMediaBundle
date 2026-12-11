@@ -10,7 +10,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Twig;
 
-final class View
+final readonly class View
 {
     public function __construct(
         private ProviderInterface $provider,

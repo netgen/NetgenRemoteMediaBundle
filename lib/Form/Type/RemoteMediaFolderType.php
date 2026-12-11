@@ -18,9 +18,10 @@ use function array_replace;
 final class RemoteMediaFolderType extends AbstractType
 {
     public function __construct(
-        private DataTransformerInterface $transformer,
+        private readonly DataTransformerInterface $transformer,
     ) {}
 
+    #[\Override]
     public function configureOptions(OptionsResolver $resolver): void
     {
         $resolver->setDefaults([
@@ -29,6 +30,7 @@ final class RemoteMediaFolderType extends AbstractType
         ]);
     }
 
+    #[\Override]
     public function buildForm(FormBuilderInterface $builder, array $options): void
     {
         $builder->add('folder', HiddenType::class, ['required' => false]);
@@ -36,6 +38,7 @@ final class RemoteMediaFolderType extends AbstractType
         $builder->addModelTransformer($this->transformer);
     }
 
+    #[\Override]
     public function buildView(FormView $view, FormInterface $form, array $options): void
     {
         $parentFolder = null;

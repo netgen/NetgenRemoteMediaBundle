@@ -55,20 +55,12 @@ final class ResourceType
 
     public function toCloudinaryType(string $type): string
     {
-        switch ($type) {
-            case RemoteResource::TYPE_IMAGE:
-                return 'image';
-
-            case RemoteResource::TYPE_DOCUMENT:
-                return 'image|raw';
-
-            case RemoteResource::TYPE_VIDEO:
-            case RemoteResource::TYPE_AUDIO:
-                return 'video';
-
-            default:
-                return 'raw';
-        }
+        return match ($type) {
+            RemoteResource::TYPE_IMAGE => 'image',
+            RemoteResource::TYPE_DOCUMENT => 'image|raw',
+            RemoteResource::TYPE_VIDEO, RemoteResource::TYPE_AUDIO => 'video',
+            default => 'raw',
+        };
     }
 
     /**

@@ -8,12 +8,13 @@ use Netgen\RemoteMedia\API\Factory\RemoteResource as RemoteResourceFactory;
 use Netgen\RemoteMedia\API\Factory\SearchResult as SearchResultFactoryInterface;
 use Netgen\RemoteMedia\API\Search\Result;
 
-final class SearchResult implements SearchResultFactoryInterface
+final readonly class SearchResult implements SearchResultFactoryInterface
 {
     public function __construct(
         private RemoteResourceFactory $remoteResourceFactory,
     ) {}
 
+    #[\Override]
     public function create(mixed $data): Result
     {
         $resources = [];

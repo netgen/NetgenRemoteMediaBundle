@@ -20,14 +20,14 @@
         <field name="originalFilename" column="original_filename" type="text" length="65535" nullable="false" />
         <field name="md5" column="md5" type="string" length="64" nullable="false" />
         <field name="version" column="version" type="string" length="100" nullable="true" />
-        <field name="folder" column="folder" type="object" nullable="true" />
+        <field name="folder" column="folder" type="text" length="65535" nullable="true" />
         <field name="visibility" column="visibility" type="string" length="100" nullable="false" />
         <field name="size" column="size" type="integer" nullable="false" />
         <field name="altText" column="alt_text" type="text" length="1000" nullable="true" />
         <field name="caption" column="caption" type="text" length="1000" nullable="true" />
-        <field name="tags" column="tags" type="array" nullable="true" />
-        <field name="metadata" column="metadata" type="array" nullable="true" />
-        <field name="context" column="context" type="array" nullable="true" />
+        <field name="tags" column="tags" type="json" nullable="true" />
+        <field name="metadata" column="metadata" type="json" nullable="true" />
+        <field name="context" column="context" type="json" nullable="true" />
 
         <field name="createdAt" column="created_at" type="datetime_immutable" />
         <field name="updatedAt" column="updated_at" type="datetime_immutable" />

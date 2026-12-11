@@ -9,7 +9,7 @@ use Netgen\RemoteMedia\API\Values\AuthToken;
 use Netgen\RemoteMedia\Service\RemoteResourceService;
 use Symfony\Component\HttpFoundation\JsonResponse;
 
-final class SelectedImage
+final readonly class SelectedImage
 {
     public function __construct(
         private ProviderInterface $provider,

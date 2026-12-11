@@ -29,9 +29,9 @@ use const JSON_ERROR_NONE;
  */
 final class RemoteMediaCollectionEntryExtractor
 {
-    private const STRING_FIELDS = ['type', 'altText', 'caption', 'altTextOverride', 'captionOverride', 'watermarkText'];
+    private const array STRING_FIELDS = ['type', 'altText', 'caption', 'altTextOverride', 'captionOverride', 'watermarkText'];
 
-    private const CROP_COORDINATES = ['x', 'y', 'w', 'h', 'width', 'height'];
+    private const array CROP_COORDINATES = ['x', 'y', 'w', 'h', 'width', 'height'];
 
     /**
      * Entries without a remote ID are skipped. Of the entries repeating a

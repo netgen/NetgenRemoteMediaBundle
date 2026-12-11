@@ -9,7 +9,8 @@ use Symfony\Component\Form\DataTransformerInterface;
 
 final class RemoteMediaFolderTransformer implements DataTransformerInterface
 {
-    public function transform($value)
+    #[\Override]
+    public function transform(mixed $value): mixed
     {
         if (!$value instanceof Folder) {
             return null;
@@ -20,7 +21,8 @@ final class RemoteMediaFolderTransformer implements DataTransformerInterface
         ];
     }
 
-    public function reverseTransform($value)
+    #[\Override]
+    public function reverseTransform(mixed $value): mixed
     {
         return ($value['folder'] ?? null) !== null ? Folder::fromPath($value['folder']) : null;
     }

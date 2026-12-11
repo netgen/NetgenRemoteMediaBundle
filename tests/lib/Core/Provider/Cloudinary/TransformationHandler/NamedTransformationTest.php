@@ -12,8 +12,9 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(NamedTransformation::class)]
 final class NamedTransformationTest extends TestCase
 {
-    protected NamedTransformation $namedTransformation;
+    private NamedTransformation $namedTransformation;
 
+    #[\Override]
     protected function setUp(): void
     {
         $this->namedTransformation = new NamedTransformation();

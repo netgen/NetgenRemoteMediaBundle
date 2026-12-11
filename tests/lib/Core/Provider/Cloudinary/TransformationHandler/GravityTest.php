@@ -12,8 +12,9 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(Gravity::class)]
 final class GravityTest extends TestCase
 {
-    protected Gravity $gravity;
+    private Gravity $gravity;
 
+    #[\Override]
     protected function setUp(): void
     {
         $this->gravity = new Gravity();

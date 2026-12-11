@@ -15,10 +15,11 @@ use Symfony\Component\Form\PreloadedExtension;
 use Symfony\Component\Form\Test\TypeTestCase;
 
 #[CoversClass(RemoteMediaFolderType::class)]
-class RemoteMediaFolderTypeTest extends TypeTestCase
+final class RemoteMediaFolderTypeTest extends TypeTestCase
 {
-    private DataTransformerInterface|MockObject $dataTransformerMock;
+    private MockObject $dataTransformerMock;
 
+    #[\Override]
     protected function setUp(): void
     {
         $this->dataTransformerMock = $this->createMock(DataTransformerInterface::class);
@@ -90,130 +91,135 @@ class RemoteMediaFolderTypeTest extends TypeTestCase
 
     public static function submitDataProvider(): iterable
     {
-        return [
+        yield [
             [
-                [
-                    'folder' => 'media/images',
-                ],
-                [],
-                [
-                    'folder' => 'media/images',
-                ],
-                Folder::fromPath('media/images'),
-                [
-                    'folder' => 'media/images',
-                ],
-                [
-                    'parent_folder' => null,
-                ],
+                'folder' => 'media/images',
+            ],
+            [],
+            [
+                'folder' => 'media/images',
+            ],
+            Folder::fromPath('media/images'),
+            [
+                'folder' => 'media/images',
             ],
             [
-                [
-                    'folder' => 'media/images',
-                ],
-                [
-                    'parent_folder' => Folder::fromPath('media'),
-                ],
-                [
-                    'folder' => 'media/images',
-                ],
-                Folder::fromPath('media/images'),
-                [
-                    'folder' => 'media/images',
-                ],
-                [
-                    'parent_folder' => ['id' => 'media', 'label' => 'media'],
-                ],
+                'parent_folder' => null,
+            ],
+        ];
+
+        yield [
+            [
+                'folder' => 'media/images',
             ],
             [
-                [
-                    'folder' => 'media/images',
-                ],
-                [
-                    'parent_folder' => 'media',
-                ],
-                [
-                    'folder' => 'media/images',
-                ],
-                Folder::fromPath('media/images'),
-                [
-                    'folder' => 'media/images',
-                ],
-                [
-                    'parent_folder' => ['id' => 'media', 'label' => 'media'],
-                ],
+                'parent_folder' => Folder::fromPath('media'),
             ],
             [
-                [
-                    'folder' => 'media/images/new',
-                ],
-                [
-                    'parent_folder' => Folder::fromPath('media/images'),
-                ],
-                [
-                    'folder' => 'media/images/new',
-                ],
-                Folder::fromPath('media/images/new'),
-                [
-                    'folder' => 'media/images/new',
-                ],
-                [
-                    'parent_folder' => ['id' => 'media/images', 'label' => 'images'],
-                ],
+                'folder' => 'media/images',
+            ],
+            Folder::fromPath('media/images'),
+            [
+                'folder' => 'media/images',
             ],
             [
-                [
-                    'folder' => null,
-                ],
-                [
-                    'parent_folder' => Folder::fromPath('media/images'),
-                ],
-                [
-                    'folder' => null,
-                ],
-                null,
-                [
-                    'folder' => null,
-                ],
-                [
-                    'parent_folder' => ['id' => 'media/images', 'label' => 'images'],
-                ],
+                'parent_folder' => ['id' => 'media', 'label' => 'media'],
+            ],
+        ];
+
+        yield [
+            [
+                'folder' => 'media/images',
             ],
             [
-                [
-                    'test' => 'something',
-                ],
-                [
-                    'parent_folder' => Folder::fromPath('media/images'),
-                ],
-                [
-                    'folder' => null,
-                ],
-                null,
-                [
-                    'folder' => null,
-                ],
-                [
-                    'parent_folder' => ['id' => 'media/images', 'label' => 'images'],
-                ],
+                'parent_folder' => 'media',
             ],
             [
-                [],
-                [],
-                [
-                    'folder' => null,
-                ],
-                null,
-                [
-                    'folder' => null,
-                ],
-                [
-                    'parent_folder' => null,
-                ],
+                'folder' => 'media/images',
+            ],
+            Folder::fromPath('media/images'),
+            [
+                'folder' => 'media/images',
+            ],
+            [
+                'parent_folder' => ['id' => 'media', 'label' => 'media'],
+            ],
+        ];
+
+        yield [
+            [
+                'folder' => 'media/images/new',
+            ],
+            [
+                'parent_folder' => Folder::fromPath('media/images'),
+            ],
+            [
+                'folder' => 'media/images/new',
+            ],
+            Folder::fromPath('media/images/new'),
+            [
+                'folder' => 'media/images/new',
+            ],
+            [
+                'parent_folder' => ['id' => 'media/images', 'label' => 'images'],
+            ],
+        ];
+
+        yield [
+            [
+                'folder' => null,
+            ],
+            [
+                'parent_folder' => Folder::fromPath('media/images'),
+            ],
+            [
+                'folder' => null,
+            ],
+            null,
+            [
+                'folder' => null,
+            ],
+            [
+                'parent_folder' => ['id' => 'media/images', 'label' => 'images'],
+            ],
+        ];
+
+        yield [
+            [
+                'test' => 'something',
+            ],
+            [
+                'parent_folder' => Folder::fromPath('media/images'),
+            ],
+            [
+                'folder' => null,
+            ],
+            null,
+            [
+                'folder' => null,
+            ],
+            [
+                'parent_folder' => ['id' => 'media/images', 'label' => 'images'],
+            ],
+        ];
+
+        yield [
+            [],
+            [],
+            [
+                'folder' => null,
+            ],
+            null,
+            [
+                'folder' => null,
+            ],
+            [
+                'parent_folder' => null,
             ],
         ];
     }
 
+    #[\Override]
     protected function getExtensions(): array
     {
         $type = new RemoteMediaFolderType($this->dataTransformerMock);

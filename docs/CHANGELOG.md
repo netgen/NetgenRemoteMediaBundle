@@ -16,6 +16,16 @@
 * `@NetgenRemoteMedia/app/interactions.html.twig` no longer takes `location_id`, pass `locations` and add `collectionPayload` to `input_fields`
 * `RemoteResourceService::handleRemoteUpdate()` (CKEditor `location/create` and `location/update`) and `RemoteMediaType` no longer delete a resource which doesn't exist on the remote anymore, the change is stored locally only, a warning with the remote ID is logged and `handleRemoteUpdate()` returns `false`
 * the frontend assets are rebuilt, run `assets:install` again
+* minimum PHP version is now 8.3
+* supported Symfony versions are 5.4, 7.4 and 8.x (6.x is no longer supported)
+* supported Doctrine ORM versions are 2.20+ and 3.6+
+* `cloudinary/cloudinary_php` is now required in version 3.3+
+* conflicts with `doctrine/common` below 3.1, which can't create Doctrine ORM 2 proxies for methods with union types
+* data transformers now declare `mixed` parameter and return types
+* `VisibilityType::toCloudinaryAccessMode()` is removed
+* the code uses PHP 8.3: the value objects (`Folder`, `CropSettings`, `RemoteResourceVariation`, `Result`, `FileStruct`, `ResourceStruct`), controllers and most services are `readonly` classes, constants of final classes are typed, protected properties of final classes are private, overriding methods have `#[\Override]`
+* `ResourceStruct::getResourceType()` and `ResourceStruct::getFilename()` return `string` instead of `?string`, the controllers return `JsonResponse` instead of `Response`
+* the `ngrm_remote_resource.folder` column stores the folder path as `TEXT`, `tags`, `metadata` and `context` of `ngrm_remote_resource` and `crop_settings` of `ngrm_remote_resource_location` are `JSON` columns, Doctrine DBAL 4 has no `array` and `object` types anymore, run the `Version040100` migration which converts the stored values, the entity getters and setters are unchanged, clear the cache pool of the bundle, see [UPGRADE.md](UPGRADE.md)
 
 ### Added
 
@@ -27,6 +37,8 @@
 * reordering of the field's resources by drag and drop, with buttons and in a compact view with small tiles for long galleries, the page scrolls while an item is dragged to its edge
 * `position` on `RemoteResourceLocation` (`getPosition()` and `setPosition()`), the form sets it to the index of the location in the collection, use `#[ORM\OrderBy(['position' => 'ASC'])]` to load the collection in that order
 * Doctrine migration `Version040000` which adds the `position` column to `ngrm_remote_resource_location`
+* Doctrine migration `Version040100` which converts the serialized folders to paths and the other serialized values to JSON, it runs on MySQL only and lists the values it can't convert without changing anything
+* `CropSettings::toArray()`
 * `ngrm_vue_translations()` TWIG function which returns the translated labels of the interface, the templates and the `/configuration` endpoint build the labels from the same list
 * `validators` translation domain with the `ngrm.form.upload_limit_exceeded` message (en, hr and no), it says how many resources are over the limit (`{{ excess }}`)
 * a resource can be added to a `RemoteMediaType` field only once: a `collectionPayload` entry without `locationId` is ignored if an earlier entry, or any entry with a `locationId`, has the same `remoteId`, stored locations of the same resource are kept
@@ -60,6 +72,9 @@
 * Norwegian translations cover the whole interface
 * the Croatian label of the root folder is `(korijenska mapa)`
 * the Cloudinary provider reads the alt text of a resource loaded from the API (eg. `loadFromRemote()`) from `alt` in the context, as it's written, it was always `null` (`alt_text` is still read for older resources)
+* the console commands are configured with `#[AsCommand]`
+* `CloudinaryApiGateway` passes its Cloudinary configuration to the SDK API clients instead of relying on the global instance
+* `AbstractProvider` calls `EntityManager::flush()` without the entity (the argument is removed in Doctrine ORM 3), on Doctrine ORM 2 storing or removing a resource or a location also flushes the other pending changes of the entity manager
 
 ### Removed
 
@@ -67,6 +82,14 @@
 * unused interface labels (`Search for media`, `Cancel`, `next`, `prev` etc.) from the widget and `/configuration` translations, the interface uses the `ngrm.edit.vue.*` keys
 * unused `ngrm.edit.vue.*` labels (`browse.empty_folder`, `browse.empty_folder_hint`, `browse.select`, `browse.load_more`, `interactions.remove_media`, `interactions.quick_upload`, `upload.modal_title` and `upload.button.upload`)
 * the upload modal, uploads go through the upload panel
+* `symfony/proxy-manager-bridge` dependency (it was not used)
+* the `access_mode` upload parameter, Cloudinary no longer supports it, the visibility is still set with `type` and `access_control`
+
+### Fixed
+
+* API usage no longer fails when Cloudinary does not return the rate limit reset header
+* bundle configuration no longer defines default values on required nodes (invalid since Symfony 8)
+* counting the resources in a folder searches by `asset_folder` in the dynamic folder mode, it always searched by `folder`, which only the fixed folder mode has
 
 ## 3.1.0
 

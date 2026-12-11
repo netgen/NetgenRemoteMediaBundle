@@ -72,6 +72,7 @@ final class RemoteMediaTypeTest extends TypeTestCase
 
     private int $loadFromRemoteCalls = 0;
 
+    #[\Override]
     protected function setUp(): void
     {
         $this->providerMock = $this->createMock(ProviderInterface::class);
@@ -589,7 +590,7 @@ final class RemoteMediaTypeTest extends TypeTestCase
         self::assertFalse($form->isValid());
         self::assertFalse($parentForm->isValid());
         // The error stays on the field instead of bubbling up to the parent form.
-        self::assertSame([$expectedMessage], self::errorMessages($form));
+        self::assertSame([$expectedMessage], $this->errorMessages($form));
         self::assertCount(0, $parentForm->getErrors());
     }
 
@@ -668,7 +669,7 @@ final class RemoteMediaTypeTest extends TypeTestCase
         $form->submit(['collectionPayload' => json_encode($entries)]);
 
         self::assertFalse($form->isValid());
-        self::assertSame([$expectedMessage], self::errorMessages($form));
+        self::assertSame([$expectedMessage], $this->errorMessages($form));
         self::assertSame(0, $this->loadFromRemoteCalls);
     }
 
@@ -714,7 +715,7 @@ final class RemoteMediaTypeTest extends TypeTestCase
         self::assertFalse($form->isValid());
         self::assertSame(
             ['Too many files selected (3). The maximum allowed is 1, remove at least 2.'],
-            self::errorMessages($form),
+            $this->errorMessages($form),
         );
         self::assertCount(3, $form->createView()->vars['remote_media_locations']);
     }
@@ -1021,222 +1022,231 @@ final class RemoteMediaTypeTest extends TypeTestCase
 
     public static function emptyDataDataProvider(): iterable
     {
-        return [
-            'no data' => [null],
-            'empty collection' => [new ArrayCollection()],
-        ];
+        yield 'no data' => [null];
+
+        yield 'empty collection' => [new ArrayCollection()];
     }
 
     public static function unreadableSubmissionDataProvider(): iterable
     {
-        return [
-            'malformed JSON' => [['collectionPayload' => '{"remoteId":']],
-            'JSON object' => [['collectionPayload' => '{"remoteId":"upload|image|6.jpg"}']],
-        ];
+        yield 'malformed JSON' => [['collectionPayload' => '{"remoteId":']];
+
+        yield 'JSON object' => [['collectionPayload' => '{"remoteId":"upload|image|6.jpg"}']];
     }
 
     public static function emptySubmissionDataProvider(): iterable
     {
-        return [
-            'empty list' => [['collectionPayload' => '[]']],
-            'empty string' => [['collectionPayload' => '']],
-            'null payload' => [['collectionPayload' => null]],
-            'no payload' => [[]],
-            'null' => [null],
-        ];
+        yield 'empty list' => [['collectionPayload' => '[]']];
+
+        yield 'empty string' => [['collectionPayload' => '']];
+
+        yield 'null payload' => [['collectionPayload' => null]];
+
+        yield 'no payload' => [[]];
+
+        yield 'null' => [null];
     }
 
     public static function uploadLimitDataProvider(): iterable
     {
-        return [
-            'default is unlimited' => [[], null],
-            'null is unlimited' => [['upload_limit' => null], null],
-            'single resource' => [['upload_limit' => 1], 1],
-            'several resources' => [['upload_limit' => 3], 3],
-        ];
+        yield 'default is unlimited' => [[], null];
+
+        yield 'null is unlimited' => [['upload_limit' => null], null];
+
+        yield 'single resource' => [['upload_limit' => 1], 1];
+
+        yield 'several resources' => [['upload_limit' => 3], 3];
     }
 
     public static function invalidUploadLimitDataProvider(): iterable
     {
-        return [
-            'zero' => [0],
-            'negative' => [-1],
-            'string' => ['3'],
-            'float' => [1.5],
-        ];
+        yield 'zero' => [0];
+
+        yield 'negative' => [-1];
+
+        yield 'string' => ['3'];
+
+        yield 'float' => [1.5];
     }
 
     public static function viewOptionsDataProvider(): iterable
     {
-        return [
-            'defaults' => [
-                [],
-                [
-                    'variation_group' => 'default',
-                    'allowed_variations' => [],
-                    'allowed_visibilities' => [],
-                    'allowed_types' => [],
-                    'allowed_tags' => [],
-                    'parent_folder' => null,
-                    'folder' => null,
-                    'upload_context' => [],
-                    'disable_upload' => false,
-                    'hide_filename' => false,
-                    'upload_limit' => null,
-                    'location_source' => 'form_gallery',
-                    'remote_media_locations' => [],
-                ],
+        yield 'defaults' => [
+            [],
+            [
+                'variation_group' => 'default',
+                'allowed_variations' => [],
+                'allowed_visibilities' => [],
+                'allowed_types' => [],
+                'allowed_tags' => [],
+                'parent_folder' => null,
+                'folder' => null,
+                'upload_context' => [],
+                'disable_upload' => false,
+                'hide_filename' => false,
+                'upload_limit' => null,
+                'location_source' => 'form_gallery',
+                'remote_media_locations' => [],
             ],
-            'folders as paths' => [
-                [
-                    'variation_group' => null,
-                    'allowed_visibilities' => ['public', 'other'],
-                    'allowed_types' => ['image', 'video', 'pdf'],
-                    'allowed_tags' => ['tag1', 'tag2'],
-                    'parent_folder' => 'media/test',
-                    'folder' => 'media',
-                    'upload_context' => ['test'],
-                    'location_source' => 'product_gallery',
-                ],
-                [
-                    'variation_group' => 'default',
-                    'allowed_visibilities' => ['public'],
-                    'allowed_types' => ['image', 'video'],
-                    'allowed_tags' => ['tag1'],
-                    'parent_folder' => ['id' => 'media/test', 'label' => 'test'],
-                    'folder' => ['id' => 'media', 'label' => 'media'],
-                    'upload_context' => [],
-                    'location_source' => 'product_gallery',
-                ],
+        ];
+
+        yield 'folders as paths' => [
+            [
+                'variation_group' => null,
+                'allowed_visibilities' => ['public', 'other'],
+                'allowed_types' => ['image', 'video', 'pdf'],
+                'allowed_tags' => ['tag1', 'tag2'],
+                'parent_folder' => 'media/test',
+                'folder' => 'media',
+                'upload_context' => ['test'],
+                'location_source' => 'product_gallery',
             ],
-            'folders as objects' => [
-                [
-                    'variation_group' => 'product_image',
-                    'allowed_visibilities' => ['protected'],
-                    'allowed_types' => ['other'],
-                    'parent_folder' => Folder::fromPath('media/test'),
-                    'folder' => Folder::fromPath('media'),
-                    'upload_context' => [
-                        'alt' => 'Some alt',
-                        'caption' => 'Some caption',
-                        'type' => 'product_image',
-                    ],
-                    'disable_upload' => true,
-                    'hide_filename' => true,
-                    'upload_limit' => 1,
+            [
+                'variation_group' => 'default',
+                'allowed_visibilities' => ['public'],
+                'allowed_types' => ['image', 'video'],
+                'allowed_tags' => ['tag1'],
+                'parent_folder' => ['id' => 'media/test', 'label' => 'test'],
+                'folder' => ['id' => 'media', 'label' => 'media'],
+                'upload_context' => [],
+                'location_source' => 'product_gallery',
+            ],
+        ];
+
+        yield 'folders as objects' => [
+            [
+                'variation_group' => 'product_image',
+                'allowed_visibilities' => ['protected'],
+                'allowed_types' => ['other'],
+                'parent_folder' => Folder::fromPath('media/test'),
+                'folder' => Folder::fromPath('media'),
+                'upload_context' => [
+                    'alt' => 'Some alt',
+                    'caption' => 'Some caption',
+                    'type' => 'product_image',
                 ],
-                [
-                    'variation_group' => 'product_image',
-                    'allowed_visibilities' => ['protected'],
-                    'allowed_types' => ['other'],
-                    'allowed_tags' => [],
-                    'parent_folder' => ['id' => 'media/test', 'label' => 'test'],
-                    'folder' => ['id' => 'media', 'label' => 'media'],
-                    'upload_context' => [
-                        'alt' => 'Some alt',
-                        'caption' => 'Some caption',
-                        'type' => 'product_image',
-                    ],
-                    'disable_upload' => true,
-                    'hide_filename' => true,
-                    'upload_limit' => 1,
+                'disable_upload' => true,
+                'hide_filename' => true,
+                'upload_limit' => 1,
+            ],
+            [
+                'variation_group' => 'product_image',
+                'allowed_visibilities' => ['protected'],
+                'allowed_types' => ['other'],
+                'allowed_tags' => [],
+                'parent_folder' => ['id' => 'media/test', 'label' => 'test'],
+                'folder' => ['id' => 'media', 'label' => 'media'],
+                'upload_context' => [
+                    'alt' => 'Some alt',
+                    'caption' => 'Some caption',
+                    'type' => 'product_image',
                 ],
+                'disable_upload' => true,
+                'hide_filename' => true,
+                'upload_limit' => 1,
             ],
         ];
     }
 
     public static function missingPayloadDataProvider(): iterable
     {
-        return [
-            'field not submitted at all' => [null],
-            'no payload' => [[]],
-            'null payload' => [['collectionPayload' => null]],
-            'empty payload' => [['collectionPayload' => '']],
-        ];
+        yield 'field not submitted at all' => [null];
+
+        yield 'no payload' => [[]];
+
+        yield 'null payload' => [['collectionPayload' => null]];
+
+        yield 'empty payload' => [['collectionPayload' => '']];
     }
 
     public static function invalidSubmissionDataProvider(): iterable
     {
-        return [
-            'malformed JSON' => [
-                ['collectionPayload' => '{"remoteId":'],
-            ],
-            'JSON object instead of a list' => [
-                ['collectionPayload' => '{}'],
-            ],
-            'payload submitted as an array' => [
-                ['collectionPayload' => [['remoteId' => 'upload|image|6.jpg']]],
-            ],
-            'scalar submitted for the field' => [
-                '[]',
-            ],
-            'crop settings as an object' => [
-                ['collectionPayload' => json_encode([
-                    ['locationId' => 6, 'remoteId' => 'upload|image|6.jpg', 'cropSettings' => ['hero' => ['x' => 1, 'y' => 2, 'w' => 3, 'h' => 4]]],
-                ])],
-            ],
-            'alt text as an object' => [
-                ['collectionPayload' => json_encode([
-                    ['locationId' => 6, 'remoteId' => 'upload|image|6.jpg', 'altText' => ['en' => 'Alt']],
-                ])],
-            ],
-            'tags as a string' => [
-                ['collectionPayload' => json_encode([
-                    ['locationId' => 6, 'remoteId' => 'upload|image|6.jpg', 'tags' => 'one,two'],
-                ])],
-            ],
-            'location ID as a list' => [
-                ['collectionPayload' => json_encode([
-                    ['locationId' => [6], 'remoteId' => 'upload|image|6.jpg'],
-                ])],
-            ],
-            'fields of the single resource shape next to the payload' => [
-                ['collectionPayload' => '[]', 'remoteId' => 'upload|image|6.jpg', 'locationId' => '6'],
-            ],
+        yield 'malformed JSON' => [
+            ['collectionPayload' => '{"remoteId":'],
+        ];
+
+        yield 'JSON object instead of a list' => [
+            ['collectionPayload' => '{}'],
+        ];
+
+        yield 'payload submitted as an array' => [
+            ['collectionPayload' => [['remoteId' => 'upload|image|6.jpg']]],
+        ];
+
+        yield 'scalar submitted for the field' => [
+            '[]',
+        ];
+
+        yield 'crop settings as an object' => [
+            ['collectionPayload' => json_encode([
+                ['locationId' => 6, 'remoteId' => 'upload|image|6.jpg', 'cropSettings' => ['hero' => ['x' => 1, 'y' => 2, 'w' => 3, 'h' => 4]]],
+            ])],
+        ];
+
+        yield 'alt text as an object' => [
+            ['collectionPayload' => json_encode([
+                ['locationId' => 6, 'remoteId' => 'upload|image|6.jpg', 'altText' => ['en' => 'Alt']],
+            ])],
+        ];
+
+        yield 'tags as a string' => [
+            ['collectionPayload' => json_encode([
+                ['locationId' => 6, 'remoteId' => 'upload|image|6.jpg', 'tags' => 'one,two'],
+            ])],
+        ];
+
+        yield 'location ID as a list' => [
+            ['collectionPayload' => json_encode([
+                ['locationId' => [6], 'remoteId' => 'upload|image|6.jpg'],
+            ])],
+        ];
+
+        yield 'fields of the single resource shape next to the payload' => [
+            ['collectionPayload' => '[]', 'remoteId' => 'upload|image|6.jpg', 'locationId' => '6'],
         ];
     }
 
     public static function storedOverLimitSubmissionDataProvider(): iterable
     {
-        return [
-            'stored value submitted as it is' => [
-                ['collectionPayload' => json_encode([
-                    ['locationId' => 6, 'remoteId' => 'upload|image|6.jpg'],
-                    ['locationId' => 7, 'remoteId' => 'upload|image|7.jpg'],
-                    ['locationId' => 8, 'remoteId' => 'upload|image|8.jpg'],
-                ])],
-            ],
-            'no payload' => [[]],
-            'field not submitted at all' => [null],
+        yield 'stored value submitted as it is' => [
+            ['collectionPayload' => json_encode([
+                ['locationId' => 6, 'remoteId' => 'upload|image|6.jpg'],
+                ['locationId' => 7, 'remoteId' => 'upload|image|7.jpg'],
+                ['locationId' => 8, 'remoteId' => 'upload|image|8.jpg'],
+            ])],
         ];
+
+        yield 'no payload' => [[]];
+
+        yield 'field not submitted at all' => [null];
     }
 
     public static function constraintNotEnforcingRequiredFieldDataProvider(): iterable
     {
-        return [
-            'NotBlank' => [new NotBlank()],
-            'NotNull' => [new NotNull()],
-        ];
+        yield 'NotBlank' => [new NotBlank()];
+
+        yield 'NotNull' => [new NotNull()];
     }
 
     public static function remoteLookupsExceededMessageDataProvider(): iterable
     {
-        return [
-            ['en', 'Too many new files added at once (101). Add at most 100, save and then add the rest.'],
-            ['hr', 'Odjednom je dodano previše novih datoteka (101). Dodajte ih najviše 100, spremite pa dodajte ostale.'],
-            ['no', 'For mange nye filer er lagt til samtidig (101). Legg til maksimalt 100, lagre og legg deretter til resten.'],
-        ];
+        yield ['en', 'Too many new files added at once (101). Add at most 100, save and then add the rest.'];
+
+        yield ['hr', 'Odjednom je dodano previše novih datoteka (101). Dodajte ih najviše 100, spremite pa dodajte ostale.'];
+
+        yield ['no', 'For mange nye filer er lagt til samtidig (101). Legg til maksimalt 100, lagre og legg deretter til resten.'];
     }
 
     public static function limitExceededMessageDataProvider(): iterable
     {
-        return [
-            ['en', 'Too many files selected (3). The maximum allowed is 2, remove at least 1.'],
-            ['hr', 'Odabrano je previše datoteka (3). Najveći dopušteni broj je 2, uklonite barem 1.'],
-            ['no', 'For mange filer er valgt (3). Maksimalt tillatt antall er 2, fjern minst 1.'],
-        ];
+        yield ['en', 'Too many files selected (3). The maximum allowed is 2, remove at least 1.'];
+
+        yield ['hr', 'Odabrano je previše datoteka (3). Najveći dopušteni broj je 2, uklonite barem 1.'];
+
+        yield ['no', 'For mange filer er valgt (3). Maksimalt tillatt antall er 2, fjern minst 1.'];
     }
 
+    #[\Override]
     protected function getExtensions(): array
     {
         $service = new RemoteResourceService($this->providerMock);
@@ -1331,7 +1341,7 @@ final class RemoteMediaTypeTest extends TypeTestCase
     /**
      * @return array<int, string>
      */
-    private static function errorMessages(FormInterface $form): array
+    private function errorMessages(FormInterface $form): array
     {
         $messages = [];
         foreach (iterator_to_array($form->getErrors(true), false) as $error) {

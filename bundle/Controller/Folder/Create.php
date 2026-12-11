@@ -9,18 +9,12 @@ use Netgen\RemoteMedia\API\Values\Folder;
 use Symfony\Component\HttpFoundation\Exception\BadRequestException;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
-use Symfony\Component\HttpFoundation\Response;
 
-final class Create
+final readonly class Create
 {
-    private ProviderInterface $provider;
+    public function __construct(private ProviderInterface $provider) {}
 
-    public function __construct(ProviderInterface $provider)
-    {
-        $this->provider = $provider;
-    }
-
-    public function __invoke(Request $request): Response
+    public function __invoke(Request $request): JsonResponse
     {
         if (!$request->request->has('folder')) {
             throw new BadRequestException();

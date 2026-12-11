@@ -23,10 +23,11 @@ final class LoadTest extends TestCase
 {
     private LoadController $controller;
 
-    private MockObject|ProviderInterface $providerMock;
+    private MockObject $providerMock;
 
-    private MockObject|TranslatorInterface $translatorMock;
+    private MockObject $translatorMock;
 
+    #[\Override]
     protected function setUp(): void
     {
         $this->providerMock = $this->createMock(ProviderInterface::class);

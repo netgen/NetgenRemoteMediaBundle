@@ -22,19 +22,7 @@ use function count;
 
 final class RemoteMediaRuntime extends AbstractExtension
 {
-    protected ProviderInterface $provider;
-
-    protected VariationResolver $variationResolver;
-
-    public function __construct(
-        ProviderInterface $provider,
-        VariationResolver $variationResolver,
-        private readonly string $folderMode = CloudinaryProvider::FOLDER_MODE_DYNAMIC,
-        private readonly bool $useAssetFolderAsPublicIdPrefix = false,
-    ) {
-        $this->provider = $provider;
-        $this->variationResolver = $variationResolver;
-    }
+    public function __construct(private readonly ProviderInterface $provider, private readonly VariationResolver $variationResolver, private readonly string $folderMode = CloudinaryProvider::FOLDER_MODE_DYNAMIC, private readonly bool $useAssetFolderAsPublicIdPrefix = false) {}
 
     public function hasFolderScopedUploads(): bool
     {
@@ -45,7 +33,7 @@ final class RemoteMediaRuntime extends AbstractExtension
     {
         try {
             return $this->provider->load($resourceId);
-        } catch (RemoteResourceNotFoundException $e) {
+        } catch (RemoteResourceNotFoundException) {
             return null;
         }
     }
@@ -54,7 +42,7 @@ final class RemoteMediaRuntime extends AbstractExtension
     {
         try {
             return $this->provider->loadLocation($locationId);
-        } catch (RemoteResourceLocationNotFoundException $e) {
+        } catch (RemoteResourceLocationNotFoundException) {
             return null;
         }
     }
@@ -63,7 +51,7 @@ final class RemoteMediaRuntime extends AbstractExtension
     {
         try {
             return $this->provider->loadByRemoteId($remoteId);
-        } catch (RemoteResourceNotFoundException $e) {
+        } catch (RemoteResourceNotFoundException) {
             return null;
         }
     }
@@ -72,7 +60,7 @@ final class RemoteMediaRuntime extends AbstractExtension
     {
         try {
             return $this->provider->loadFromRemote($remoteId);
-        } catch (RemoteResourceNotFoundException $e) {
+        } catch (RemoteResourceNotFoundException) {
             return null;
         }
     }
@@ -200,8 +188,7 @@ final class RemoteMediaRuntime extends AbstractExtension
     {
         try {
             return $this->provider->loadNamedRemoteResource($name);
-        } catch (RemoteResourceNotFoundException $e) {
-        } catch (NamedRemoteResourceNotFoundException $e) {
+        } catch (NamedRemoteResourceNotFoundException|RemoteResourceNotFoundException) {
         }
 
         return null;
@@ -211,8 +198,7 @@ final class RemoteMediaRuntime extends AbstractExtension
     {
         try {
             return $this->provider->loadNamedRemoteResourceLocation($name);
-        } catch (RemoteResourceNotFoundException $e) {
-        } catch (NamedRemoteResourceLocationNotFoundException $e) {
+        } catch (NamedRemoteResourceLocationNotFoundException|RemoteResourceNotFoundException) {
         }
 
         return null;

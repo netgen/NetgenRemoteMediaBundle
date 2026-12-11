@@ -6,6 +6,7 @@ namespace Netgen\RemoteMedia\Tests\Migrations\Doctrine;
 
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Platforms\AbstractPlatform;
+use Doctrine\DBAL\Platforms\MySQL80Platform;
 use Doctrine\DBAL\Schema\Schema;
 use Doctrine\Migrations\Exception\AbortMigration;
 use Netgen\RemoteMedia\Migrations\Doctrine\Version040000;
@@ -25,32 +26,32 @@ final class Version040000Test extends TestCase
 {
     public function testUpAddsThePositionColumn(): void
     {
-        $migration = $this->createMigration('mysql');
+        $migration = $this->createMigration(MySQL80Platform::class);
 
         $migration->up(new Schema());
 
         self::assertSame(
             ['ALTER TABLE ngrm_remote_resource_location ADD position INT DEFAULT NULL'],
-            self::plannedStatements($migration),
+            $this->plannedStatements($migration),
         );
     }
 
     public function testDownDropsThePositionColumn(): void
     {
-        $migration = $this->createMigration('mysql');
+        $migration = $this->createMigration(MySQL80Platform::class);
 
         $migration->down(new Schema());
 
         self::assertSame(
             ['ALTER TABLE ngrm_remote_resource_location DROP position'],
-            self::plannedStatements($migration),
+            $this->plannedStatements($migration),
         );
     }
 
     #[DataProvider('directionDataProvider')]
     public function testOtherPlatformsAreRefused(bool $up): void
     {
-        $migration = $this->createMigration('postgresql');
+        $migration = $this->createMigration(AbstractPlatform::class);
 
         $this->expectException(AbortMigration::class);
         $this->expectExceptionMessage('Migration can only be executed safely on MySQL.');
@@ -60,16 +61,19 @@ final class Version040000Test extends TestCase
 
     public static function directionDataProvider(): iterable
     {
-        return [
-            'up' => [true],
-            'down' => [false],
-        ];
+        yield 'up' => [true];
+
+        yield 'down' => [false];
     }
 
-    private function createMigration(string $platformName): Version040000
+    /**
+     * The platform classes exist in DBAL 2, 3 and 4.
+     *
+     * @param class-string<AbstractPlatform> $platformClass
+     */
+    private function createMigration(string $platformClass): Version040000
     {
-        $platform = $this->createMock(AbstractPlatform::class);
-        $platform->method('getName')->willReturn($platformName);
+        $platform = $this->createMock($platformClass);
 
         $connection = $this->createMock(Connection::class);
         $connection->method('getDatabasePlatform')->willReturn($platform);
@@ -80,7 +84,7 @@ final class Version040000Test extends TestCase
     /**
      * @return string[]
      */
-    private static function plannedStatements(Version040000 $migration): array
+    private function plannedStatements(Version040000 $migration): array
     {
         return array_map(
             static fn (object $query): string => $query->getStatement(),

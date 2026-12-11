@@ -12,8 +12,9 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(Fill::class)]
 final class FillTest extends TestCase
 {
-    protected Fill $fill;
+    private Fill $fill;
 
+    #[\Override]
     protected function setUp(): void
     {
         $this->fill = new Fill();
@@ -38,27 +39,27 @@ final class FillTest extends TestCase
 
     public static function dataProvider(): iterable
     {
-        return [
+        yield [
+            [],
             [
-                [],
-                [
-                    'crop' => 'fill',
-                ],
+                'crop' => 'fill',
             ],
+        ];
+
+        yield [
+            [100],
             [
-                [100],
-                [
-                    'crop' => 'fill',
-                    'width' => 100,
-                ],
+                'crop' => 'fill',
+                'width' => 100,
             ],
+        ];
+
+        yield [
+            [100, 200],
             [
-                [100, 200],
-                [
-                    'crop' => 'fill',
-                    'width' => 100,
-                    'height' => 200,
-                ],
+                'crop' => 'fill',
+                'width' => 100,
+                'height' => 200,
             ],
         ];
     }

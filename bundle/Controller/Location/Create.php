@@ -11,18 +11,17 @@ use Netgen\RemoteMedia\Exception\RemoteResourceNotFoundException;
 use Netgen\RemoteMedia\Service\RemoteResourceService;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
-use Symfony\Component\HttpFoundation\Response;
 
 use function json_decode;
 
-final class Create
+final readonly class Create
 {
     public function __construct(
         private ProviderInterface $provider,
         private RemoteResourceService $service,
     ) {}
 
-    public function __invoke(Request $request): Response
+    public function __invoke(Request $request): JsonResponse
     {
         $selectedImage = json_decode($request->getContent(), true);
 
@@ -32,7 +31,7 @@ final class Create
 
         try {
             $remoteResource = $this->provider->loadByRemoteId($selectedImage['id']);
-        } catch (RemoteResourceNotFoundException $e) {
+        } catch (RemoteResourceNotFoundException) {
             $remoteResource = $this->provider->loadFromRemote($selectedImage['id']);
         }
 

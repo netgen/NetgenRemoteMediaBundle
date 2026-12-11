@@ -12,8 +12,9 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(Pad::class)]
 final class PadTest extends TestCase
 {
-    protected Pad $pad;
+    private Pad $pad;
 
+    #[\Override]
     protected function setUp(): void
     {
         $this->pad = new Pad();
@@ -38,36 +39,37 @@ final class PadTest extends TestCase
 
     public static function dataProvider(): iterable
     {
-        return [
+        yield [
+            [],
             [
-                [],
-                [
-                    'crop' => 'pad',
-                ],
+                'crop' => 'pad',
             ],
+        ];
+
+        yield [
+            [100],
             [
-                [100],
-                [
-                    'crop' => 'pad',
-                    'width' => 100,
-                ],
+                'crop' => 'pad',
+                'width' => 100,
             ],
+        ];
+
+        yield [
+            [100, 200],
             [
-                [100, 200],
-                [
-                    'crop' => 'pad',
-                    'width' => 100,
-                    'height' => 200,
-                ],
+                'crop' => 'pad',
+                'width' => 100,
+                'height' => 200,
             ],
+        ];
+
+        yield [
+            [100, 200, 'red'],
             [
-                [100, 200, 'red'],
-                [
-                    'crop' => 'pad',
-                    'width' => 100,
-                    'height' => 200,
-                    'background' => 'red',
-                ],
+                'crop' => 'pad',
+                'width' => 100,
+                'height' => 200,
+                'background' => 'red',
             ],
         ];
     }

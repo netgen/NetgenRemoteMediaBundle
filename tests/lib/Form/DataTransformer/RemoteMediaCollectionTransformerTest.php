@@ -27,10 +27,11 @@ use function json_encode;
 #[CoversClass(RemoteMediaCollectionTransformer::class)]
 final class RemoteMediaCollectionTransformerTest extends AbstractTestCase
 {
-    private DataTransformerInterface|MockObject $innerTransformer;
+    private MockObject $innerTransformer;
 
     private RemoteMediaCollectionTransformer $transformer;
 
+    #[\Override]
     protected function setUp(): void
     {
         $this->innerTransformer = $this->createMock(DataTransformerInterface::class);
@@ -363,9 +364,9 @@ final class RemoteMediaCollectionTransformerTest extends AbstractTestCase
             ]);
 
             self::fail('The collection over the upload limit was accepted.');
-        } catch (TransformationFailedException $exception) {
-            self::assertSame('ngrm.form.upload_limit_exceeded', $exception->getInvalidMessage());
-            self::assertSame(['{{ count }}' => '3', '{{ limit }}' => '2', '{{ excess }}' => '1'], $exception->getInvalidMessageParameters());
+        } catch (TransformationFailedException $transformationFailedException) {
+            self::assertSame('ngrm.form.upload_limit_exceeded', $transformationFailedException->getInvalidMessage());
+            self::assertSame(['{{ count }}' => '3', '{{ limit }}' => '2', '{{ excess }}' => '1'], $transformationFailedException->getInvalidMessageParameters());
         }
     }
 
@@ -395,7 +396,7 @@ final class RemoteMediaCollectionTransformerTest extends AbstractTestCase
         $provider
             ->expects(self::exactly(101))
             ->method('loadByRemoteId')
-            ->willReturnCallback(static fn (string $remoteId) => throw new RemoteResourceNotFoundException($remoteId));
+            ->willReturnCallback(static fn (string $remoteId): never => throw new RemoteResourceNotFoundException($remoteId));
         $provider
             ->expects(self::never())
             ->method('loadFromRemote');
@@ -407,12 +408,12 @@ final class RemoteMediaCollectionTransformerTest extends AbstractTestCase
         $transformer = new RemoteMediaCollectionTransformer($this->innerTransformer, null, null, $provider);
 
         try {
-            $transformer->reverseTransform(['collectionPayload' => self::newEntriesPayload(101)]);
+            $transformer->reverseTransform(['collectionPayload' => $this->newEntriesPayload(101)]);
 
             self::fail('The collection with too many resources to look up on the remote was accepted.');
-        } catch (TransformationFailedException $exception) {
-            self::assertSame('ngrm.form.remote_lookups_exceeded', $exception->getInvalidMessage());
-            self::assertSame(['{{ count }}' => '101', '{{ limit }}' => '100'], $exception->getInvalidMessageParameters());
+        } catch (TransformationFailedException $transformationFailedException) {
+            self::assertSame('ngrm.form.remote_lookups_exceeded', $transformationFailedException->getInvalidMessage());
+            self::assertSame(['{{ count }}' => '101', '{{ limit }}' => '100'], $transformationFailedException->getInvalidMessageParameters());
         }
     }
 
@@ -430,7 +431,7 @@ final class RemoteMediaCollectionTransformerTest extends AbstractTestCase
 
         $transformer = new RemoteMediaCollectionTransformer($this->innerTransformer, null, null, $provider);
 
-        self::assertCount(0, $transformer->reverseTransform(['collectionPayload' => self::newEntriesPayload(100)]));
+        self::assertCount(0, $transformer->reverseTransform(['collectionPayload' => $this->newEntriesPayload(100)]));
     }
 
     public function testManyNewEntriesOfLocallyStoredResourcesAreAccepted(): void
@@ -452,7 +453,7 @@ final class RemoteMediaCollectionTransformerTest extends AbstractTestCase
 
         $transformer = new RemoteMediaCollectionTransformer($this->innerTransformer, null, null, $provider);
 
-        self::assertCount(150, $transformer->reverseTransform(['collectionPayload' => self::newEntriesPayload(150)]));
+        self::assertCount(150, $transformer->reverseTransform(['collectionPayload' => $this->newEntriesPayload(150)]));
     }
 
     public function testEntriesOfStoredLocationsAreNotLookedUpUpfront(): void
@@ -491,7 +492,7 @@ final class RemoteMediaCollectionTransformerTest extends AbstractTestCase
 
         $transformer = new RemoteMediaCollectionTransformer($this->innerTransformer, 150, null, $provider);
 
-        self::assertCount(0, $transformer->reverseTransform(['collectionPayload' => self::newEntriesPayload(150)]));
+        self::assertCount(0, $transformer->reverseTransform(['collectionPayload' => $this->newEntriesPayload(150)]));
     }
 
     public function testReorderAndRemovalOfPersistedLocationsThroughRealInnerTransformer(): void
@@ -631,28 +632,30 @@ final class RemoteMediaCollectionTransformerTest extends AbstractTestCase
 
     public static function emptyModelDataProvider(): iterable
     {
-        return [
-            'null' => [null],
-            'empty array' => [[]],
-            'empty collection' => [new ArrayCollection()],
-        ];
+        yield 'null' => [null];
+
+        yield 'empty array' => [[]];
+
+        yield 'empty collection' => [new ArrayCollection()];
     }
 
     public static function missingPayloadDataProvider(): iterable
     {
-        return [
-            'null' => [null],
-            'string' => ['[]'],
-            'no payload key' => [[]],
-            'null payload' => [['collectionPayload' => null]],
-            'empty payload' => [['collectionPayload' => '']],
-        ];
+        yield 'null' => [null];
+
+        yield 'string' => ['[]'];
+
+        yield 'no payload key' => [[]];
+
+        yield 'null payload' => [['collectionPayload' => null]];
+
+        yield 'empty payload' => [['collectionPayload' => '']];
     }
 
     /**
      * A payload with the given number of entries without a location, with the remote IDs "1", "2" etc.
      */
-    private static function newEntriesPayload(int $count): string
+    private function newEntriesPayload(int $count): string
     {
         $entries = [];
         for ($i = 1; $i <= $count; ++$i) {

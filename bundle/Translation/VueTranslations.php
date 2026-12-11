@@ -12,14 +12,14 @@ use Symfony\Contracts\Translation\TranslatorInterface;
  * The form field templates and the CKEditor configuration endpoint both build
  * their translation map from this list, so the two cannot diverge.
  */
-final class VueTranslations
+final readonly class VueTranslations
 {
-    public const DOMAIN = 'ngremotemedia';
+    public const string DOMAIN = 'ngremotemedia';
 
     /**
      * Key read by the Vue app => message id in the "ngremotemedia" domain.
      */
-    public const MESSAGES = [
+    public const array MESSAGES = [
         'browse_title' => 'ngrm.edit.vue.browse.title',
         'browse_error' => 'ngrm.edit.vue.browse.error',
         'browse_select_type' => 'ngrm.edit.vue.browse.facets.select_type',
@@ -147,7 +147,7 @@ final class VueTranslations
     ];
 
     public function __construct(
-        private readonly TranslatorInterface $translator,
+        private TranslatorInterface $translator,
     ) {}
 
     /**

@@ -27,6 +27,7 @@ final class RemoteResourceServiceTest extends AbstractTestCase
 
     private RemoteResourceService $service;
 
+    #[\Override]
     protected function setUp(): void
     {
         $this->providerMock = $this->createMock(ProviderInterface::class);
@@ -37,7 +38,7 @@ final class RemoteResourceServiceTest extends AbstractTestCase
     #[DataProvider('persistDataProvider')]
     public function testHandleRemoteUpdateUpdatesResourceOnRemote(bool $persist): void
     {
-        $resource = self::createResource();
+        $resource = $this->createResource();
 
         $this->providerMock
             ->expects(self::once())
@@ -68,7 +69,7 @@ final class RemoteResourceServiceTest extends AbstractTestCase
 
     public function testHandleRemoteUpdateSkipsEquivalentMetadata(): void
     {
-        $resource = self::createResource();
+        $resource = $this->createResource();
 
         $this->providerMock
             ->expects(self::never())
@@ -90,7 +91,7 @@ final class RemoteResourceServiceTest extends AbstractTestCase
     #[DataProvider('persistDataProvider')]
     public function testHandleRemoteUpdateKeepsResourceMissingOnRemote(bool $persist): void
     {
-        $resource = self::createResource();
+        $resource = $this->createResource();
 
         $this->providerMock
             ->expects(self::once())
@@ -127,7 +128,7 @@ final class RemoteResourceServiceTest extends AbstractTestCase
     public function testHandleLocationUpdateSetsTheLocationValues(bool $persist): void
     {
         $location = new RemoteResourceLocation(
-            remoteResource: self::createResource(),
+            remoteResource: $this->createResource(),
             source: 'old_source',
             cropSettings: [new CropSettings('old', 1, 2, 3, 4)],
             watermarkText: 'Old watermark',
@@ -170,7 +171,7 @@ final class RemoteResourceServiceTest extends AbstractTestCase
     public function testHandleLocationUpdateClearsTheValuesMissingInTheData(): void
     {
         $location = new RemoteResourceLocation(
-            remoteResource: self::createResource(),
+            remoteResource: $this->createResource(),
             source: 'old_source',
             cropSettings: [new CropSettings('old', 1, 2, 3, 4)],
             watermarkText: 'Old watermark',
@@ -236,13 +237,12 @@ final class RemoteResourceServiceTest extends AbstractTestCase
 
     public static function persistDataProvider(): iterable
     {
-        return [
-            'stored' => [true],
-            'not stored' => [false],
-        ];
+        yield 'stored' => [true];
+
+        yield 'not stored' => [false];
     }
 
-    private static function createResource(): RemoteResource
+    private function createResource(): RemoteResource
     {
         return new RemoteResource(
             remoteId: 'upload|image|example.jpg',

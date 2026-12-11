@@ -1,7 +1,6 @@
 # Netgen Remote Media Bundle
 
-[![Build Status](https://img.shields.io/travis/netgen/NetgenRemoteMediaBundle.svg?style=flat-square)](https://travis-ci.org/netgen/NetgenRemoteMediaBundle)
-[![Code Coverage](https://img.shields.io/codecov/c/github/netgen/NetgenRemoteMediaBundle.svg?style=flat-square)](https://codecov.io/gh/netgen/NetgenRemoteMediaBundle)
+[![Build Status](https://img.shields.io/github/actions/workflow/status/netgen/NetgenRemoteMediaBundle/tests.yml?branch=master&style=flat-square)](https://github.com/netgen/NetgenRemoteMediaBundle/actions/workflows/tests.yml)
 [![Downloads](https://img.shields.io/packagist/dt/netgen/remote-media-bundle.svg?style=flat-square)](https://packagist.org/packages/netgen/remote-media-bundle)
 [![Latest stable](https://img.shields.io/packagist/v/netgen/remote-media-bundle.svg?style=flat-square)](https://packagist.org/packages/netgen/remote-media-bundle)
 [![License](https://img.shields.io/github/license/netgen/NetgenRemoteMediaBundle.svg?style=flat-square)](LICENCE)
@@ -31,7 +30,7 @@ For usage documentation see [USAGE.md](docs/USAGE.md)
 
 ## Contributing
 
-For frontend development see [FRONTEND.md](docs/frontend.md)
+For frontend development see [FRONTEND.md](docs/FRONTEND.md)
 
 ### Unit tests
 

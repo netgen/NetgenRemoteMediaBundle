@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Netgen\RemoteMedia\API\Values;
 
-final class CropSettings
+final readonly class CropSettings
 {
     public function __construct(
         private string $variationName,
@@ -23,6 +23,20 @@ final class CropSettings
             $coords['width'] ?? $coords['w'] ?? 0,
             $coords['height'] ?? $coords['h'] ?? 0,
         );
+    }
+
+    /**
+     * @return array{variationName: string, x: int, y: int, width: int, height: int}
+     */
+    public function toArray(): array
+    {
+        return [
+            'variationName' => $this->variationName,
+            'x' => $this->x,
+            'y' => $this->y,
+            'width' => $this->width,
+            'height' => $this->height,
+        ];
     }
 
     public function getVariationName(): string

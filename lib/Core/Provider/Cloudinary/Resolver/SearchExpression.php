@@ -26,7 +26,7 @@ use function is_string;
 use function mb_substr;
 use function sprintf;
 
-final class SearchExpression
+final readonly class SearchExpression
 {
     public function __construct(
         private ResourceTypeConverter $resourceTypeConverter,
@@ -51,6 +51,16 @@ final class SearchExpression
         return implode(' AND ', array_filter($expressions));
     }
 
+    /**
+     * Expression which matches the resources in the folder and in its subfolders.
+     */
+    public function resolveFolderWithSubfolders(string $folder): string
+    {
+        $key = $this->folderMode === CloudinaryProvider::FOLDER_MODE_DYNAMIC ? 'asset_folder' : 'folder';
+
+        return sprintf('%s:%s/*', $key, $folder);
+    }
+
     private function resolveTypes(Query $query): ?string
     {
         if (count($query->getVisibilities()) === 0) {
@@ -59,12 +69,12 @@ final class SearchExpression
 
         $types = array_unique(
             array_map(
-                fn ($visibility) => $this->visibilityTypeConverter->toCloudinaryType($visibility),
+                $this->visibilityTypeConverter->toCloudinaryType(...),
                 $query->getVisibilities(),
             ),
         );
 
-        $types = array_map(static fn ($value) => sprintf('type:"%s"', $value), array_unique($types));
+        $types = array_map(static fn ($value): string => sprintf('type:"%s"', $value), array_unique($types));
 
         return '(' . implode(' OR ', $types) . ')';
     }
@@ -77,13 +87,13 @@ final class SearchExpression
 
         $resourceTypes = array_unique(
             array_map(
-                fn ($type) => $this->resourceTypeConverter->toCloudinaryType($type),
+                $this->resourceTypeConverter->toCloudinaryType(...),
                 $query->getTypes(),
             ),
         );
 
         $newResourceTypes = [];
-        foreach ($resourceTypes as $key => $resourceType) {
+        foreach ($resourceTypes as $resourceType) {
             $resourceTypeParts = array_values(explode('|', $resourceType));
 
             if (count($resourceTypeParts) === 1) {
@@ -95,7 +105,7 @@ final class SearchExpression
             $newResourceTypes = array_merge(array_values($newResourceTypes), array_values($resourceTypeParts));
         }
 
-        $resourceTypes = array_map(static fn ($value) => sprintf('resource_type:"%s"', $value), array_unique($newResourceTypes));
+        $resourceTypes = array_map(static fn ($value): string => sprintf('resource_type:"%s"', $value), array_unique($newResourceTypes));
 
         return '(' . implode(' OR ', $resourceTypes) . ')';
     }
@@ -143,8 +153,8 @@ final class SearchExpression
             }
         }
 
-        $formats = array_map(static fn ($value) => sprintf('format="%s"', $value), $formats);
-        $notFormats = array_map(static fn ($value) => sprintf('(!format="%s")', $value), $notFormats);
+        $formats = array_map(static fn ($value): string => sprintf('format="%s"', $value), $formats);
+        $notFormats = array_map(static fn (string $value): string => sprintf('(!format="%s")', $value), $notFormats);
 
         $parts = [];
 
@@ -163,19 +173,19 @@ final class SearchExpression
         return '(' . implode(' AND ', $parts) . ')';
     }
 
-    private function resolveImageFormats($query): array
+    private function resolveImageFormats(Query $query): array
     {
         if (in_array(RemoteResource::TYPE_DOCUMENT, $query->getTypes(), true)) {
             return [];
         }
 
         return array_map(
-            static fn ($format) => '!' . $format,
+            static fn (string $format): string => '!' . $format,
             $this->resourceTypeConverter->getDocumentFormats(),
         );
     }
 
-    private function resolveDocumentFormats($query): array
+    private function resolveDocumentFormats(Query $query): array
     {
         if (in_array(RemoteResource::TYPE_IMAGE, $query->getTypes(), true)) {
             return [];
@@ -184,19 +194,19 @@ final class SearchExpression
         return $this->resourceTypeConverter->getDocumentFormats();
     }
 
-    private function resolveVideoFormats($query): array
+    private function resolveVideoFormats(Query $query): array
     {
         if (in_array(RemoteResource::TYPE_AUDIO, $query->getTypes(), true)) {
             return [];
         }
 
         return array_map(
-            static fn ($format) => '!' . $format,
+            static fn (string $format): string => '!' . $format,
             $this->resourceTypeConverter->getAudioFormats(),
         );
     }
 
-    private function resolveAudioFormats($query): array
+    private function resolveAudioFormats(Query $query): array
     {
         if (in_array(RemoteResource::TYPE_VIDEO, $query->getTypes(), true)) {
             return [];
@@ -205,14 +215,14 @@ final class SearchExpression
         return $this->resourceTypeConverter->getAudioFormats();
     }
 
-    private function resolveOtherFormats($query): array
+    private function resolveOtherFormats(Query $query): array
     {
         if (in_array(RemoteResource::TYPE_DOCUMENT, $query->getTypes(), true)) {
             return [];
         }
 
         return array_map(
-            static fn ($format) => '!' . $format,
+            static fn (string $format): string => '!' . $format,
             $this->resourceTypeConverter->getDocumentFormats(),
         );
     }
@@ -234,7 +244,7 @@ final class SearchExpression
 
         $key = $this->folderMode === CloudinaryProvider::FOLDER_MODE_DYNAMIC ? 'asset_folder' : 'folder';
 
-        $folders = array_map(static fn ($value) => sprintf('%s:"%s"', $key, $value), $query->getFolders());
+        $folders = array_map(static fn ($value): string => sprintf('%s:"%s"', $key, $value), $query->getFolders());
 
         return '(' . implode(' OR ', $folders) . ')';
     }
@@ -245,7 +255,7 @@ final class SearchExpression
             return null;
         }
 
-        $tags = array_map(static fn ($value) => sprintf('tags:"%s"', $value), $query->getTags());
+        $tags = array_map(static fn ($value): string => sprintf('tags:"%s"', $value), $query->getTags());
 
         return '(' . implode(' OR ', $tags) . ')';
     }
@@ -259,12 +269,12 @@ final class SearchExpression
         $folderMode = $this->folderMode;
         $resourceIds = array_unique(
             array_map(
-                static fn ($remoteId) => CloudinaryRemoteId::fromRemoteId($remoteId, $folderMode)->getResourceId(),
+                static fn ($remoteId): string => CloudinaryRemoteId::fromRemoteId($remoteId, $folderMode)->getResourceId(),
                 $query->getRemoteIds(),
             ),
         );
 
-        $resourceIds = array_map(static fn ($value) => sprintf('public_id:"%s"', $value), $resourceIds);
+        $resourceIds = array_map(static fn ($value): string => sprintf('public_id:"%s"', $value), $resourceIds);
 
         return '(' . implode(' OR ', $resourceIds) . ')';
     }
@@ -275,7 +285,7 @@ final class SearchExpression
             return null;
         }
 
-        $md5s = array_map(static fn ($value) => sprintf('etag="%s"', $value), $query->getMd5s());
+        $md5s = array_map(static fn ($value): string => sprintf('etag="%s"', $value), $query->getMd5s());
 
         return '(' . implode(' OR ', $md5s) . ')';
     }

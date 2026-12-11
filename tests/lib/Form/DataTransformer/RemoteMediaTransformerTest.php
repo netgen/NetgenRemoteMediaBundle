@@ -21,12 +21,13 @@ use Psr\Log\LoggerInterface;
 use Symfony\Component\Form\DataTransformerInterface;
 
 #[CoversClass(RemoteMediaTransformer::class)]
-class RemoteMediaTransformerTest extends AbstractTestCase
+final class RemoteMediaTransformerTest extends AbstractTestCase
 {
-    protected DataTransformerInterface $dataTransformer;
+    private DataTransformerInterface $dataTransformer;
 
-    protected MockObject|ProviderInterface $providerMock;
+    private MockObject $providerMock;
 
+    #[\Override]
     protected function setUp(): void
     {
         $this->providerMock = $this->createMock(ProviderInterface::class);
@@ -465,47 +466,54 @@ class RemoteMediaTransformerTest extends AbstractTestCase
         $loaded = ['altText' => 'Loaded alt', 'caption' => 'Loaded caption', 'tags' => ['loaded-b', 'loaded-a']];
         $untouched = ['altText' => 'Loaded alt', 'caption' => 'Loaded caption', 'tags' => ['loaded-b', 'loaded-a']];
 
-        return [
-            'nothing changed keeps the current values' => [
-                $untouched + ['loaded' => $loaded],
-                null,
-            ],
-            'tags in another order are not a change' => [
-                ['tags' => ['loaded-a', 'loaded-b']] + $untouched + ['loaded' => $loaded],
-                null,
-            ],
-            'changed alt text is written, the rest is kept' => [
-                ['altText' => 'Edited alt'] + $untouched + ['loaded' => $loaded],
-                ['altText' => 'Edited alt', 'caption' => 'Current caption', 'tags' => ['current']],
-            ],
-            'changed caption is written, the rest is kept' => [
-                ['caption' => 'Edited caption'] + $untouched + ['loaded' => $loaded],
-                ['altText' => 'Current alt', 'caption' => 'Edited caption', 'tags' => ['current']],
-            ],
-            'changed tags are written, the rest is kept' => [
-                ['tags' => ['loaded-a', 'edited']] + $untouched + ['loaded' => $loaded],
-                ['altText' => 'Current alt', 'caption' => 'Current caption', 'tags' => ['edited', 'loaded-a']],
-            ],
-            'emptied values are written' => [
-                ['altText' => null, 'caption' => null, 'tags' => [], 'loaded' => $loaded],
-                ['altText' => null, 'caption' => null, 'tags' => []],
-            ],
-            'values missing in the entry and in the loaded values are not a change' => [
-                ['loaded' => []],
-                null,
-            ],
-            'values empty when loaded and still empty are not a change' => [
-                ['altText' => null, 'caption' => null, 'tags' => [], 'loaded' => ['altText' => null, 'caption' => null, 'tags' => []]],
-                null,
-            ],
-            'entry without loaded values is written as it is' => [
-                $untouched,
-                ['altText' => 'Loaded alt', 'caption' => 'Loaded caption', 'tags' => ['loaded-a', 'loaded-b']],
-            ],
-            'loaded values which are not an object are ignored' => [
-                $untouched + ['loaded' => 'Loaded alt'],
-                ['altText' => 'Loaded alt', 'caption' => 'Loaded caption', 'tags' => ['loaded-a', 'loaded-b']],
-            ],
+        yield 'nothing changed keeps the current values' => [
+            $untouched + ['loaded' => $loaded],
+            null,
+        ];
+
+        yield 'tags in another order are not a change' => [
+            ['tags' => ['loaded-a', 'loaded-b']] + $untouched + ['loaded' => $loaded],
+            null,
+        ];
+
+        yield 'changed alt text is written, the rest is kept' => [
+            ['altText' => 'Edited alt'] + $untouched + ['loaded' => $loaded],
+            ['altText' => 'Edited alt', 'caption' => 'Current caption', 'tags' => ['current']],
+        ];
+
+        yield 'changed caption is written, the rest is kept' => [
+            ['caption' => 'Edited caption'] + $untouched + ['loaded' => $loaded],
+            ['altText' => 'Current alt', 'caption' => 'Edited caption', 'tags' => ['current']],
+        ];
+
+        yield 'changed tags are written, the rest is kept' => [
+            ['tags' => ['loaded-a', 'edited']] + $untouched + ['loaded' => $loaded],
+            ['altText' => 'Current alt', 'caption' => 'Current caption', 'tags' => ['edited', 'loaded-a']],
+        ];
+
+        yield 'emptied values are written' => [
+            ['altText' => null, 'caption' => null, 'tags' => [], 'loaded' => $loaded],
+            ['altText' => null, 'caption' => null, 'tags' => []],
+        ];
+
+        yield 'values missing in the entry and in the loaded values are not a change' => [
+            ['loaded' => []],
+            null,
+        ];
+
+        yield 'values empty when loaded and still empty are not a change' => [
+            ['altText' => null, 'caption' => null, 'tags' => [], 'loaded' => ['altText' => null, 'caption' => null, 'tags' => []]],
+            null,
+        ];
+
+        yield 'entry without loaded values is written as it is' => [
+            $untouched,
+            ['altText' => 'Loaded alt', 'caption' => 'Loaded caption', 'tags' => ['loaded-a', 'loaded-b']],
+        ];
+
+        yield 'loaded values which are not an object are ignored' => [
+            $untouched + ['loaded' => 'Loaded alt'],
+            ['altText' => 'Loaded alt', 'caption' => 'Loaded caption', 'tags' => ['loaded-a', 'loaded-b']],
         ];
     }
 
@@ -638,79 +646,80 @@ class RemoteMediaTransformerTest extends AbstractTestCase
 
     public static function transformDataProvider(): iterable
     {
-        return [
+        yield [
+            new RemoteResource(
+                remoteId: 'upload|image|media/images/example.jpg',
+                type: 'image',
+                url: 'https://cloudinary.com/test/upload/image/media/images/example.jpg',
+                md5: 'e522f43cf89aa0afd03387c37e2b6e29',
+                name: 'example.jpg',
+            ),
+            null,
+        ];
+
+        yield [
+            'test',
+            null,
+        ];
+
+        yield [
+            new RemoteResourceLocation(
+                remoteResource: new RemoteResource(
+                    remoteId: 'upload|image|media/images/example.jpg',
+                    type: 'image',
+                    url: 'https://cloudinary.com/test/upload/image/media/images/example.jpg',
+                    md5: 'e522f43cf89aa0afd03387c37e2b6e29',
+                    name: 'example.jpg',
+                    folder: Folder::fromPath('media/images'),
+                    altText: 'Test alt text',
+                    caption: 'Test caption',
+                    tags: ['tag1', 'tag2'],
+                ),
+                cropSettings: [
+                    new CropSettings('hero_image', 10, 20, 1920, 1080),
+                ],
+            ),
             [
-                new RemoteResource(
+                'locationId' => null,
+                'remoteId' => 'upload|image|media/images/example.jpg',
+                'type' => 'image',
+                'altText' => 'Test alt text',
+                'caption' => 'Test caption',
+                'tags' => ['tag1', 'tag2'],
+                'cropSettings' => '{"hero_image":{"x":10,"y":20,"w":1920,"h":1080}}',
+                'source' => null,
+                'watermarkText' => null,
+                'altTextOverride' => null,
+                'captionOverride' => null,
+            ],
+        ];
+
+        yield [
+            new RemoteResourceLocation(
+                remoteResource: new RemoteResource(
                     remoteId: 'upload|image|media/images/example.jpg',
                     type: 'image',
                     url: 'https://cloudinary.com/test/upload/image/media/images/example.jpg',
                     md5: 'e522f43cf89aa0afd03387c37e2b6e29',
                     name: 'example.jpg',
                 ),
-                null,
-            ],
+                source: 'my_source',
+                watermarkText: 'This is a watermark',
+                altTextOverride: 'Local alt text',
+                captionOverride: 'Local caption',
+            ),
             [
-                'test',
-                null,
-            ],
-            [
-                new RemoteResourceLocation(
-                    remoteResource: new RemoteResource(
-                        remoteId: 'upload|image|media/images/example.jpg',
-                        type: 'image',
-                        url: 'https://cloudinary.com/test/upload/image/media/images/example.jpg',
-                        md5: 'e522f43cf89aa0afd03387c37e2b6e29',
-                        name: 'example.jpg',
-                        folder: Folder::fromPath('media/images'),
-                        altText: 'Test alt text',
-                        caption: 'Test caption',
-                        tags: ['tag1', 'tag2'],
-                    ),
-                    cropSettings: [
-                        new CropSettings('hero_image', 10, 20, 1920, 1080),
-                    ],
-                ),
-                [
-                    'locationId' => null,
-                    'remoteId' => 'upload|image|media/images/example.jpg',
-                    'type' => 'image',
-                    'altText' => 'Test alt text',
-                    'caption' => 'Test caption',
-                    'tags' => ['tag1', 'tag2'],
-                    'cropSettings' => '{"hero_image":{"x":10,"y":20,"w":1920,"h":1080}}',
-                    'source' => null,
-                    'watermarkText' => null,
-                    'altTextOverride' => null,
-                    'captionOverride' => null,
-                ],
-            ],
-            [
-                new RemoteResourceLocation(
-                    remoteResource: new RemoteResource(
-                        remoteId: 'upload|image|media/images/example.jpg',
-                        type: 'image',
-                        url: 'https://cloudinary.com/test/upload/image/media/images/example.jpg',
-                        md5: 'e522f43cf89aa0afd03387c37e2b6e29',
-                        name: 'example.jpg',
-                    ),
-                    source: 'my_source',
-                    watermarkText: 'This is a watermark',
-                    altTextOverride: 'Local alt text',
-                    captionOverride: 'Local caption',
-                ),
-                [
-                    'locationId' => null,
-                    'remoteId' => 'upload|image|media/images/example.jpg',
-                    'type' => 'image',
-                    'altText' => null,
-                    'caption' => null,
-                    'tags' => [],
-                    'cropSettings' => '[]',
-                    'source' => 'my_source',
-                    'watermarkText' => 'This is a watermark',
-                    'altTextOverride' => 'Local alt text',
-                    'captionOverride' => 'Local caption',
-                ],
+                'locationId' => null,
+                'remoteId' => 'upload|image|media/images/example.jpg',
+                'type' => 'image',
+                'altText' => null,
+                'caption' => null,
+                'tags' => [],
+                'cropSettings' => '[]',
+                'source' => 'my_source',
+                'watermarkText' => 'This is a watermark',
+                'altTextOverride' => 'Local alt text',
+                'captionOverride' => 'Local caption',
             ],
         ];
     }

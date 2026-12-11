@@ -28,7 +28,7 @@ use function sort;
 #[CoversClass(VueTranslations::class)]
 final class VueTranslationsTest extends TestCase
 {
-    private const ROOT_DIR = __DIR__ . '/../../..';
+    private const string ROOT_DIR = __DIR__ . '/../../..';
 
     public function testTranslate(): void
     {
@@ -76,11 +76,11 @@ final class VueTranslationsTest extends TestCase
 
     public static function localeDataProvider(): iterable
     {
-        return [
-            ['en'],
-            ['no'],
-            ['hr'],
-        ];
+        yield ['en'];
+
+        yield ['no'];
+
+        yield ['hr'];
     }
 
     /**
@@ -109,10 +109,9 @@ final class VueTranslationsTest extends TestCase
 
     public static function templateDataProvider(): iterable
     {
-        return [
-            ['interactions.html.twig'],
-            ['select_folder.html.twig'],
-        ];
+        yield ['interactions.html.twig'];
+
+        yield ['select_folder.html.twig'];
     }
 
     /**

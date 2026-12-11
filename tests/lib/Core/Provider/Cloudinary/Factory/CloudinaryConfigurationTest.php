@@ -12,8 +12,9 @@ use PHPUnit\Framework\Attributes\CoversClass;
 #[CoversClass(CloudinaryConfigurationFactory::class)]
 final class CloudinaryConfigurationTest extends AbstractTestCase
 {
-    protected CloudinaryConfigurationFactory $cloudinaryConfigurationFactory;
+    private CloudinaryConfigurationFactory $cloudinaryConfigurationFactory;
 
+    #[\Override]
     protected function setUp(): void
     {
         $this->cloudinaryConfigurationFactory = new CloudinaryConfigurationFactory(

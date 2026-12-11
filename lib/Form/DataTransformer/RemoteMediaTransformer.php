@@ -15,14 +15,15 @@ use Symfony\Component\Form\DataTransformerInterface;
 use function is_array;
 use function sort;
 
-final class RemoteMediaTransformer implements DataTransformerInterface
+final readonly class RemoteMediaTransformer implements DataTransformerInterface
 {
     public function __construct(
         private ProviderInterface $provider,
         private RemoteResourceService $service,
     ) {}
 
-    public function transform($value)
+    #[\Override]
+    public function transform(mixed $value): mixed
     {
         if (!$value instanceof RemoteResourceLocation) {
             return null;
@@ -43,7 +44,8 @@ final class RemoteMediaTransformer implements DataTransformerInterface
         ];
     }
 
-    public function reverseTransform($value)
+    #[\Override]
+    public function reverseTransform(mixed $value): mixed
     {
         if (!is_array($value) || ($value['remoteId'] ?? null) === null || ($value['remoteId'] ?? '') === '') {
             return null;
@@ -51,10 +53,10 @@ final class RemoteMediaTransformer implements DataTransformerInterface
 
         try {
             $remoteResource = $this->provider->loadByRemoteId((string) $value['remoteId']);
-        } catch (RemoteResourceNotFoundException $e) {
+        } catch (RemoteResourceNotFoundException) {
             try {
                 $remoteResource = $this->provider->loadFromRemote((string) $value['remoteId']);
-            } catch (RemoteResourceNotFoundException $e) {
+            } catch (RemoteResourceNotFoundException) {
                 $this->service->logMissingResource((string) $value['remoteId']);
 
                 return null;
@@ -67,7 +69,7 @@ final class RemoteMediaTransformer implements DataTransformerInterface
             $remoteResourceLocation = $locationId !== null && $locationId !== ''
                 ? $this->provider->loadLocation((int) $locationId)
                 : new RemoteResourceLocation($remoteResource);
-        } catch (RemoteResourceLocationNotFoundException $e) {
+        } catch (RemoteResourceLocationNotFoundException) {
             $remoteResourceLocation = new RemoteResourceLocation($remoteResource);
         }
 

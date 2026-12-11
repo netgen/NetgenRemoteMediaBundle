@@ -7,11 +7,11 @@ namespace Netgen\Bundle\RemoteMediaBundle\Controller\Resource;
 use Netgen\RemoteMedia\API\Search\Query;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
-use Symfony\Component\HttpFoundation\Response;
 
 final class Browse extends AbstractController
 {
-    public function __invoke(Request $request): Response
+    #[\Override]
+    public function __invoke(Request $request): JsonResponse
     {
         $query = new Query(
             query: $request->query->get('query'),

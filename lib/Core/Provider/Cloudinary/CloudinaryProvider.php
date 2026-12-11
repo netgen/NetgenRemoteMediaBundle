@@ -35,22 +35,22 @@ use function str_replace;
 
 final class CloudinaryProvider extends AbstractProvider
 {
-    public const FOLDER_MODE_FIXED = 'fixed';
+    public const string FOLDER_MODE_FIXED = 'fixed';
 
-    public const FOLDER_MODE_DYNAMIC = 'dynamic';
+    public const string FOLDER_MODE_DYNAMIC = 'dynamic';
 
-    private const IDENTIFIER = 'cloudinary';
+    private const string IDENTIFIER = 'cloudinary';
 
     public function __construct(
         TransformationRegistry $registry,
         VariationResolver $variationsResolver,
         EntityManagerInterface $entityManager,
-        private GatewayInterface $gateway,
+        private readonly GatewayInterface $gateway,
         DateTimeFactoryInterface $datetimeFactory,
-        private UploadOptionsResolver $uploadOptionsResolver,
+        private readonly UploadOptionsResolver $uploadOptionsResolver,
         array $namedRemoteResources,
         array $namedRemoteResourceLocations,
-        private string $folderMode,
+        private readonly string $folderMode,
         ?LoggerInterface $logger = null,
         bool $shouldDeleteFromRemote = false,
     ) {
@@ -66,41 +66,49 @@ final class CloudinaryProvider extends AbstractProvider
         );
     }
 
+    #[\Override]
     public function getIdentifier(): string
     {
         return self::IDENTIFIER;
     }
 
+    #[\Override]
     public function supportsFolders(): bool
     {
         return true;
     }
 
+    #[\Override]
     public function supportsDelete(): bool
     {
         return true;
     }
 
+    #[\Override]
     public function supportsTags(): bool
     {
         return true;
     }
 
+    #[\Override]
     public function supportsProtectedResources(): bool
     {
         return $this->gateway->isEncryptionEnabled();
     }
 
+    #[\Override]
     public function status(): StatusData
     {
         return $this->gateway->usage();
     }
 
+    #[\Override]
     public function getSupportedTypes(): array
     {
         return RemoteResource::SUPPORTED_TYPES;
     }
 
+    #[\Override]
     public function getSupportedVisibilities(): array
     {
         if (!$this->gateway->isEncryptionEnabled()) {
@@ -110,6 +118,7 @@ final class CloudinaryProvider extends AbstractProvider
         return RemoteResource::SUPPORTED_VISIBILITIES;
     }
 
+    #[\Override]
     public function count(): int
     {
         return $this->gateway->countResources();
@@ -118,19 +127,21 @@ final class CloudinaryProvider extends AbstractProvider
     /**
      * @throws RemoteResourceNotFoundException
      */
+    #[\Override]
     public function loadFromRemote(string $remoteId): RemoteResource
     {
         try {
             return $this->gateway->get(
                 CloudinaryRemoteId::fromRemoteId($remoteId, $this->folderMode),
             );
-        } catch (InvalidRemoteIdException $exception) {
-            $this->logger->notice('[NGRM][Cloudinary] ' . $exception->getMessage());
+        } catch (InvalidRemoteIdException $invalidRemoteIdException) {
+            $this->logger->notice('[NGRM][Cloudinary] ' . $invalidRemoteIdException->getMessage());
         }
 
         throw new RemoteResourceNotFoundException($remoteId);
     }
 
+    #[\Override]
     public function moveOnRemote(RemoteResource $resource, ?Folder $destinationFolder): RemoteResource
     {
         if ($this->folderMode === self::FOLDER_MODE_FIXED) {
@@ -158,6 +169,7 @@ final class CloudinaryProvider extends AbstractProvider
         );
     }
 
+    #[\Override]
     public function deleteFromRemote(RemoteResource $resource): void
     {
         $this->gateway->delete(
@@ -165,24 +177,27 @@ final class CloudinaryProvider extends AbstractProvider
         );
     }
 
+    #[\Override]
     public function search(Query $query): Result
     {
         return $this->gateway->search($query);
     }
 
+    #[\Override]
     public function searchCount(Query $query): int
     {
         return $this->gateway->searchCount($query);
     }
 
+    #[\Override]
     public function updateOnRemote(RemoteResource $resource): void
     {
         $options = [
             'context' => array_merge(
                 $resource->getContext(),
                 [
-                    'alt' => $resource->getAltText(),
-                    'caption' => $resource->getCaption(),
+                    'alt' => $resource->getAltText() ?? '',
+                    'caption' => $resource->getCaption() ?? '',
                     'original_filename' => (string) $resource->getOriginalFilename(),
                 ],
             ),
@@ -201,6 +216,7 @@ final class CloudinaryProvider extends AbstractProvider
         );
     }
 
+    #[\Override]
     public function generateDownloadLink(RemoteResource $resource, array $transformations = []): string
     {
         $options = [];
@@ -215,6 +231,7 @@ final class CloudinaryProvider extends AbstractProvider
         );
     }
 
+    #[\Override]
     public function authenticateRemoteResource(RemoteResource $resource, AuthToken $token): AuthenticatedRemoteResource
     {
         $url = $this->gateway->getAuthenticatedUrl(CloudinaryRemoteId::fromRemoteId($resource->getRemoteId(), $this->folderMode), $token);
@@ -222,6 +239,7 @@ final class CloudinaryProvider extends AbstractProvider
         return new AuthenticatedRemoteResource($resource, $url, $token);
     }
 
+    #[\Override]
     public function authenticateRemoteResourceLocation(RemoteResourceLocation $location, AuthToken $token): RemoteResourceLocation
     {
         $url = $this->gateway->getAuthenticatedUrl(
@@ -245,16 +263,18 @@ final class CloudinaryProvider extends AbstractProvider
         );
     }
 
+    #[\Override]
     protected function internalListFolders(?Folder $parent = null): array
     {
         return array_map(
-            static fn ($folderPath) => Folder::fromPath($folderPath),
+            Folder::fromPath(...),
             $parent instanceof Folder
                 ? $this->gateway->listSubFolders($parent->getPath())
                 : $this->gateway->listFolders(),
         );
     }
 
+    #[\Override]
     protected function internalCreateFolder(string $name, ?Folder $parent = null): Folder
     {
         $path = $name;
@@ -267,16 +287,19 @@ final class CloudinaryProvider extends AbstractProvider
         return Folder::fromPath($path);
     }
 
+    #[\Override]
     protected function internalCountInFolder(Folder $folder): int
     {
         return $this->gateway->countResourcesInFolder($folder->getPath());
     }
 
+    #[\Override]
     protected function internalListTags(): array
     {
         return $this->gateway->listTags();
     }
 
+    #[\Override]
     protected function internalUpload(ResourceStruct $resourceStruct): RemoteResource
     {
         return $this->gateway->upload(
@@ -285,6 +308,7 @@ final class CloudinaryProvider extends AbstractProvider
         );
     }
 
+    #[\Override]
     protected function internalBuildVariation(RemoteResource $resource, array $transformations = []): RemoteResourceVariation
     {
         $variationUrl = $this->gateway->getVariationUrl(
@@ -296,6 +320,7 @@ final class CloudinaryProvider extends AbstractProvider
         return new RemoteResourceVariation($resource, $variationUrl, $transformations);
     }
 
+    #[\Override]
     protected function internalBuildVideoThumbnail(RemoteResource $resource, array $transformations = [], ?int $startOffset = null): RemoteResourceVariation
     {
         $options = [
@@ -307,7 +332,7 @@ final class CloudinaryProvider extends AbstractProvider
             $options['raw_transformation'] = 'fl_waveform';
         }
 
-        $options['start_offset'] = $startOffset !== null ? $startOffset : 'auto';
+        $options['start_offset'] = $startOffset ?? 'auto';
 
         $thumbnailUrl = $this->gateway->getVideoThumbnail(
             CloudinaryRemoteId::fromRemoteId($resource->getRemoteId(), $this->folderMode),
@@ -323,6 +348,7 @@ final class CloudinaryProvider extends AbstractProvider
         return new RemoteResourceVariation($resource, $thumbnailUrl, array_merge($defaultPosterOptions, $options));
     }
 
+    #[\Override]
     protected function generatePictureTag(RemoteResource $resource, array $transformations = [], array $htmlAttributes = []): string
     {
         if (!($htmlAttributes['alt'] ?? null) && $resource->getAltText()) {
@@ -349,6 +375,7 @@ final class CloudinaryProvider extends AbstractProvider
         );
     }
 
+    #[\Override]
     protected function generateVideoTag(RemoteResource $resource, array $transformations = [], array $htmlAttributes = []): string
     {
         $options = [
@@ -377,6 +404,7 @@ final class CloudinaryProvider extends AbstractProvider
         );
     }
 
+    #[\Override]
     protected function generateVideoThumbnailTag(RemoteResource $resource, array $transformations = [], array $htmlAttributes = []): string
     {
         $thumbnailUrl = $this->buildVideoThumbnailRawVariation($resource, $transformations)->getUrl();
@@ -413,6 +441,7 @@ final class CloudinaryProvider extends AbstractProvider
         return $thumbnailTag;
     }
 
+    #[\Override]
     protected function generateAudioTag(RemoteResource $resource, array $transformations = [], array $htmlAttributes = []): string
     {
         $options = [
@@ -435,11 +464,13 @@ final class CloudinaryProvider extends AbstractProvider
         );
     }
 
+    #[\Override]
     protected function generateDocumentTag(RemoteResource $resource, array $transformations = [], array $htmlAttributes = []): string
     {
         return $this->generateDownloadTag($resource, $transformations, $htmlAttributes);
     }
 
+    #[\Override]
     protected function generateDownloadTag(RemoteResource $resource, array $transformations = [], array $htmlAttributes = []): string
     {
         $downloadLink = $this->generateDownloadLink($resource, $transformations);

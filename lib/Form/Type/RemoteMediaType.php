@@ -59,6 +59,7 @@ final class RemoteMediaType extends AbstractType
         private readonly RemoteResourceService $service,
     ) {}
 
+    #[\Override]
     public function configureOptions(OptionsResolver $resolver): void
     {
         $resolver->setDefaults([
@@ -84,9 +85,10 @@ final class RemoteMediaType extends AbstractType
         $resolver->setAllowedValues('upload_limit', static fn (?int $value): bool => $value === null || $value >= 1);
     }
 
+    #[\Override]
     public function buildForm(FormBuilderInterface $builder, array $options): void
     {
-        $locationSource = self::resolveLocationSource($options, $builder->getName());
+        $locationSource = $this->resolveLocationSource($options, $builder->getName());
 
         $builder->add('collectionPayload', HiddenType::class, [
             'required' => false,
@@ -94,7 +96,7 @@ final class RemoteMediaType extends AbstractType
             // Symfony. Without this, the field and every form containing it
             // would never be empty (eg. an embedded form would always get an
             // object created out of its empty_data).
-            'is_empty_callback' => static fn (mixed $payload): bool => self::isEmptyPayload($payload),
+            'is_empty_callback' => $this->isEmptyPayload(...),
         ]);
 
         $builder->addModelTransformer(
@@ -137,6 +139,7 @@ final class RemoteMediaType extends AbstractType
         });
     }
 
+    #[\Override]
     public function buildView(FormView $view, FormInterface $form, array $options): void
     {
         $parentFolder = null;
@@ -160,7 +163,7 @@ final class RemoteMediaType extends AbstractType
             }
         }
 
-        $locationSource = self::resolveLocationSource($options, $form->getName());
+        $locationSource = $this->resolveLocationSource($options, $form->getName());
 
         $view->vars = array_replace($view->vars, [
             'variation_group' => $options['variation_group'] ?? 'default',
@@ -183,7 +186,7 @@ final class RemoteMediaType extends AbstractType
         ]);
     }
 
-    private static function isEmptyPayload(mixed $payload): bool
+    private function isEmptyPayload(mixed $payload): bool
     {
         if ($payload === null || $payload === '') {
             return true;
@@ -199,7 +202,7 @@ final class RemoteMediaType extends AbstractType
     /**
      * @param array<string, mixed> $options
      */
-    private static function resolveLocationSource(array $options, string $formName): string
+    private function resolveLocationSource(array $options, string $formName): string
     {
         return $options['location_source'] ?? 'form_' . $formName;
     }
@@ -265,7 +268,7 @@ final class RemoteMediaType extends AbstractType
         return [
             'remote_media_locations' => $locations,
             'remote_media_loaded_values' => $form->isSubmitted()
-                ? self::submittedLoadedValues($form->get('collectionPayload')->getData(), $locations)
+                ? $this->submittedLoadedValues($form->get('collectionPayload')->getData(), $locations)
                 : [],
         ];
     }
@@ -278,7 +281,7 @@ final class RemoteMediaType extends AbstractType
      *
      * @return array<int, array<string, mixed>|null>
      */
-    private static function submittedLoadedValues(mixed $payload, array $locations): array
+    private function submittedLoadedValues(mixed $payload, array $locations): array
     {
         $loadedByRemoteId = [];
         foreach (RemoteMediaCollectionEntryExtractor::fromPayloadLenient($payload) as $entry) {

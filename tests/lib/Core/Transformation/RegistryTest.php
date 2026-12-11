@@ -14,27 +14,24 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(Registry::class)]
-class RegistryTest extends TestCase
+final class RegistryTest extends TestCase
 {
-    protected Registry $registry;
+    private Registry $registry;
 
-    protected HandlerInterface $cropTransformation;
+    private HandlerInterface $cropTransformation;
 
-    protected HandlerInterface $resizeTransformation;
-
-    protected HandlerInterface $otherProviderCropTransformation;
-
+    #[\Override]
     protected function setUp(): void
     {
         $this->registry = new Registry();
 
         $this->cropTransformation = new Crop();
-        $this->resizeTransformation = new Resize();
-        $this->otherProviderCropTransformation = new Fit();
+        $resizeTransformation = new Resize();
+        $otherProviderCropTransformation = new Fit();
 
         $this->registry->addHandler('cloudinary', 'crop', $this->cropTransformation);
-        $this->registry->addHandler('cloudinary', 'resize', $this->resizeTransformation);
-        $this->registry->addHandler('otherprovider', 'crop', $this->otherProviderCropTransformation);
+        $this->registry->addHandler('cloudinary', 'resize', $resizeTransformation);
+        $this->registry->addHandler('otherprovider', 'crop', $otherProviderCropTransformation);
     }
 
     public function testGetHandler(): void

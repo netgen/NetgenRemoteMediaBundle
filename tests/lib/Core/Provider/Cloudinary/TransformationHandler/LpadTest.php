@@ -12,8 +12,9 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(Lpad::class)]
 final class LpadTest extends TestCase
 {
-    protected Lpad $lpad;
+    private Lpad $lpad;
 
+    #[\Override]
     protected function setUp(): void
     {
         $this->lpad = new Lpad();
@@ -38,36 +39,37 @@ final class LpadTest extends TestCase
 
     public static function dataProvider(): iterable
     {
-        return [
+        yield [
+            [],
             [
-                [],
-                [
-                    'crop' => 'lpad',
-                ],
+                'crop' => 'lpad',
             ],
+        ];
+
+        yield [
+            [100],
             [
-                [100],
-                [
-                    'crop' => 'lpad',
-                    'width' => 100,
-                ],
+                'crop' => 'lpad',
+                'width' => 100,
             ],
+        ];
+
+        yield [
+            [100, 200],
             [
-                [100, 200],
-                [
-                    'crop' => 'lpad',
-                    'width' => 100,
-                    'height' => 200,
-                ],
+                'crop' => 'lpad',
+                'width' => 100,
+                'height' => 200,
             ],
+        ];
+
+        yield [
+            [300, 400, 'red'],
             [
-                [300, 400, 'red'],
-                [
-                    'crop' => 'lpad',
-                    'width' => 300,
-                    'height' => 400,
-                    'background' => 'red',
-                ],
+                'crop' => 'lpad',
+                'width' => 300,
+                'height' => 400,
+                'background' => 'red',
             ],
         ];
     }

@@ -13,14 +13,14 @@ use Symfony\Component\Routing\RouterInterface;
 
 use function array_keys;
 
-final class Configuration
+final readonly class Configuration
 {
     public function __construct(
-        private readonly RouterInterface $router,
-        private readonly VueTranslations $vueTranslations,
-        private readonly VariationResolver $variationResolver,
-        private readonly string $folderMode,
-        private readonly bool $useAssetFolderAsPublicIdPrefix,
+        private RouterInterface $router,
+        private VueTranslations $vueTranslations,
+        private VariationResolver $variationResolver,
+        private string $folderMode,
+        private bool $useAssetFolderAsPublicIdPrefix,
     ) {}
 
     public function __invoke(Request $request): JsonResponse

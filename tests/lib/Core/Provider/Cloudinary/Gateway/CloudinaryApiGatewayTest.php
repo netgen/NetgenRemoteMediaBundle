@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Netgen\RemoteMedia\Tests\Core\Provider\Cloudinary\Gateway;
 
-use ArrayObject;
 use Cloudinary\Api\Admin\AdminApi;
 use Cloudinary\Api\ApiResponse;
 use Cloudinary\Api\Exception\NotFound;
@@ -33,20 +32,21 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\MockObject\MockObject;
 
 #[CoversClass(CloudinaryApiGateway::class)]
-class CloudinaryApiGatewayTest extends AbstractTestCase
+final class CloudinaryApiGatewayTest extends AbstractTestCase
 {
-    protected CloudinaryApiGateway $apiGateway;
+    private CloudinaryApiGateway $apiGateway;
 
-    protected AdminApi|MockObject $adminApiMock;
+    private MockObject $adminApiMock;
 
-    protected MockObject|UploadApi $uploadApiMock;
+    private MockObject $uploadApiMock;
 
-    protected MockObject|SearchApi $searchApiMock;
+    private MockObject $searchApiMock;
 
-    protected MockObject|RemoteResourceFactoryInterface $remoteResourceFactoryMock;
+    private MockObject $remoteResourceFactoryMock;
 
-    protected MockObject|SearchResultFactoryInterface $searchResultFactoryMock;
+    private MockObject $searchResultFactoryMock;
 
+    #[\Override]
     protected function setUp(): void
     {
         $this->adminApiMock = $this->createMock(AdminApi::class);
@@ -254,7 +254,7 @@ class CloudinaryApiGatewayTest extends AbstractTestCase
         $this->adminApiMock
             ->expects(self::once())
             ->method('usage')
-            ->willReturn(['resources' => 1200]);
+            ->willReturn(new ApiResponse(['resources' => 1200], []));
 
         self::assertSame(
             1200,
@@ -289,6 +289,49 @@ class CloudinaryApiGatewayTest extends AbstractTestCase
         );
     }
 
+    public function testCountResourcesInFolderInDynamicFolderMode(): void
+    {
+        $apiGateway = new CloudinaryApiGateway(
+            CloudinaryConfigurationInitializer::getConfiguration(),
+            $this->remoteResourceFactoryMock,
+            $this->searchResultFactoryMock,
+            new SearchExpressionResolver(
+                new ResourceTypeConverter(),
+                new VisibilityTypeConverter(),
+                CloudinaryProvider::FOLDER_MODE_DYNAMIC,
+            ),
+            new AuthTokenResolver(CloudinaryConfigurationInitializer::ENCRYPTION_KEY),
+        );
+
+        $apiGateway->setServices(
+            $this->adminApiMock,
+            $this->uploadApiMock,
+            $this->searchApiMock,
+        );
+
+        $this->searchApiMock
+            ->expects(self::once())
+            ->method('expression')
+            ->with('asset_folder:folderName/*')
+            ->willReturn($this->searchApiMock);
+
+        $this->searchApiMock
+            ->expects(self::once())
+            ->method('maxResults')
+            ->with(0)
+            ->willReturn($this->searchApiMock);
+
+        $this->searchApiMock
+            ->expects(self::once())
+            ->method('execute')
+            ->willReturn($this->getSearchResponse());
+
+        self::assertSame(
+            200,
+            $apiGateway->countResourcesInFolder('folderName'),
+        );
+    }
+
     public function testListFolders(): void
     {
         $folders = [
@@ -306,8 +349,9 @@ class CloudinaryApiGatewayTest extends AbstractTestCase
             ->expects(self::once())
             ->method('rootFolders')
             ->willReturn(
-                new ArrayObject(
+                new ApiResponse(
                     ['folders' => $folders],
+                    [],
                 ),
             );
 
@@ -338,8 +382,9 @@ class CloudinaryApiGatewayTest extends AbstractTestCase
             ->method('subfolders')
             ->with('folder_1')
             ->willReturn(
-                new ArrayObject(
+                new ApiResponse(
                     ['folders' => $folders],
+                    [],
                 ),
             );
 
@@ -403,7 +448,7 @@ class CloudinaryApiGatewayTest extends AbstractTestCase
                     'exif' => true,
                 ],
             )
-            ->willReturn($cloudinaryResponse);
+            ->willReturn(new ApiResponse($cloudinaryResponse, []));
 
         $remoteResource = new RemoteResource(
             remoteId: $remoteId->getRemoteId(),
@@ -606,7 +651,6 @@ class CloudinaryApiGatewayTest extends AbstractTestCase
         $this->searchApiMock
             ->expects(self::once())
             ->method('nextCursor')
-            ->willReturn($nextCursor)
             ->willReturn($this->searchApiMock);
 
         $this->searchApiMock
@@ -699,39 +743,39 @@ class CloudinaryApiGatewayTest extends AbstractTestCase
                         [
                             'max_results' => 500,
                         ],
-                        [
+                        new ApiResponse([
                             'tags' => [
                                 'tag1',
                                 'tag2',
                                 'tag3',
                             ],
                             'next_cursor' => 'gegtrgofu0439ree9i0',
-                        ],
+                        ], []),
                     ],
                     [
                         [
                             'max_results' => 500,
                             'next_cursor' => 'gegtrgofu0439ree9i0',
                         ],
-                        [
+                        new ApiResponse([
                             'tags' => [
                                 'tag4',
                                 'tag5',
                                 'tag6',
                             ],
                             'next_cursor' => 'ewtfdrejofjpjoijpo04',
-                        ],
+                        ], []),
                     ],
                     [
                         [
                             'max_results' => 500,
                             'next_cursor' => 'ewtfdrejofjpjoijpo04',
                         ],
-                        [
+                        new ApiResponse([
                             'tags' => [
                                 'tag7',
                             ],
-                        ],
+                        ], []),
                     ],
                 ],
             );

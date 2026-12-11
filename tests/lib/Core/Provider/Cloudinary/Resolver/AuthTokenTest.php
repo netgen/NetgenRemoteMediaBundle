@@ -14,10 +14,11 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(AuthTokenResolver::class)]
 final class AuthTokenTest extends TestCase
 {
-    protected const ENCRYPTION_KEY = '38128319a3a49e1d589a31a217e1a3f8';
+    private const string ENCRYPTION_KEY = '38128319a3a49e1d589a31a217e1a3f8';
 
-    protected AuthTokenResolver $resolver;
+    private AuthTokenResolver $resolver;
 
+    #[\Override]
     protected function setUp(): void
     {
         $this->resolver = new AuthTokenResolver(self::ENCRYPTION_KEY);
@@ -39,68 +40,70 @@ final class AuthTokenTest extends TestCase
 
     public static function dataProvider(): iterable
     {
-        return [
+        yield [
+            AuthTokenEntity::fromExpiresAt(new DateTimeImmutable('2023/1/1 10:10:15')),
             [
-                AuthTokenEntity::fromExpiresAt(new DateTimeImmutable('2023/1/1 10:10:15')),
-                [
-                    'secure' => true,
-                    'sign_url' => true,
-                    'auth_token' => [
-                        'key' => self::ENCRYPTION_KEY,
-                        'expiration' => (new DateTimeImmutable('2023/1/1 10:10:15'))->getTimestamp(),
-                    ],
+                'secure' => true,
+                'sign_url' => true,
+                'auth_token' => [
+                    'key' => self::ENCRYPTION_KEY,
+                    'expiration' => (new DateTimeImmutable('2023/1/1 10:10:15'))->getTimestamp(),
                 ],
             ],
+        ];
+
+        yield [
+            AuthTokenEntity::fromExpiresAt(new DateTimeImmutable('2023/1/1 10:10:15'))->setIpAddress('192.168.1.1'),
             [
-                AuthTokenEntity::fromExpiresAt(new DateTimeImmutable('2023/1/1 10:10:15'))->setIpAddress('192.168.1.1'),
-                [
-                    'secure' => true,
-                    'sign_url' => true,
-                    'auth_token' => [
-                        'key' => self::ENCRYPTION_KEY,
-                        'expiration' => (new DateTimeImmutable('2023/1/1 10:10:15'))->getTimestamp(),
-                        'ip' => '192.168.1.1',
-                    ],
+                'secure' => true,
+                'sign_url' => true,
+                'auth_token' => [
+                    'key' => self::ENCRYPTION_KEY,
+                    'expiration' => (new DateTimeImmutable('2023/1/1 10:10:15'))->getTimestamp(),
+                    'ip' => '192.168.1.1',
                 ],
             ],
+        ];
+
+        yield [
+            AuthTokenEntity::fromExpiresAt(new DateTimeImmutable('2023/1/5 10:10:15'))->setStartsAt(new DateTimeImmutable('2023/1/1 08:10:00')),
             [
-                AuthTokenEntity::fromExpiresAt(new DateTimeImmutable('2023/1/5 10:10:15'))->setStartsAt(new DateTimeImmutable('2023/1/1 08:10:00')),
-                [
-                    'secure' => true,
-                    'sign_url' => true,
-                    'auth_token' => [
-                        'key' => self::ENCRYPTION_KEY,
-                        'start_time' => (new DateTimeImmutable('2023/1/1 08:10:00'))->getTimestamp(),
-                        'expiration' => (new DateTimeImmutable('2023/1/5 10:10:15'))->getTimestamp(),
-                    ],
+                'secure' => true,
+                'sign_url' => true,
+                'auth_token' => [
+                    'key' => self::ENCRYPTION_KEY,
+                    'start_time' => (new DateTimeImmutable('2023/1/1 08:10:00'))->getTimestamp(),
+                    'expiration' => (new DateTimeImmutable('2023/1/5 10:10:15'))->getTimestamp(),
                 ],
             ],
+        ];
+
+        yield [
+            AuthTokenEntity::fromPeriod(new DateTimeImmutable('2023/1/1 08:10:00'), new DateTimeImmutable('2023/1/5 10:10:15')),
             [
-                AuthTokenEntity::fromPeriod(new DateTimeImmutable('2023/1/1 08:10:00'), new DateTimeImmutable('2023/1/5 10:10:15')),
-                [
-                    'secure' => true,
-                    'sign_url' => true,
-                    'auth_token' => [
-                        'key' => self::ENCRYPTION_KEY,
-                        'start_time' => (new DateTimeImmutable('2023/1/1 08:10:00'))->getTimestamp(),
-                        'expiration' => (new DateTimeImmutable('2023/1/5 10:10:15'))->getTimestamp(),
-                    ],
+                'secure' => true,
+                'sign_url' => true,
+                'auth_token' => [
+                    'key' => self::ENCRYPTION_KEY,
+                    'start_time' => (new DateTimeImmutable('2023/1/1 08:10:00'))->getTimestamp(),
+                    'expiration' => (new DateTimeImmutable('2023/1/5 10:10:15'))->getTimestamp(),
                 ],
             ],
+        ];
+
+        yield [
+            AuthTokenEntity::fromPeriod(
+                new DateTimeImmutable('2023/1/1 08:10:00'),
+                new DateTimeImmutable('2023/1/5 10:10:15'),
+            )->setIpAddress('192.168.1.1'),
             [
-                AuthTokenEntity::fromPeriod(
-                    new DateTimeImmutable('2023/1/1 08:10:00'),
-                    new DateTimeImmutable('2023/1/5 10:10:15'),
-                )->setIpAddress('192.168.1.1'),
-                [
-                    'secure' => true,
-                    'sign_url' => true,
-                    'auth_token' => [
-                        'key' => self::ENCRYPTION_KEY,
-                        'start_time' => (new DateTimeImmutable('2023/1/1 08:10:00'))->getTimestamp(),
-                        'expiration' => (new DateTimeImmutable('2023/1/5 10:10:15'))->getTimestamp(),
-                        'ip' => '192.168.1.1',
-                    ],
+                'secure' => true,
+                'sign_url' => true,
+                'auth_token' => [
+                    'key' => self::ENCRYPTION_KEY,
+                    'start_time' => (new DateTimeImmutable('2023/1/1 08:10:00'))->getTimestamp(),
+                    'expiration' => (new DateTimeImmutable('2023/1/5 10:10:15'))->getTimestamp(),
+                    'ip' => '192.168.1.1',
                 ],
             ],
         ];

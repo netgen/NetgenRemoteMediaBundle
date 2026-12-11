@@ -18,11 +18,11 @@ use function array_merge;
 final class Variation
 {
     public function __construct(
-        private Registry $registry,
+        private readonly Registry $registry,
         private ?LoggerInterface $logger,
         private array $variations = [],
     ) {
-        $this->logger = $this->logger ?? new NullLogger();
+        $this->logger ??= new NullLogger();
     }
 
     /**
@@ -96,7 +96,7 @@ final class Variation
                         $cropSettings->getWidth(),
                         $cropSettings->getHeight(),
                     ];
-                } catch (CropSettingsNotFoundException $exception) {
+                } catch (CropSettingsNotFoundException) {
                     continue;
                 }
             }

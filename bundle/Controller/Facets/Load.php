@@ -9,35 +9,26 @@ use Netgen\RemoteMedia\API\Values\Folder;
 use Netgen\RemoteMedia\Exception\NotSupportedException;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
-use Symfony\Component\HttpFoundation\Response;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
-final class Load
+final readonly class Load
 {
-    private ProviderInterface $provider;
+    public function __construct(private ProviderInterface $provider, private TranslatorInterface $translator) {}
 
-    private TranslatorInterface $translator;
-
-    public function __construct(ProviderInterface $provider, TranslatorInterface $translator)
+    public function __invoke(Request $request): JsonResponse
     {
-        $this->provider = $provider;
-        $this->translator = $translator;
-    }
-
-    public function __invoke(Request $request): Response
-    {
-        $parentFolder = $request->query->get('parentFolder', null);
+        $parentFolder = $request->query->get('parentFolder');
         $parentFolder = $parentFolder ? Folder::fromPath($parentFolder) : null;
 
         try {
             $folders = $this->provider->listFolders($parentFolder);
-        } catch (NotSupportedException $e) {
+        } catch (NotSupportedException) {
             $folders = [];
         }
 
         try {
             $tags = $this->provider->listTags();
-        } catch (NotSupportedException $e) {
+        } catch (NotSupportedException) {
             $tags = [];
         }
 

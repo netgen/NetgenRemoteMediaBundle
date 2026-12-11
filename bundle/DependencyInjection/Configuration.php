@@ -17,6 +17,7 @@ use function preg_match;
 
 final class Configuration implements ConfigurationInterface
 {
+    #[\Override]
     public function getConfigTreeBuilder(): TreeBuilder
     {
         $treeBuilder = new TreeBuilder('netgen_remote_media');
@@ -41,16 +42,13 @@ final class Configuration implements ConfigurationInterface
                 ->scalarNode('account_name')
                     ->isRequired()
                     ->cannotBeEmpty()
-                    ->defaultNull()
                 ->end()
-                    ->scalarNode('account_key')
+                ->scalarNode('account_key')
                     ->isRequired()
                     ->cannotBeEmpty()
-                    ->defaultNull()
                 ->end()
                 ->scalarNode('account_secret')
                     ->isRequired()
-                    ->defaultNull()
                 ->end()
                 ->scalarNode('upload_prefix')
                     ->cannotBeEmpty()
@@ -108,16 +106,12 @@ final class Configuration implements ConfigurationInterface
                                         ->useAttributeAsKey('options')
                                         ->beforeNormalization()
                                             ->ifTrue(
-                                                static function ($v) {
-                                                    // Check if passed array only contains a "params" key
-                                                    return is_array($v) && count($v) === 1 && isset($v['params']);
-                                                },
+                                                // Check if passed array only contains a "params" key
+                                                static fn ($v): bool => is_array($v) && count($v) === 1 && isset($v['params']),
                                             )
                                             ->then(
-                                                static function ($v) {
-                                                    // If we have the "params" key, just use the value.
-                                                    return $v['params'];
-                                                },
+                                                // If we have the "params" key, just use the value.
+                                                static fn ($v) => $v['params'],
                                             )
                                         ->end()
                                         ->prototype('variable')->end()
@@ -211,7 +205,7 @@ final class Configuration implements ConfigurationInterface
                             ->scalarPrototype()
                                 ->info('Remote ID')
                                 ->validate()
-                                    ->ifTrue(static fn ($v) => !is_string($v))
+                                    ->ifTrue(static fn ($v): bool => !is_string($v))
                                     ->thenInvalid('Remote ID value must be string.')
                                 ->end()
                             ->end()
@@ -227,7 +221,7 @@ final class Configuration implements ConfigurationInterface
                                 ->children()
                                     ->scalarNode('resource_remote_id')
                                         ->validate()
-                                            ->ifTrue(static fn ($v) => !is_string($v))
+                                            ->ifTrue(static fn ($v): bool => !is_string($v))
                                             ->thenInvalid('Remote ID value must be string.')
                                         ->end()
                                     ->end()

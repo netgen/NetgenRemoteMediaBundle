@@ -7,7 +7,7 @@ namespace Netgen\RemoteMedia\Core\Provider\Cloudinary\Resolver;
 use DateTimeImmutable;
 use Netgen\RemoteMedia\API\Values\AuthToken as AuthTokenEntity;
 
-final class AuthToken
+final readonly class AuthToken
 {
     public function __construct(
         private ?string $encryptionKey = null

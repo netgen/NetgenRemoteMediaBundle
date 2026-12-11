@@ -18,7 +18,7 @@ use function json_decode;
 use function json_encode;
 use function sort;
 
-final class RemoteResourceService
+final readonly class RemoteResourceService
 {
     private LoggerInterface $logger;
 
@@ -102,11 +102,7 @@ final class RemoteResourceService
             return true;
         }
 
-        if ($this->normalizeTags($remoteResource->getTags()) !== $this->normalizeTags($data['tags'] ?? [])) {
-            return true;
-        }
-
-        return false;
+        return $this->normalizeTags($remoteResource->getTags()) !== $this->normalizeTags($data['tags'] ?? []);
     }
 
     /**

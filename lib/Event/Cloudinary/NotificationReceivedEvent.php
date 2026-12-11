@@ -9,10 +9,10 @@ use Symfony\Contracts\EventDispatcher\Event;
 
 final class NotificationReceivedEvent extends Event
 {
-    public const NAME = 'ngrm.cloudinary.notification.received';
+    public const string NAME = 'ngrm.cloudinary.notification.received';
 
     public function __construct(
-        private Request $request,
+        private readonly Request $request,
     ) {}
 
     public function getRequest(): Request

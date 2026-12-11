@@ -23,6 +23,7 @@ final class NetgenRemoteMediaExtension extends Extension implements PrependExten
     /**
      * @param mixed[] $configs
      */
+    #[\Override]
     public function load(array $configs, ContainerBuilder $container): void
     {
         $locator = new FileLocator(__DIR__ . '/../Resources/config');
@@ -130,6 +131,7 @@ final class NetgenRemoteMediaExtension extends Extension implements PrependExten
         $loader->load('services/**/*.yaml', 'glob');
     }
 
+    #[\Override]
     public function prepend(ContainerBuilder $container): void
     {
         $prependConfigs = [

@@ -32,13 +32,13 @@ use const PHP_INT_MAX;
  *
  * @implements DataTransformerInterface<mixed, mixed>
  */
-final class RemoteMediaCollectionTransformer implements DataTransformerInterface
+final readonly class RemoteMediaCollectionTransformer implements DataTransformerInterface
 {
     /**
      * Shown when more entries are submitted than the upload limit allows.
      * Translated in the "validators" domain, as all form error messages are.
      */
-    public const LIMIT_EXCEEDED_MESSAGE = 'ngrm.form.upload_limit_exceeded';
+    public const string LIMIT_EXCEEDED_MESSAGE = 'ngrm.form.upload_limit_exceeded';
 
     /**
      * Highest number of resources one submission of a field without an upload
@@ -50,12 +50,12 @@ final class RemoteMediaCollectionTransformer implements DataTransformerInterface
      * A field with an upload limit never has more entries than its limit, so
      * the limit also bounds its lookups.
      */
-    public const MAX_REMOTE_LOOKUPS = 100;
+    public const int MAX_REMOTE_LOOKUPS = 100;
 
     /**
      * Shown when a submission would need more remote lookups than allowed.
      */
-    public const REMOTE_LOOKUPS_EXCEEDED_MESSAGE = 'ngrm.form.remote_lookups_exceeded';
+    public const string REMOTE_LOOKUPS_EXCEEDED_MESSAGE = 'ngrm.form.remote_lookups_exceeded';
 
     /**
      * @param DataTransformerInterface<mixed, mixed> $inner
@@ -112,6 +112,7 @@ final class RemoteMediaCollectionTransformer implements DataTransformerInterface
      *
      * @return array{collectionPayload: string}
      */
+    #[\Override]
     public function transform($value): array
     {
         if ($value !== null && !is_iterable($value)) {
@@ -142,6 +143,7 @@ final class RemoteMediaCollectionTransformer implements DataTransformerInterface
      *
      * @return ArrayCollection<int, RemoteResourceLocation>
      */
+    #[\Override]
     public function reverseTransform($value): ArrayCollection
     {
         $entries = RemoteMediaCollectionEntryExtractor::fromPayload(

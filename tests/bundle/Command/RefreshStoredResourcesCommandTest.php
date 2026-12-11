@@ -19,6 +19,7 @@ use Symfony\Component\Console\Tester\CommandTester;
 
 use function array_map;
 use function array_slice;
+use function method_exists;
 use function trim;
 
 use const PHP_EOL;
@@ -26,12 +27,13 @@ use const PHP_EOL;
 #[CoversClass(RefreshStoredResourcesCommand::class)]
 final class RefreshStoredResourcesCommandTest extends TestCase
 {
-    private MockObject|ProviderInterface $providerMock;
+    private MockObject $providerMock;
 
-    private EntityRepository|MockObject $repositoryMock;
+    private MockObject $repositoryMock;
 
     private CommandTester $commandTester;
 
+    #[\Override]
     protected function setUp(): void
     {
         $entityManagerMock = $this->createMock(EntityManagerInterface::class);
@@ -45,7 +47,10 @@ final class RefreshStoredResourcesCommandTest extends TestCase
             ->willReturn($this->repositoryMock);
 
         $application = new Application();
-        $application->add(new RefreshStoredResourcesCommand($entityManagerMock, $this->providerMock));
+        $command = new RefreshStoredResourcesCommand($entityManagerMock, $this->providerMock);
+
+        // Application::add() was removed in Symfony 8, addCommand() exists since Symfony 7.4
+        method_exists($application, 'addCommand') ? $application->addCommand($command) : $application->add($command);
 
         $command = $application->find('netgen:remote_media:refresh');
         $this->commandTester = new CommandTester($command);
@@ -77,9 +82,9 @@ final class RefreshStoredResourcesCommandTest extends TestCase
                 static fn (
                     array $criteria,
                     ?array $orderBy = null,
-                    $limit = null,
-                    $offset = null
-                ) => match ([$criteria, $orderBy, $limit, $offset]) {
+                    ?int $limit = null,
+                    ?int $offset = null
+                ): array => match ([$criteria, $orderBy, $limit, $offset]) {
                     [[], null, 500, 0] => $resources,
                     [[], null, 500, 500] => [],
                 },
@@ -139,9 +144,9 @@ final class RefreshStoredResourcesCommandTest extends TestCase
                 static fn (
                     array $criteria,
                     ?array $orderBy = null,
-                    $limit = null,
-                    $offset = null
-                ) => match ([$criteria, $orderBy, $limit, $offset]) {
+                    ?int $limit = null,
+                    ?int $offset = null
+                ): array => match ([$criteria, $orderBy, $limit, $offset]) {
                     [[], null, 500, 0] => $resources,
                     [[], null, 500, 500] => [],
                 },
@@ -196,9 +201,9 @@ final class RefreshStoredResourcesCommandTest extends TestCase
                 static fn (
                     array $criteria,
                     ?array $orderBy = null,
-                    $limit = null,
-                    $offset = null
-                ) => match ([$criteria, $orderBy, $limit, $offset]) {
+                    ?int $limit = null,
+                    ?int $offset = null
+                ): array => match ([$criteria, $orderBy, $limit, $offset]) {
                     [[], null, 500, 0] => $resources,
                     [[], null, 500, 500] => [],
                 },
@@ -287,9 +292,9 @@ final class RefreshStoredResourcesCommandTest extends TestCase
                 static fn (
                     array $criteria,
                     ?array $orderBy = null,
-                    $limit = null,
-                    $offset = null
-                ) => match ([$criteria, $orderBy, $limit, $offset]) {
+                    ?int $limit = null,
+                    ?int $offset = null
+                ): array => match ([$criteria, $orderBy, $limit, $offset]) {
                     [[], null, 2, 0] => array_slice($resources, 0, 2),
                     [[], null, 2, 2] => array_slice($resources, 2, 2),
                     [[], null, 2, 4] => array_slice($resources, 4, 2),
@@ -345,7 +350,7 @@ final class RefreshStoredResourcesCommandTest extends TestCase
             ->willReturnCallback(
                 static fn (
                     Query $query,
-                ) => match ([$query->getRemoteIds(), $query->getNextCursor(), $query->getLimit()]) {
+                ): Result => match ([$query->getRemoteIds(), $query->getNextCursor(), $query->getLimit()]) {
                     [$query1->getRemoteIds(), $query1->getNextCursor(), $query1->getLimit()] => new Result(2, null, array_slice($resourcesFromCloudinary, 0, 2)),
                     [$query2->getRemoteIds(), $query2->getNextCursor(), $query2->getLimit()] => new Result(1, null, array_slice($resourcesFromCloudinary, 2, 2)),
                     [$query3->getRemoteIds(), $query3->getNextCursor(), $query3->getLimit()] => new Result(0, null, []),
@@ -364,7 +369,7 @@ final class RefreshStoredResourcesCommandTest extends TestCase
             ->willReturnCallback(
                 static fn (
                     RemoteResource $resource,
-                ) => match ($resource) {
+                ): RemoteResource => match ($resource) {
                     $finalResources[0] => $finalResources[0],
                     $finalResources[1] => $finalResources[1],
                     $finalResources[2] => $finalResources[2],
@@ -377,7 +382,7 @@ final class RefreshStoredResourcesCommandTest extends TestCase
             ->willReturnCallback(
                 static fn (
                     RemoteResource $resource,
-                ) => match ($resource) {
+                ): RemoteResource => match ($resource) {
                     $resources[3] => $resources[3],
                     $resources[4] => $resources[4],
                 },

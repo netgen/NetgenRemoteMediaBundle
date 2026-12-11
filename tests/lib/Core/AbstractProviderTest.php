@@ -6,7 +6,7 @@ namespace Netgen\RemoteMedia\Tests\Core;
 
 use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
-use Doctrine\Persistence\ObjectRepository;
+use Doctrine\ORM\EntityRepository;
 use Netgen\RemoteMedia\API\Factory\DateTime as DateTimeFactoryInterface;
 use Netgen\RemoteMedia\API\Upload\FileStruct;
 use Netgen\RemoteMedia\API\Upload\ResourceStruct;
@@ -36,29 +36,28 @@ use function sprintf;
 #[CoversClass(AbstractProvider::class)]
 final class AbstractProviderTest extends AbstractTestCase
 {
-    private AbstractProvider $provider;
+    private MockObject $provider;
 
-    private EntityManagerInterface|MockObject $entityManager;
+    private MockObject $entityManager;
 
-    private DateTimeFactoryInterface|MockObject $dateTimeFactory;
+    private MockObject $dateTimeFactory;
 
-    private HandlerInterface|MockObject $cropHandler;
+    private MockObject $cropHandler;
 
-    private HandlerInterface|MockObject $formatHandler;
+    private MockObject $formatHandler;
 
-    private LoggerInterface|MockObject $logger;
+    private MockObject $resourceRepository;
 
-    private MockObject|ObjectRepository $resourceRepository;
+    private MockObject $locationRepository;
 
-    private MockObject|ObjectRepository $locationRepository;
-
+    #[\Override]
     protected function setUp(): void
     {
         $this->entityManager = $this->createMock(EntityManagerInterface::class);
         $this->dateTimeFactory = $this->createMock(DateTimeFactoryInterface::class);
-        $this->logger = $this->createMock(LoggerInterface::class);
-        $this->resourceRepository = $this->createMock(ObjectRepository::class);
-        $this->locationRepository = $this->createMock(ObjectRepository::class);
+        $logger = $this->createMock(LoggerInterface::class);
+        $this->resourceRepository = $this->createMock(EntityRepository::class);
+        $this->locationRepository = $this->createMock(EntityRepository::class);
         $this->cropHandler = $this->createMock(HandlerInterface::class);
         $this->formatHandler = $this->createMock(HandlerInterface::class);
 
@@ -135,7 +134,7 @@ final class AbstractProviderTest extends AbstractTestCase
                     $this->dateTimeFactory,
                     $namedRemoteResources,
                     $namedRemoteResourceLocations,
-                    $this->logger,
+                    $logger,
                     true,
                 ],
             );
@@ -1084,7 +1083,7 @@ final class AbstractProviderTest extends AbstractTestCase
             ->expects(self::exactly(2))
             ->method('persist')
             ->willReturnCallback(
-                static fn (RemoteResource|RemoteResourceLocation $value) => match (
+                static fn (RemoteResource|RemoteResourceLocation $value): null => match (
                     $value instanceof RemoteResourceLocation ? $value->getRemoteResource()->getRemoteId() : $value->getRemoteId()
                 ) {
                     $resource->getRemoteId(), $location->getRemoteResource()->getRemoteId() => null,

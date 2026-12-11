@@ -17,8 +17,9 @@ final class DeleteTest extends TestCase
 {
     private DeleteController $controller;
 
-    private MockObject|ProviderInterface $providerMock;
+    private MockObject $providerMock;
 
+    #[\Override]
     protected function setUp(): void
     {
         $this->providerMock = $this->createMock(ProviderInterface::class);

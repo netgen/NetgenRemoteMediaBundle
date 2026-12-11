@@ -11,6 +11,7 @@ use Symfony\Component\HttpFoundation\Request;
 
 final class Signature implements RequestVerifierInterface
 {
+    #[\Override]
     public function verify(Request $request): bool
     {
         try {
@@ -19,7 +20,7 @@ final class Signature implements RequestVerifierInterface
                 $request->headers->get('x-cld-timestamp'),
                 $request->headers->get('x-cld-signature'),
             );
-        } catch (InvalidArgumentException $e) {
+        } catch (InvalidArgumentException) {
             return false;
         }
     }

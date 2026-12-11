@@ -15,6 +15,7 @@ final class WatermarkTextTest extends TestCase
 {
     private WatermarkText $watermarkText;
 
+    #[\Override]
     protected function setUp(): void
     {
         $this->watermarkText = new WatermarkText();
@@ -40,106 +41,107 @@ final class WatermarkTextTest extends TestCase
 
     public static function validDataProvider(): iterable
     {
-        return [
+        yield [
+            ['text' => 'Some sample text'],
             [
-                ['text' => 'Some sample text'],
-                [
-                    'overlay' => [
-                        'text' => 'Some sample text',
-                        'font_family' => 'Arial',
-                        'font_size' => 14,
-                    ],
+                'overlay' => [
+                    'text' => 'Some sample text',
+                    'font_family' => 'Arial',
+                    'font_size' => 14,
                 ],
             ],
+        ];
+
+        yield [
             [
-                [
+                'text' => 'Test',
+                'test' => 'Some test',
+                'anything' => 50,
+                'color' => 'red',
+                'font_family' => 'Helvetica',
+                'font_size' => 20,
+                'align' => 'left',
+                'x' => 40,
+                'y' => 20,
+                'angle' => -90,
+                'opacity' => 80,
+                'density' => 200,
+            ],
+            [
+                'overlay' => [
                     'text' => 'Test',
-                    'test' => 'Some test',
-                    'anything' => 50,
-                    'color' => 'red',
                     'font_family' => 'Helvetica',
                     'font_size' => 20,
-                    'align' => 'left',
-                    'x' => 40,
-                    'y' => 20,
-                    'angle' => -90,
-                    'opacity' => 80,
-                    'density' => 200,
                 ],
-                [
-                    'overlay' => [
-                        'text' => 'Test',
-                        'font_family' => 'Helvetica',
-                        'font_size' => 20,
-                    ],
-                    'gravity' => 'west',
-                    'color' => 'red',
-                    'x' => 40,
-                    'y' => 20,
-                    'angle' => -90,
-                    'opacity' => 80,
-                    'density' => 200,
-                ],
+                'gravity' => 'west',
+                'color' => 'red',
+                'x' => 40,
+                'y' => 20,
+                'angle' => -90,
+                'opacity' => 80,
+                'density' => 200,
+            ],
+        ];
+
+        yield [
+            [
+                'text' => 'Some sample text',
+                'align' => 'right',
             ],
             [
-                [
+                'overlay' => [
                     'text' => 'Some sample text',
-                    'align' => 'right',
+                    'font_family' => 'Arial',
+                    'font_size' => 14,
                 ],
-                [
-                    'overlay' => [
-                        'text' => 'Some sample text',
-                        'font_family' => 'Arial',
-                        'font_size' => 14,
-                    ],
-                    'gravity' => 'east',
-                ],
+                'gravity' => 'east',
+            ],
+        ];
+
+        yield [
+            [
+                'text' => 'Some sample text',
+                'align' => 'top',
             ],
             [
-                [
+                'overlay' => [
                     'text' => 'Some sample text',
-                    'align' => 'top',
+                    'font_family' => 'Arial',
+                    'font_size' => 14,
                 ],
-                [
-                    'overlay' => [
-                        'text' => 'Some sample text',
-                        'font_family' => 'Arial',
-                        'font_size' => 14,
-                    ],
-                    'gravity' => 'north',
-                ],
+                'gravity' => 'north',
+            ],
+        ];
+
+        yield [
+            [
+                'text' => 'Some sample text',
+                'align' => 'bottom',
             ],
             [
-                [
+                'overlay' => [
                     'text' => 'Some sample text',
-                    'align' => 'bottom',
+                    'font_family' => 'Arial',
+                    'font_size' => 14,
                 ],
-                [
-                    'overlay' => [
-                        'text' => 'Some sample text',
-                        'font_family' => 'Arial',
-                        'font_size' => 14,
-                    ],
-                    'gravity' => 'south',
-                ],
+                'gravity' => 'south',
             ],
         ];
     }
 
     public static function invalidDataProvider(): iterable
     {
-        return [
+        yield [
+            [],
+        ];
+
+        yield [
             [
-                [],
-            ],
-            [
-                [
-                    'test' => 'Some test',
-                    'anything' => 50,
-                    'color' => 'red',
-                    'font_family' => 'Helvetica',
-                    'font_size' => 20,
-                ],
+                'test' => 'Some test',
+                'anything' => 50,
+                'color' => 'red',
+                'font_family' => 'Helvetica',
+                'font_size' => 20,
             ],
         ];
     }

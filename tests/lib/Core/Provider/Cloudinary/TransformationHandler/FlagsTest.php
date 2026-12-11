@@ -12,8 +12,9 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(Flags::class)]
 final class FlagsTest extends TestCase
 {
-    protected Flags $flags;
+    private Flags $flags;
 
+    #[\Override]
     protected function setUp(): void
     {
         $this->flags = new Flags();
@@ -30,10 +31,10 @@ final class FlagsTest extends TestCase
 
     public static function validDataProvider(): iterable
     {
-        return [
-            [['rasterize', 'test'], ['flags' => ['rasterize']]],
-            [['any_format', 'rasterize', 'nonexisting'], ['flags' => ['any_format', 'rasterize']]],
-            [['rasterize', 'attachment', 'force_strip', 'relative'], ['flags' => ['rasterize', 'attachment', 'force_strip', 'relative']]],
-        ];
+        yield [['rasterize', 'test'], ['flags' => ['rasterize']]];
+
+        yield [['any_format', 'rasterize', 'nonexisting'], ['flags' => ['any_format', 'rasterize']]];
+
+        yield [['rasterize', 'attachment', 'force_strip', 'relative'], ['flags' => ['rasterize', 'attachment', 'force_strip', 'relative']]];
     }
 }

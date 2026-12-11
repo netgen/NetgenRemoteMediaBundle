@@ -13,8 +13,9 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(ResourceTypeConverter::class)]
 final class ResourceTypeTest extends TestCase
 {
-    protected ResourceTypeConverter $converter;
+    private ResourceTypeConverter $converter;
 
+    #[\Override]
     protected function setUp(): void
     {
         $this->converter = new ResourceTypeConverter();
@@ -56,34 +57,49 @@ final class ResourceTypeTest extends TestCase
 
     public static function fromCloudinaryDataProvider(): iterable
     {
-        return [
-            ['image', null, RemoteResource::TYPE_IMAGE],
-            ['image', 'jpg', RemoteResource::TYPE_IMAGE],
-            ['image', 'pdf', RemoteResource::TYPE_DOCUMENT],
-            ['video', null, RemoteResource::TYPE_VIDEO],
-            ['video', 'mp4', RemoteResource::TYPE_VIDEO],
-            ['video', 'mp3', RemoteResource::TYPE_AUDIO],
-            ['video', 'wav', RemoteResource::TYPE_AUDIO],
-            ['raw', null, RemoteResource::TYPE_OTHER],
-            ['raw', 'zip', RemoteResource::TYPE_OTHER],
-            ['raw', 'rar', RemoteResource::TYPE_OTHER],
-            ['test', 'rar', RemoteResource::TYPE_OTHER],
-            ['raw', 'doc', RemoteResource::TYPE_DOCUMENT],
-            ['raw', 'docx', RemoteResource::TYPE_DOCUMENT],
-            ['raw', 'ppt', RemoteResource::TYPE_DOCUMENT],
-            ['raw', 'pptx', RemoteResource::TYPE_DOCUMENT],
-            ['raw', 'txt', RemoteResource::TYPE_DOCUMENT],
-        ];
+        yield ['image', null, RemoteResource::TYPE_IMAGE];
+
+        yield ['image', 'jpg', RemoteResource::TYPE_IMAGE];
+
+        yield ['image', 'pdf', RemoteResource::TYPE_DOCUMENT];
+
+        yield ['video', null, RemoteResource::TYPE_VIDEO];
+
+        yield ['video', 'mp4', RemoteResource::TYPE_VIDEO];
+
+        yield ['video', 'mp3', RemoteResource::TYPE_AUDIO];
+
+        yield ['video', 'wav', RemoteResource::TYPE_AUDIO];
+
+        yield ['raw', null, RemoteResource::TYPE_OTHER];
+
+        yield ['raw', 'zip', RemoteResource::TYPE_OTHER];
+
+        yield ['raw', 'rar', RemoteResource::TYPE_OTHER];
+
+        yield ['test', 'rar', RemoteResource::TYPE_OTHER];
+
+        yield ['raw', 'doc', RemoteResource::TYPE_DOCUMENT];
+
+        yield ['raw', 'docx', RemoteResource::TYPE_DOCUMENT];
+
+        yield ['raw', 'ppt', RemoteResource::TYPE_DOCUMENT];
+
+        yield ['raw', 'pptx', RemoteResource::TYPE_DOCUMENT];
+
+        yield ['raw', 'txt', RemoteResource::TYPE_DOCUMENT];
     }
 
     public static function toCloudinaryTypeProvider(): iterable
     {
-        return [
-            [RemoteResource::TYPE_IMAGE, 'image'],
-            [RemoteResource::TYPE_DOCUMENT, 'image|raw'],
-            [RemoteResource::TYPE_VIDEO, 'video'],
-            [RemoteResource::TYPE_AUDIO, 'video'],
-            [RemoteResource::TYPE_OTHER, 'raw'],
-        ];
+        yield [RemoteResource::TYPE_IMAGE, 'image'];
+
+        yield [RemoteResource::TYPE_DOCUMENT, 'image|raw'];
+
+        yield [RemoteResource::TYPE_VIDEO, 'video'];
+
+        yield [RemoteResource::TYPE_AUDIO, 'video'];
+
+        yield [RemoteResource::TYPE_OTHER, 'raw'];
     }
 }

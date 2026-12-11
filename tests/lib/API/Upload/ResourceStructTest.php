@@ -144,51 +144,51 @@ final class ResourceStructTest extends TestCase
 
     public static function dataProvider(): iterable
     {
-        return [
+        yield [
+            FileStruct::fromPath('var/images/test.jpg'),
+            'image',
+            Folder::fromPath('root/images'),
+            'my_new_image.jpg',
+            'public',
+            true,
+            false,
+            'This is some alt text',
+            'This is some caption',
+            ['tag1', 'tag2'],
+            [],
+            true,
+        ];
+
+        yield [
+            FileStruct::fromPath('var/images/test2.jpg'),
+            'image',
+            Folder::fromPath('root'),
+            'private',
+            null,
+            true,
+            true,
+            null,
+            null,
+            [],
             [
-                FileStruct::fromPath('var/images/test.jpg'),
-                'image',
-                Folder::fromPath('root/images'),
-                'my_new_image.jpg',
-                'public',
-                true,
-                false,
-                'This is some alt text',
-                'This is some caption',
-                ['tag1', 'tag2'],
-                [],
-                true,
+                'type' => 'product_image',
             ],
-            [
-                FileStruct::fromPath('var/images/test2.jpg'),
-                'image',
-                Folder::fromPath('root'),
-                'private',
-                null,
-                true,
-                true,
-                null,
-                null,
-                [],
-                [
-                    'type' => 'product_image',
-                ],
-                false,
-            ],
-            [
-                FileStruct::fromPath('var/videos/example.mp4'),
-                'video',
-                null,
-                'protected',
-                null,
-                false,
-                false,
-                null,
-                null,
-                ['example'],
-                [],
-                true,
-            ],
+            false,
+        ];
+
+        yield [
+            FileStruct::fromPath('var/videos/example.mp4'),
+            'video',
+            null,
+            'protected',
+            null,
+            false,
+            false,
+            null,
+            null,
+            ['example'],
+            [],
+            true,
         ];
     }
 }

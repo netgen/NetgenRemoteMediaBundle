@@ -7,7 +7,7 @@ namespace Netgen\RemoteMedia\API\Upload;
 use Netgen\RemoteMedia\API\Values\Folder;
 use Netgen\RemoteMedia\API\Values\RemoteResource;
 
-final class ResourceStruct
+final readonly class ResourceStruct
 {
     /**
      * @param string[] $tags
@@ -33,7 +33,7 @@ final class ResourceStruct
         return $this->fileStruct;
     }
 
-    public function getResourceType(): ?string
+    public function getResourceType(): string
     {
         return $this->resourceType;
     }
@@ -48,7 +48,7 @@ final class ResourceStruct
         return $this->filenameOverride;
     }
 
-    public function getFilename(): ?string
+    public function getFilename(): string
     {
         return $this->filenameOverride ?? $this->fileStruct->getOriginalFilename();
     }
