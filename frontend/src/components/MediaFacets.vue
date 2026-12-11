@@ -64,7 +64,7 @@
             :placeholder="this.config.translations.search_placeholder"
             v-model="query"
             @keyup="handleQueryChange"
-            @keydown.enter.prevent="null"
+            @keydown.enter.prevent
           />
         </div>
       </div>
