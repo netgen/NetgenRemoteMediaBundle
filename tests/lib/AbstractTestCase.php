@@ -59,6 +59,11 @@ abstract class AbstractTestCase extends TestCase
         );
 
         self::assertSame(
+            $expected->getProviderData(),
+            $actual->getProviderData(),
+        );
+
+        self::assertSame(
             $expected->getType(),
             $actual->getType(),
         );

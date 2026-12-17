@@ -88,6 +88,22 @@ final class MonologLoggedGateway implements GatewayInterface
     }
 
     #[\Override]
+    public function getByAssetId(string $assetId): RemoteResource
+    {
+        $this->logger->info("[API][LIMITED] getByAssetId(\"{$assetId}\") -> Cloudinary\\Api::resource_by_asset_id(\"{$assetId}\")");
+
+        return $this->gateway->getByAssetId($assetId);
+    }
+
+    #[\Override]
+    public function resolve(CloudinaryRemoteId $remoteId): CloudinaryRemoteId
+    {
+        $this->logger->info("[API][FREE] resolve(\"{$remoteId->getRemoteId()}\") -> Cloudinary\\Uploader::explicit(\"{$remoteId->getLegacyRemoteId()}\"), Cloudinary\\Api::resource_by_asset_id(\"{$remoteId->getRemoteId()}\") [API][LIMITED] if the public ID changed");
+
+        return $this->gateway->resolve($remoteId);
+    }
+
+    #[\Override]
     public function upload(string $fileUri, array $options): RemoteResource
     {
         $this->logger->info("[API][FREE] upload(\"{$fileUri}\") -> Cloudinary\\Uploader::upload(\"{$fileUri}\")");
@@ -98,7 +114,7 @@ final class MonologLoggedGateway implements GatewayInterface
     #[\Override]
     public function update(CloudinaryRemoteId $remoteId, array $options): void
     {
-        $this->logger->info("[API][FREE] update(\"{$remoteId->getRemoteId()}\") -> Cloudinary\\Uploader::explicit(\"{$remoteId->getRemoteId()}\")");
+        $this->logger->info("[API][FREE] update(\"{$remoteId->getRemoteId()}\") -> Cloudinary\\Uploader::explicit(\"{$remoteId->getLegacyRemoteId()}\")");
 
         $this->gateway->update($remoteId, $options);
     }
@@ -122,7 +138,11 @@ final class MonologLoggedGateway implements GatewayInterface
     #[\Override]
     public function delete(CloudinaryRemoteId $remoteId): void
     {
-        $this->logger->info("[API][FREE] delete(\"{$remoteId->getRemoteId()}\") -> Cloudinary\\Uploader::destroy(\"{$remoteId->getRemoteId()}\")");
+        $this->logger->info(
+            $remoteId->getAssetId() !== null
+                ? "[API][FREE] delete(\"{$remoteId->getRemoteId()}\") -> Cloudinary\\Uploader::destroy_by_asset_id(\"{$remoteId->getAssetId()}\")"
+                : "[API][FREE] delete(\"{$remoteId->getRemoteId()}\") -> Cloudinary\\Uploader::destroy(\"{$remoteId->getRemoteId()}\")",
+        );
 
         $this->gateway->delete($remoteId);
     }

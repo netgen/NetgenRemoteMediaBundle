@@ -250,16 +250,19 @@ final class CloudinaryProviderTest extends AbstractTestCase
         $this->logger
             ->expects(self::once())
             ->method('notice')
-            ->with('[NGRM][Cloudinary] Provided remoteId "image2.jpg" is invalid.');
+            ->with('[NGRM][Cloudinary] Provided remoteId "upload|image2.jpg" is invalid.');
 
         self::expectException(RemoteResourceNotFoundException::class);
-        self::expectExceptionMessage('Remote resource with ID "image2.jpg" not found.');
+        self::expectExceptionMessage('Remote resource with ID "upload|image2.jpg" not found.');
 
-        $this->cloudinaryProvider->loadFromRemote('image2.jpg');
+        $this->cloudinaryProvider->loadFromRemote('upload|image2.jpg');
     }
 
     public function testMoveOnRemoteFixed(): void
     {
+        // A resource stored before 4.0, without the asset ID, can't be checked.
+        $this->gateway->method('resolve')->willReturnArgument(0);
+
         $resource = new RemoteResource(
             remoteId: 'upload|image|media/images/image.jpg',
             type: 'image',
@@ -313,6 +316,9 @@ final class CloudinaryProviderTest extends AbstractTestCase
 
     public function testMoveOnRemoteDynamic(): void
     {
+        // A resource stored before 4.0, without the asset ID, can't be checked.
+        $this->gateway->method('resolve')->willReturnArgument(0);
+
         $resource = new RemoteResource(
             remoteId: 'upload|image|image.jpg',
             type: 'image',
@@ -463,6 +469,9 @@ final class CloudinaryProviderTest extends AbstractTestCase
 
     public function testUpdateOnRemote(): void
     {
+        // A resource stored before 4.0, without the asset ID, can't be checked.
+        $this->gateway->method('resolve')->willReturnArgument(0);
+
         $resource = new RemoteResource(
             remoteId: 'upload|image|media/images/image.jpg',
             type: 'image',
@@ -501,6 +510,9 @@ final class CloudinaryProviderTest extends AbstractTestCase
 
     public function testUpdateOnRemoteWithoutAltTextAndCaption(): void
     {
+        // A resource stored before 4.0, without the asset ID, can't be checked.
+        $this->gateway->method('resolve')->willReturnArgument(0);
+
         $resource = new RemoteResource(
             remoteId: 'upload|image|media/images/image.jpg',
             type: 'image',
@@ -534,6 +546,9 @@ final class CloudinaryProviderTest extends AbstractTestCase
 
     public function testUpdateOnRemoteWithEmptyTags(): void
     {
+        // A resource stored before 4.0, without the asset ID, can't be checked.
+        $this->gateway->method('resolve')->willReturnArgument(0);
+
         $resource = new RemoteResource(
             remoteId: 'upload|image|media/images/image.jpg',
             type: 'image',
@@ -569,6 +584,9 @@ final class CloudinaryProviderTest extends AbstractTestCase
 
     public function testUpdateOnRemoteNotFound(): void
     {
+        // A resource stored before 4.0, without the asset ID, can't be checked.
+        $this->gateway->method('resolve')->willReturnArgument(0);
+
         $resource = new RemoteResource(
             remoteId: 'upload|image|media/images/image.jpg',
             type: 'image',
@@ -605,6 +623,9 @@ final class CloudinaryProviderTest extends AbstractTestCase
 
     public function testUpdateOnRemoteWithEmptyTagsNotFound(): void
     {
+        // A resource stored before 4.0, without the asset ID, can't be checked.
+        $this->gateway->method('resolve')->willReturnArgument(0);
+
         $resource = new RemoteResource(
             remoteId: 'upload|image|media/images/image.jpg',
             type: 'image',

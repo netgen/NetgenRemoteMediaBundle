@@ -32,7 +32,9 @@ final readonly class Create
         try {
             $remoteResource = $this->provider->loadByRemoteId($selectedImage['id']);
         } catch (RemoteResourceNotFoundException) {
-            $remoteResource = $this->provider->loadFromRemote($selectedImage['id']);
+            // A legacy remote ID resolves to a resource which can be stored already under its asset ID,
+            // store() returns the stored one then, so the location doesn't get a second copy of it.
+            $remoteResource = $this->provider->store($this->provider->loadFromRemote($selectedImage['id']));
         }
 
         $this->service->handleRemoteUpdate(

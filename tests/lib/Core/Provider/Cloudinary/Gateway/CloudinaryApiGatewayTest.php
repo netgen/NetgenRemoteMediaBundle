@@ -8,7 +8,6 @@ use Cloudinary\Api\Admin\AdminApi;
 use Cloudinary\Api\ApiResponse;
 use Cloudinary\Api\Exception\NotFound;
 use Cloudinary\Api\Search\SearchApi;
-use Cloudinary\Api\Upload\UploadApi;
 use DateTimeImmutable;
 use Netgen\RemoteMedia\API\Factory\RemoteResource as RemoteResourceFactoryInterface;
 use Netgen\RemoteMedia\API\Factory\SearchResult as SearchResultFactoryInterface;
@@ -22,6 +21,7 @@ use Netgen\RemoteMedia\Core\Provider\Cloudinary\CloudinaryRemoteId;
 use Netgen\RemoteMedia\Core\Provider\Cloudinary\Converter\ResourceType as ResourceTypeConverter;
 use Netgen\RemoteMedia\Core\Provider\Cloudinary\Converter\VisibilityType as VisibilityTypeConverter;
 use Netgen\RemoteMedia\Core\Provider\Cloudinary\Gateway\CloudinaryApiGateway;
+use Netgen\RemoteMedia\Core\Provider\Cloudinary\Gateway\UploadApi;
 use Netgen\RemoteMedia\Core\Provider\Cloudinary\Resolver\AuthToken as AuthTokenResolver;
 use Netgen\RemoteMedia\Core\Provider\Cloudinary\Resolver\SearchExpression as SearchExpressionResolver;
 use Netgen\RemoteMedia\Exception\FolderNotFoundException;
@@ -494,6 +494,159 @@ final class CloudinaryApiGatewayTest extends AbstractTestCase
         self::expectExceptionMessage('Remote resource with ID "upload|image|folder/test_image.jpg" not found.');
 
         $this->apiGateway->get($remoteId);
+    }
+
+    public function testGetByAssetId(): void
+    {
+        $cloudinaryResponse = ['asset_id' => 'a1b2', 'public_id' => 'folder/test_image.jpg', 'type' => 'upload', 'resource_type' => 'image'];
+
+        $this->adminApiMock
+            ->expects(self::once())
+            ->method('assetByAssetId')
+            ->with('a1b2', ['media_metadata' => true, 'image_metadata' => true, 'exif' => true])
+            ->willReturn(new ApiResponse($cloudinaryResponse, []));
+
+        $remoteResource = new RemoteResource(remoteId: 'a1b2', type: RemoteResource::TYPE_IMAGE, url: 'https://example.com/a.jpg', md5: 'md5');
+
+        $this->remoteResourceFactoryMock
+            ->expects(self::once())
+            ->method('create')
+            ->with($cloudinaryResponse)
+            ->willReturn($remoteResource);
+
+        self::assertSame($remoteResource, $this->apiGateway->getByAssetId('a1b2'));
+    }
+
+    public function testGetByAssetIdNotExisting(): void
+    {
+        $this->adminApiMock
+            ->method('assetByAssetId')
+            ->willThrowException(new NotFound());
+
+        self::expectException(RemoteResourceNotFoundException::class);
+        self::expectExceptionMessage('Remote resource with ID "a1b2" not found.');
+
+        $this->apiGateway->getByAssetId('a1b2');
+    }
+
+    public function testResolveWithoutAssetIdChecksNothing(): void
+    {
+        $remoteId = CloudinaryRemoteId::fromRemoteId('upload|image|folder/test_image.jpg');
+
+        $this->uploadApiMock->expects(self::never())->method('explicit');
+        $this->adminApiMock->expects(self::never())->method('assetByAssetId');
+
+        self::assertSame($remoteId, $this->apiGateway->resolve($remoteId));
+    }
+
+    public function testResolveWithTheCurrentPublicIdUsesOnlyTheUploadApi(): void
+    {
+        $remoteId = new CloudinaryRemoteId('private', 'video', 'folder/test', CloudinaryProvider::FOLDER_MODE_FIXED, 'a1b2');
+
+        $this->uploadApiMock
+            ->expects(self::once())
+            ->method('explicit')
+            ->with('folder/test', ['type' => 'private', 'resource_type' => 'video'])
+            ->willReturn(new ApiResponse(['asset_id' => 'a1b2', 'public_id' => 'folder/test'], []));
+
+        $this->adminApiMock->expects(self::never())->method('assetByAssetId');
+
+        self::assertSame($remoteId, $this->apiGateway->resolve($remoteId));
+    }
+
+    public function testResolveWhenThePublicIdBelongsToAnotherAsset(): void
+    {
+        $remoteId = new CloudinaryRemoteId('upload', 'image', 'folder/test', CloudinaryProvider::FOLDER_MODE_DYNAMIC, 'a1b2');
+
+        $this->uploadApiMock
+            ->method('explicit')
+            ->willReturn(new ApiResponse(['asset_id' => 'other', 'public_id' => 'folder/test'], []));
+
+        $this->adminApiMock
+            ->expects(self::once())
+            ->method('assetByAssetId')
+            ->with('a1b2')
+            ->willReturn(new ApiResponse(['asset_id' => 'a1b2', 'public_id' => 'folder/renamed', 'type' => 'upload', 'resource_type' => 'image'], []));
+
+        $resolved = $this->apiGateway->resolve($remoteId);
+
+        self::assertSame('a1b2', $resolved->getAssetId());
+        self::assertSame('folder/renamed', $resolved->getResourceId());
+        self::assertSame(CloudinaryProvider::FOLDER_MODE_DYNAMIC, $resolved->getFolderMode());
+    }
+
+    public function testResolveWhenThePublicIdIsGone(): void
+    {
+        $remoteId = new CloudinaryRemoteId('upload', 'image', 'folder/test', CloudinaryProvider::FOLDER_MODE_FIXED, 'a1b2');
+
+        $this->uploadApiMock
+            ->method('explicit')
+            ->willThrowException(new NotFound());
+
+        $this->adminApiMock
+            ->expects(self::once())
+            ->method('assetByAssetId')
+            ->willReturn(new ApiResponse(['asset_id' => 'a1b2', 'public_id' => 'other/test', 'type' => 'upload', 'resource_type' => 'image'], []));
+
+        self::assertSame('other/test', $this->apiGateway->resolve($remoteId)->getResourceId());
+    }
+
+    public function testResolveWhenTheAssetIsGone(): void
+    {
+        $remoteId = new CloudinaryRemoteId('upload', 'image', 'folder/test', CloudinaryProvider::FOLDER_MODE_FIXED, 'a1b2');
+
+        $this->uploadApiMock
+            ->method('explicit')
+            ->willThrowException(new NotFound());
+
+        $this->adminApiMock
+            ->method('assetByAssetId')
+            ->willThrowException(new NotFound());
+
+        self::expectException(RemoteResourceNotFoundException::class);
+        self::expectExceptionMessage('Remote resource with ID "a1b2" not found.');
+
+        $this->apiGateway->resolve($remoteId);
+    }
+
+    public function testUpdateUsesThePublicId(): void
+    {
+        $remoteId = new CloudinaryRemoteId('upload', 'image', 'folder/test', CloudinaryProvider::FOLDER_MODE_FIXED, 'a1b2');
+
+        $this->uploadApiMock
+            ->expects(self::once())
+            ->method('explicit')
+            ->with('folder/test', ['tags' => ['a'], 'type' => 'upload', 'resource_type' => 'image']);
+
+        $this->apiGateway->update($remoteId, ['tags' => ['a']]);
+    }
+
+    public function testDeleteByAssetId(): void
+    {
+        $remoteId = new CloudinaryRemoteId('upload', 'image', 'folder/test', CloudinaryProvider::FOLDER_MODE_FIXED, 'a1b2');
+
+        $this->uploadApiMock
+            ->expects(self::once())
+            ->method('destroyByAssetId')
+            ->with('a1b2', ['invalidate' => true]);
+
+        $this->uploadApiMock->expects(self::never())->method('destroy');
+
+        $this->apiGateway->delete($remoteId);
+    }
+
+    public function testDeleteByPublicIdWithoutAssetId(): void
+    {
+        $remoteId = CloudinaryRemoteId::fromRemoteId('upload|video|folder/test');
+
+        $this->uploadApiMock
+            ->expects(self::once())
+            ->method('destroy')
+            ->with('folder/test', ['invalidate' => true, 'type' => 'upload', 'resource_type' => 'video']);
+
+        $this->uploadApiMock->expects(self::never())->method('destroyByAssetId');
+
+        $this->apiGateway->delete($remoteId);
     }
 
     public function testGetAuthenticatedUrl(): void

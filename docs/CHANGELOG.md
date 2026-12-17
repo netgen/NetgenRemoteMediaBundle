@@ -28,6 +28,17 @@
 * the code uses PHP 8.3: the value objects (`Folder`, `CropSettings`, `RemoteResourceVariation`, `Result`, `FileStruct`, `ResourceStruct`), controllers and most services are `readonly` classes, constants of final classes are typed, protected properties of final classes are private, overriding methods have `#[\Override]`
 * `ResourceStruct::getResourceType()` and `ResourceStruct::getFilename()` return `string` instead of `?string`, the controllers return `JsonResponse` instead of `Response`
 * the `ngrm_remote_resource.folder` column stores the folder path as `TEXT`, `tags`, `metadata` and `context` of `ngrm_remote_resource` and `crop_settings` of `ngrm_remote_resource_location` are `JSON` columns, Doctrine DBAL 4 has no `array` and `object` types anymore, run the `Version040100` migration which converts the stored values, the entity getters and setters are unchanged, clear the cache pool of the bundle, see [UPGRADE.md](UPGRADE.md)
+* the remote ID of a Cloudinary resource is its asset ID instead of `<type>|<resource_type>|<public_id>`, the public ID, `type` and `resource_type` are in the new `provider_data` of `RemoteResource` (`getProviderData()`), run the `Version040200` migration and the `netgen:remote_media:cloudinary:backfill_asset_ids` command, see [UPGRADE.md](UPGRADE.md)
+* the Cloudinary `RemoteResourceFactory` requires `asset_id` in the data
+* the Cloudinary `GatewayInterface` has the new `getByAssetId()` and `resolve()` methods, custom gateways must implement them
+* `CloudinaryApiGateway::setServices()` takes the bundle's `Gateway\UploadApi` instead of the SDK's `UploadApi`
+* the `metadata` of a Cloudinary resource no longer has `signature` and `overwritten`, `Version040200` removes them from the stored resources
+* the Cloudinary notification callback finds the resources by their asset ID, it no longer calls the Cloudinary API, a renamed or moved resource keeps its remote ID and locations
+
+### Deprecated
+
+* remote IDs in the `<type>|<resource_type>|<public_id>` form (`loadByRemoteId()`, `loadFromRemote()`, named objects, the form payload and search queries), use asset IDs, the support will be removed in 5.0
+* `RemoteResource::getLegacyRemoteId()`
 
 ### Added
 
@@ -60,6 +71,10 @@
 * translations for the texts of the folder picker (`ngrm.edit.vue.upload.folder_select.*`)
 * `RemoteMediaType` logs a warning with the remote ID when a submitted resource exists neither locally nor on the remote, the resource is left out of the value as before
 * `vuedraggable` frontend dependency
+* `legacy_remote_id` and `provider_data` columns of `ngrm_remote_resource` (`Version040200` migration)
+* `netgen:remote_media:cloudinary:backfill_asset_ids` command which switches the remote IDs of resources stored before 4.0 to asset IDs, with a CSV report, `--force`, `--delete-missing` and `--min-remaining`
+* `CloudinaryRemoteId::fromResource()`, `isLegacyRemoteId()`, `getAssetId()`, `getLegacyRemoteId()` and `getProviderData()`
+* the Cloudinary notification callback handles `rename` and `resource_display_name_changed`, and updates the folder, name and display name on `move`
 
 ### Changed
 
@@ -83,6 +98,10 @@
 * the console commands are configured with `#[AsCommand]`
 * `CloudinaryApiGateway` passes its Cloudinary configuration to the SDK API clients instead of relying on the global instance
 * `AbstractProvider` calls `EntityManager::flush()` without the entity (the argument is removed in Doctrine ORM 3), on Doctrine ORM 2 storing or removing a resource or a location also flushes the other pending changes of the entity manager
+* Cloudinary resources are deleted by their asset ID (`asset/destroy`, an Upload API call)
+* before a Cloudinary resource is updated or moved, its public ID is checked with `explicit` (free), a resource renamed on the cloud meanwhile is found by its asset ID (one Admin API call)
+* moving a resource in the fixed folder mode renames it and reloads it by the asset ID, the resource keeps its remote ID and locations
+* `netgen:remote_media:refresh` skips resources which still have a legacy remote ID
 
 ### Removed
 

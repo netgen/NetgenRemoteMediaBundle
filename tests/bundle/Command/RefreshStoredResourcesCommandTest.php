@@ -175,6 +175,41 @@ final class RefreshStoredResourcesCommandTest extends TestCase
         );
     }
 
+    public function testResourcesWithTheLegacyRemoteIdAreSkippedAndNeverDeleted(): void
+    {
+        $notMigrated = new RemoteResource(
+            remoteId: 'upload|image|media/not-migrated',
+            type: 'image',
+            url: 'https://res.cloudinary.com/demo/image/upload/media/not-migrated.jpg',
+            md5: 'o03jp5093hn3850ds07l35j6043s823h',
+            id: 57,
+        );
+        $notMigrated->setLegacyRemoteId('upload|image|media/not-migrated');
+
+        $this->repositoryMock
+            ->method('count')
+            ->willReturn(1);
+
+        $this->repositoryMock
+            ->method('findBy')
+            ->willReturnOnConsecutiveCalls([$notMigrated], []);
+
+        $this->providerMock
+            ->expects(self::never())
+            ->method('search');
+
+        $this->providerMock
+            ->expects(self::never())
+            ->method('remove');
+
+        $this->commandTester->execute(['--delete' => true]);
+
+        self::assertStringEndsWith(
+            '1 resources still have the remote ID of 3.x and were skipped. Run netgen:remote_media:cloudinary:backfill_asset_ids first.',
+            trim($this->commandTester->getDisplay()),
+        );
+    }
+
     public function testExecuteWithDelete(): void
     {
         $resources = [

@@ -454,4 +454,73 @@ final class RemoteResourceTest extends AbstractTestCase
 
         self::assertRemoteResourceSame($expected, $original->refresh($new));
     }
+
+    public function testProviderData(): void
+    {
+        $resource = new RemoteResource(
+            remoteId: 'a1b2',
+            type: 'image',
+            url: 'https://res.cloudinary.com/demo/image/upload/sample.jpg',
+            md5: 'md5',
+            providerData: ['public_id' => 'sample', 'type' => 'upload'],
+        );
+
+        self::assertSame(['public_id' => 'sample', 'type' => 'upload'], $resource->getProviderData());
+        self::assertSame('sample', $resource->getProviderDataProperty('public_id'));
+        self::assertNull($resource->getProviderDataProperty('resource_type'));
+
+        $resource->setProviderData(['public_id' => 'renamed']);
+
+        self::assertSame(['public_id' => 'renamed'], $resource->getProviderData());
+    }
+
+    public function testLegacyRemoteId(): void
+    {
+        $resource = new RemoteResource(remoteId: 'a1b2', type: 'image', url: 'https://example.com/a.jpg', md5: 'md5');
+
+        self::assertNull($resource->getLegacyRemoteId());
+
+        $resource->setLegacyRemoteId('upload|image|sample');
+
+        self::assertSame('upload|image|sample', $resource->getLegacyRemoteId());
+    }
+
+    public function testRefreshCopiesTheProviderDataAndKeepsTheLegacyRemoteId(): void
+    {
+        $resource = new RemoteResource(
+            remoteId: 'upload|image|old',
+            type: 'image',
+            url: 'https://example.com/old.jpg',
+            md5: 'md5',
+            providerData: ['public_id' => 'old', 'type' => 'upload', 'resource_type' => 'image'],
+        );
+        $resource->setLegacyRemoteId('upload|image|old');
+
+        $fromRemote = new RemoteResource(
+            remoteId: 'a1b2',
+            type: 'image',
+            url: 'https://example.com/new.jpg',
+            md5: 'md5',
+            providerData: ['public_id' => 'new', 'type' => 'upload', 'resource_type' => 'image'],
+        );
+        $fromRemote->setLegacyRemoteId('upload|image|other');
+
+        $resource->refresh($fromRemote);
+
+        self::assertSame('a1b2', $resource->getRemoteId());
+        self::assertSame('new', $resource->getProviderDataProperty('public_id'));
+        self::assertSame('upload|image|old', $resource->getLegacyRemoteId());
+    }
+
+    public function testRefreshSetsTheLegacyRemoteIdOfAResourceWithoutOne(): void
+    {
+        $resource = new RemoteResource(remoteId: 'a1b2', type: 'image', url: 'https://example.com/a.jpg', md5: 'md5');
+
+        $fromRemote = new RemoteResource(remoteId: 'a1b2', type: 'image', url: 'https://example.com/a.jpg', md5: 'md5');
+        $fromRemote->setLegacyRemoteId('upload|image|sample');
+
+        $resource->refresh($fromRemote);
+
+        self::assertSame('upload|image|sample', $resource->getLegacyRemoteId());
+    }
 }

@@ -29,7 +29,10 @@ class AuthenticatedRemoteResource extends RemoteResource
             metadata: $remoteResource->getMetadata(),
             context: $remoteResource->getContext(),
             locations: $remoteResource->getLocations(),
+            providerData: $remoteResource->getProviderData(),
         );
+
+        $this->setLegacyRemoteId($remoteResource->getLegacyRemoteId());
     }
 
     public function getToken(): AuthToken

@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Netgen\Bundle\RemoteMediaBundle\Controller\Callback\Cloudinary;
 
-use Cloudinary\Api\Exception\NotFound as CloudinaryNotFound;
-use Cloudinary\Api\Upload\UploadApi;
 use Doctrine\ORM\EntityManagerInterface;
 use Netgen\RemoteMedia\API\ProviderInterface;
 use Netgen\RemoteMedia\API\Values\Folder;
@@ -24,11 +22,21 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 use function basename;
+use function is_array;
 use function json_decode;
 use function pathinfo;
 
 use const PATHINFO_FILENAME;
 
+/**
+ * Handles the webhook notifications of Cloudinary.
+ *
+ * Every notification about assets carries their asset ID, which is the remote ID of the stored resource,
+ * so no API calls are needed. Resources stored before 4.0, whose remote ID is not switched to the asset ID yet,
+ * are found by their legacy remote ID and switched to the asset ID.
+ *
+ * @see https://cloudinary.com/documentation/notifications
+ */
 final class Notify extends AbstractController
 {
     private const string RESOURCE_UPLOAD = 'upload';
@@ -70,6 +78,7 @@ final class Notify extends AbstractController
         $this->eventDispatcher->dispatch($event, NotificationReceivedEvent::NAME);
 
         $requestContent = json_decode($request->getContent(), true);
+        $requestContent = is_array($requestContent) ? $requestContent : [];
         $notificationType = $requestContent['notification_type'] ?? null;
 
         switch ($notificationType) {
@@ -129,35 +138,40 @@ final class Notify extends AbstractController
         return new JsonResponse('Notification handled.');
     }
 
+    /**
+     * A new upload isn't stored yet, an overwrite of a stored resource updates it.
+     */
     private function handleResourceUploaded(array $requestContent): void
     {
-        $cloudinaryRemoteId = new CloudinaryRemoteId(
-            $requestContent['type'],
-            $requestContent['resource_type'],
-            (string) $requestContent['public_id'],
-        );
+        $cloudinaryRemoteId = $this->createRemoteId($requestContent, (string) $requestContent['public_id']);
 
         if ($this->gateway instanceof CacheableGatewayInterface) {
             $this->gateway->invalidateResourceListCache();
             $this->gateway->invalidateTagsCache();
             $this->gateway->invalidateFoldersCache();
-
-            $this->gateway->invalidateResourceCache($cloudinaryRemoteId);
         }
 
-        try {
-            $resource = $this->provider->loadByRemoteId($cloudinaryRemoteId->getRemoteId());
+        $this->invalidateResourceCache($cloudinaryRemoteId);
 
-            $resource
-                ->setUrl($this->gateway->getDownloadLink($cloudinaryRemoteId))
-                ->setName($this->resolveName($requestContent))
-                ->setVersion((string) $requestContent['version'])
-                ->setSize($requestContent['bytes'])
-                ->setTags($requestContent['tags']);
+        $resource = $this->findResource($cloudinaryRemoteId);
 
-            $this->provider->store($resource);
-        } catch (RemoteResourceNotFoundException) {
+        if (!$resource instanceof RemoteResource) {
+            return;
         }
+
+        $resource
+            ->setProviderData($cloudinaryRemoteId->getProviderData())
+            ->setUrl($this->gateway->getDownloadLink($cloudinaryRemoteId))
+            ->setName($this->resolveName($cloudinaryRemoteId, $requestContent['display_name'] ?? null, $resource))
+            ->setVersion((string) $requestContent['version'])
+            ->setSize($requestContent['bytes'])
+            ->setTags($requestContent['tags'] ?? []);
+
+        if (($requestContent['etag'] ?? null) !== null) {
+            $resource->setMd5($requestContent['etag']);
+        }
+
+        $this->provider->store($resource);
     }
 
     private function handleResourceDeleted(array $requestContent): void
@@ -168,24 +182,23 @@ final class Notify extends AbstractController
             $this->gateway->invalidateFoldersCache();
         }
 
-        foreach ($requestContent['resources'] ?? [] as $resourceData) {
-            $cloudinaryRemoteId = new CloudinaryRemoteId(
-                $resourceData['type'],
-                $resourceData['resource_type'],
-                (string) $resourceData['public_id'],
-            );
+        foreach ($requestContent['resources'] ?? [] as $key => $resourceData) {
+            $cloudinaryRemoteId = $this->createRemoteId($resourceData, (string) ($resourceData['public_id'] ?? $key));
 
-            $this->gateway->invalidateResourceCache($cloudinaryRemoteId);
+            $this->invalidateResourceCache($cloudinaryRemoteId);
 
-            try {
-                $resource = $this->provider->loadByRemoteId($cloudinaryRemoteId->getRemoteId());
+            $resource = $this->findResource($cloudinaryRemoteId);
+
+            if ($resource instanceof RemoteResource) {
                 $this->provider->remove($resource);
-            } catch (RemoteResourceNotFoundException) {
-                continue;
             }
         }
     }
 
+    /**
+     * Assets are moved between asset folders in dynamic folder mode only. In fixed folder mode
+     * a move changes the public ID and Cloudinary sends a rename notification.
+     */
     private function handleResourceMoved(array $requestContent): void
     {
         if ($this->folderMode !== CloudinaryProvider::FOLDER_MODE_DYNAMIC) {
@@ -197,22 +210,19 @@ final class Notify extends AbstractController
             $this->gateway->invalidateFoldersCache();
         }
 
-        foreach ($requestContent['resources'] ?? [] as $publicId => $resourceData) {
-            $cloudinaryRemoteId = new CloudinaryRemoteId(
-                $resourceData['type'],
-                $resourceData['resource_type'],
-                (string) $publicId,
-            );
+        foreach ($requestContent['resources'] ?? [] as $key => $resourceData) {
+            $cloudinaryRemoteId = $this->createRemoteId($resourceData, (string) ($resourceData['public_id'] ?? $key));
 
-            $this->gateway->invalidateResourceCache($cloudinaryRemoteId);
+            $this->invalidateResourceCache($cloudinaryRemoteId);
 
-            try {
-                $resource = $this->provider->loadByRemoteId($cloudinaryRemoteId->getRemoteId());
-            } catch (RemoteResourceNotFoundException) {
+            $resource = $this->findResource($cloudinaryRemoteId);
+
+            if (!$resource instanceof RemoteResource) {
                 continue;
             }
 
-            $resource->setFolder(Folder::fromPath($resourceData['to_asset_folder']));
+            $folderPath = (string) ($resourceData['to_asset_folder'] ?? '');
+            $resource->setFolder($folderPath !== '' ? Folder::fromPath($folderPath) : null);
 
             if (($resourceData['display_name'] ?? null) !== null) {
                 $resource->setName($resourceData['display_name']);
@@ -223,7 +233,8 @@ final class Notify extends AbstractController
     }
 
     /**
-     * This method is a bit hacky due to inconsistent Cloudinary API response.
+     * The asset ID stays the same, only the public ID in the provider data changes. In fixed folder mode
+     * the public ID holds the folder and the name, so they change too.
      */
     private function handleResourceRenamed(array $requestContent): void
     {
@@ -232,54 +243,33 @@ final class Notify extends AbstractController
             $this->gateway->invalidateFoldersCache();
         }
 
-        $result = $this->entityManager
-            ->getRepository(RemoteResource::class)
-            ->createQueryBuilder('r')
-            ->where('r.remoteId LIKE :publicId')
-            ->setParameter('publicId', '%' . $requestContent['from_public_id'])
-            ->getQuery()
-            ->getResult();
+        $fromRemoteId = $this->createRemoteId($requestContent, (string) $requestContent['from_public_id']);
+        $toRemoteId = $this->createRemoteId($requestContent, (string) $requestContent['to_public_id']);
 
-        /** @var RemoteResource $resource */
-        foreach ($result as $resource) {
-            try {
-                $apiResource = (new UploadApi())->explicit(
-                    $requestContent['to_public_id'],
-                    [
-                        'type' => CloudinaryRemoteId::fromRemoteId($resource->getRemoteId())->getType(),
-                        'resource_type' => CloudinaryRemoteId::fromRemoteId($resource->getRemoteId())->getResourceType(),
-                    ],
-                );
-            } catch (CloudinaryNotFound) {
-                continue;
-            }
+        $this->invalidateResourceCache($fromRemoteId);
+        $this->invalidateResourceCache($toRemoteId);
 
-            $cloudinaryRemoteId = new CloudinaryRemoteId(
-                $apiResource['type'],
-                $apiResource['resource_type'],
-                (string) $apiResource['public_id'],
-            );
+        $resource = $this->findResource($fromRemoteId);
 
-            $resource
-                ->setRemoteId($cloudinaryRemoteId->getRemoteId())
-                ->setName($this->resolveName($requestContent))
-                ->setUrl($this->gateway->getDownloadLink($cloudinaryRemoteId))
-                ->setFolder($cloudinaryRemoteId->getFolder());
-
-            $this->provider->store($resource);
-
-            if ($this->gateway instanceof CacheableGatewayInterface) {
-                $this->gateway->invalidateResourceCache(
-                    new CloudinaryRemoteId(
-                        $apiResource['type'],
-                        $apiResource['resource_type'],
-                        (string) $requestContent['from_public_id'],
-                    ),
-                );
-            }
+        if (!$resource instanceof RemoteResource) {
+            return;
         }
+
+        $resource
+            ->setProviderData($toRemoteId->getProviderData())
+            ->setUrl($this->gateway->getDownloadLink($toRemoteId))
+            ->setName($this->resolveName($toRemoteId, $requestContent['display_name'] ?? null, $resource));
+
+        if ($this->folderMode === CloudinaryProvider::FOLDER_MODE_FIXED) {
+            $resource->setFolder($toRemoteId->getFolder());
+        }
+
+        $this->provider->store($resource);
     }
 
+    /**
+     * Assets have display names in dynamic folder mode only.
+     */
     private function handleDisplayNameChanged(array $requestContent): void
     {
         if ($this->folderMode !== CloudinaryProvider::FOLDER_MODE_DYNAMIC) {
@@ -290,22 +280,14 @@ final class Notify extends AbstractController
             $this->gateway->invalidateResourceListCache();
         }
 
-        foreach ($requestContent['resources'] ?? [] as $resourceData) {
-            $cloudinaryRemoteId = new CloudinaryRemoteId(
-                $resourceData['type'],
-                $resourceData['resource_type'],
-                (string) $resourceData['public_id'],
-            );
+        foreach ($requestContent['resources'] ?? [] as $key => $resourceData) {
+            $cloudinaryRemoteId = $this->createRemoteId($resourceData, (string) ($resourceData['public_id'] ?? $key));
 
-            if ($this->gateway instanceof CacheableGatewayInterface) {
-                $this->gateway->invalidateResourceCache($cloudinaryRemoteId);
-            }
+            $this->invalidateResourceCache($cloudinaryRemoteId);
 
-            try {
-                $resource = $this->provider->loadByRemoteId(
-                    $cloudinaryRemoteId->getRemoteId(),
-                );
-            } catch (RemoteResourceNotFoundException) {
+            $resource = $this->findResource($cloudinaryRemoteId);
+
+            if (!$resource instanceof RemoteResource) {
                 continue;
             }
 
@@ -321,20 +303,14 @@ final class Notify extends AbstractController
             $this->gateway->invalidateTagsCache();
         }
 
-        foreach ($requestContent['resources'] ?? [] as $resourceData) {
-            $cloudinaryRemoteId = new CloudinaryRemoteId(
-                $resourceData['type'],
-                $resourceData['resource_type'],
-                (string) $resourceData['public_id'],
-            );
+        foreach ($requestContent['resources'] ?? [] as $key => $resourceData) {
+            $cloudinaryRemoteId = $this->createRemoteId($resourceData, (string) ($resourceData['public_id'] ?? $key));
 
-            $this->gateway->invalidateResourceCache($cloudinaryRemoteId);
+            $this->invalidateResourceCache($cloudinaryRemoteId);
 
-            try {
-                $resource = $this->provider->loadByRemoteId(
-                    $cloudinaryRemoteId->getRemoteId(),
-                );
-            } catch (RemoteResourceNotFoundException) {
+            $resource = $this->findResource($cloudinaryRemoteId);
+
+            if (!$resource instanceof RemoteResource) {
                 continue;
             }
 
@@ -354,103 +330,43 @@ final class Notify extends AbstractController
         }
     }
 
+    /**
+     * The resources are keyed by the public ID.
+     */
     private function handleContextChanged(array $requestContent): void
     {
-        foreach ($requestContent['resources'] ?? [] as $publicId => $resourceData) {
-            $cloudinaryRemoteId = new CloudinaryRemoteId(
-                $resourceData['type'],
-                $resourceData['resource_type'],
-                (string) $publicId,
-            );
+        foreach ($requestContent['resources'] ?? [] as $key => $resourceData) {
+            $publicId = (string) ($resourceData['public_id'] ?? $key);
+            $cloudinaryRemoteId = $this->createRemoteId($resourceData, $publicId);
 
-            $this->gateway->invalidateResourceCache($cloudinaryRemoteId);
+            $this->invalidateResourceCache($cloudinaryRemoteId);
 
-            try {
-                $resource = $this->provider->loadByRemoteId($cloudinaryRemoteId->getRemoteId());
-            } catch (RemoteResourceNotFoundException) {
+            $resource = $this->findResource($cloudinaryRemoteId);
+
+            if (!$resource instanceof RemoteResource) {
                 continue;
             }
 
-            $filenameFromUrl = basename((string) $publicId);
+            $filenameFromPublicId = basename($publicId);
 
-            try {
-                $apiResource = (new UploadApi())->explicit(
-                    CloudinaryRemoteId::fromRemoteId($resource->getRemoteId())->getResourceId(),
-                    [
-                        'type' => CloudinaryRemoteId::fromRemoteId($resource->getRemoteId())->getType(),
-                        'resource_type' => CloudinaryRemoteId::fromRemoteId($resource->getRemoteId())->getResourceType(),
-                    ],
-                );
-
-                basename($apiResource['secure_url']);
-            } catch (CloudinaryNotFound) {
-                continue;
-            }
-
-            foreach ($resourceData['added'] ?? [] as $value) {
-                switch ($value['name']) {
-                    case 'alt':
-                        $resource->setAltText($value['value']);
-
-                        break;
-
-                    case 'caption':
-                        $resource->setCaption($value['value']);
-
-                        break;
-
-                    case 'original_filename':
-                        $resource->setOriginalFilename($value['value'] ?? $filenameFromUrl);
-
-                        break;
-
-                    default:
-                        $resource->addContextProperty($value['name'], $value['value']);
+            foreach (['added', 'updated'] as $change) {
+                foreach ($resourceData[$change] ?? [] as $value) {
+                    match ($value['name']) {
+                        'alt' => $resource->setAltText($value['value']),
+                        'caption' => $resource->setCaption($value['value']),
+                        'original_filename' => $resource->setOriginalFilename($value['value'] ?? $filenameFromPublicId),
+                        default => $resource->addContextProperty($value['name'], $value['value']),
+                    };
                 }
             }
 
             foreach ($resourceData['removed'] ?? [] as $value) {
-                switch ($value['name']) {
-                    case 'alt':
-                        $resource->setAltText(null);
-
-                        break;
-
-                    case 'caption':
-                        $resource->setCaption(null);
-
-                        break;
-
-                    case 'original_filename':
-                        $resource->setOriginalFilename($filenameFromUrl);
-
-                        break;
-
-                    default:
-                        $resource->removeContextProperty($value['name']);
-                }
-            }
-
-            foreach ($resourceData['updated'] ?? [] as $value) {
-                switch ($value['name']) {
-                    case 'alt':
-                        $resource->setAltText($value['value']);
-
-                        break;
-
-                    case 'caption':
-                        $resource->setCaption($value['value']);
-
-                        break;
-
-                    case 'original_filename':
-                        $resource->setOriginalFilename($value['value'] ?? $filenameFromUrl);
-
-                        break;
-
-                    default:
-                        $resource->addContextProperty($value['name'], $value['value']);
-                }
+                match ($value['name']) {
+                    'alt' => $resource->setAltText(null),
+                    'caption' => $resource->setCaption(null),
+                    'original_filename' => $resource->setOriginalFilename($filenameFromPublicId),
+                    default => $resource->removeContextProperty($value['name']),
+                };
             }
 
             $this->provider->store($resource);
@@ -464,12 +380,68 @@ final class Notify extends AbstractController
         }
     }
 
-    private function resolveName(array $data): string
+    private function createRemoteId(array $data, string $publicId): CloudinaryRemoteId
     {
-        $cloudinaryRemoteId = CloudinaryRemoteId::fromCloudinaryData($data);
+        return new CloudinaryRemoteId(
+            $data['type'] ?? 'upload',
+            $data['resource_type'] ?? 'image',
+            $publicId,
+            $this->folderMode,
+            ($data['asset_id'] ?? null) !== null ? (string) $data['asset_id'] : null,
+        );
+    }
 
-        return $this->folderMode === CloudinaryProvider::FOLDER_MODE_FIXED
-            ? pathinfo($cloudinaryRemoteId->getResourceId(), PATHINFO_FILENAME)
-            : $data['display_name'] ?? pathinfo($cloudinaryRemoteId->getResourceId(), PATHINFO_FILENAME);
+    /**
+     * Finds the stored resource by the asset ID. A resource stored before 4.0, whose remote ID
+     * is still the legacy remote ID, is switched to the asset ID here.
+     */
+    private function findResource(CloudinaryRemoteId $cloudinaryRemoteId): ?RemoteResource
+    {
+        $assetId = $cloudinaryRemoteId->getAssetId();
+
+        if ($assetId !== null) {
+            try {
+                return $this->provider->loadByRemoteId($assetId);
+            } catch (RemoteResourceNotFoundException) {
+            }
+        }
+
+        // The legacy remote ID column isn't used: it keeps the remote ID a resource had in 3.x,
+        // which may belong to another resource on Cloudinary by now.
+        $resource = $this->entityManager
+            ->getRepository(RemoteResource::class)
+            ->findOneBy(['remoteId' => $cloudinaryRemoteId->getLegacyRemoteId()]);
+
+        if (!$resource instanceof RemoteResource) {
+            return null;
+        }
+
+        if ($assetId !== null) {
+            $resource->setRemoteId($assetId);
+        }
+
+        return $resource;
+    }
+
+    private function invalidateResourceCache(CloudinaryRemoteId $cloudinaryRemoteId): void
+    {
+        if ($this->gateway instanceof CacheableGatewayInterface) {
+            $this->gateway->invalidateResourceCache($cloudinaryRemoteId);
+        }
+    }
+
+    /**
+     * In fixed folder mode the name is the file name of the public ID. In dynamic folder mode it's
+     * the display name, which a rename doesn't change.
+     */
+    private function resolveName(CloudinaryRemoteId $cloudinaryRemoteId, ?string $displayName, RemoteResource $resource): string
+    {
+        $nameFromPublicId = pathinfo($cloudinaryRemoteId->getResourceId(), PATHINFO_FILENAME);
+
+        if ($this->folderMode === CloudinaryProvider::FOLDER_MODE_FIXED) {
+            return $nameFromPublicId;
+        }
+
+        return $displayName ?? $resource->getName() ?? $nameFromPublicId;
     }
 }

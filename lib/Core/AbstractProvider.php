@@ -24,6 +24,8 @@ use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 
 use function in_array;
+use function sprintf;
+use function trigger_deprecation;
 
 abstract class AbstractProvider implements ProviderInterface
 {
@@ -124,6 +126,18 @@ abstract class AbstractProvider implements ProviderInterface
     #[\Override]
     public function loadByRemoteId(string $remoteId): RemoteResource
     {
+        if ($this->isLegacyRemoteId($remoteId)) {
+            $remoteResource = $this->resourceRepository->findOneBy(['legacyRemoteId' => $remoteId]);
+
+            if ($remoteResource instanceof RemoteResource) {
+                $this->triggerLegacyRemoteIdDeprecation($remoteId, $remoteResource->getRemoteId());
+
+                return $remoteResource;
+            }
+
+            throw new RemoteResourceNotFoundException($remoteId);
+        }
+
         $remoteResource = $this->resourceRepository->findOneBy(['remoteId' => $remoteId]);
 
         if ($remoteResource instanceof RemoteResource) {
@@ -145,9 +159,12 @@ abstract class AbstractProvider implements ProviderInterface
             return $resource;
         }
 
-        $existingResource = $this->resourceRepository->findOneBy(['remoteId' => $resource->getRemoteId()]);
+        $existingResource = $this->resourceRepository->findOneBy(['remoteId' => $resource->getRemoteId()])
+            ?? $this->findStoredResourceWithOldRemoteId($resource);
 
         if (!$existingResource instanceof RemoteResource) {
+            $this->releaseTakenLegacyRemoteId($resource);
+
             $this->entityManager->persist($resource);
             $this->entityManager->flush();
 
@@ -156,6 +173,8 @@ abstract class AbstractProvider implements ProviderInterface
 
         $existingResource->refresh($resource);
         $existingResource->setUpdatedAt($this->dateTimeFactory->createCurrent());
+
+        $this->releaseTakenLegacyRemoteId($existingResource);
 
         $this->entityManager->persist($existingResource);
         $this->entityManager->flush();
@@ -238,11 +257,8 @@ abstract class AbstractProvider implements ProviderInterface
         try {
             return $this->loadByRemoteId($remoteId);
         } catch (RemoteResourceNotFoundException) {
-            $resource = $this->loadFromRemote($remoteId);
-
-            $this->store($resource);
-
-            return $resource;
+            // The resource can be stored already, under a different remote ID, store() returns the stored one then.
+            return $this->store($this->loadFromRemote($remoteId));
         }
     }
 
@@ -281,9 +297,7 @@ abstract class AbstractProvider implements ProviderInterface
         try {
             $resource = $this->loadByRemoteId($remoteId);
         } catch (RemoteResourceNotFoundException) {
-            $resource = $this->loadFromRemote($remoteId);
-
-            $this->store($resource);
+            $resource = $this->store($this->loadFromRemote($remoteId));
         }
 
         $location = new RemoteResourceLocation(
@@ -432,6 +446,37 @@ abstract class AbstractProvider implements ProviderInterface
     }
 
     /**
+     * Whether the remote ID has the format the provider used before its remote IDs became immutable.
+     * A legacy remote ID is looked up in the legacy remote ID column.
+     */
+    protected function isLegacyRemoteId(string $remoteId): bool
+    {
+        return false;
+    }
+
+    /**
+     * Finds the stored resource which still has the remote ID it had before the provider switched to immutable
+     * remote IDs, so storing the resource switches the row to the new remote ID instead of adding another one.
+     */
+    protected function findStoredResourceWithOldRemoteId(RemoteResource $resource): ?RemoteResource
+    {
+        return null;
+    }
+
+    protected function triggerLegacyRemoteIdDeprecation(string $legacyRemoteId, string $remoteId): void
+    {
+        trigger_deprecation(
+            'netgen/remote-media-bundle',
+            '4.0',
+            sprintf(
+                'Loading the remote resource by the legacy remote ID "%s" is deprecated and won\'t be supported in 5.0. Use its remote ID "%s" instead.',
+                $legacyRemoteId,
+                $remoteId,
+            ),
+        );
+    }
+
+    /**
      * @return Folder[]
      */
     abstract protected function internalListFolders(?Folder $parent = null): array;
@@ -462,6 +507,22 @@ abstract class AbstractProvider implements ProviderInterface
     abstract protected function generateDocumentTag(RemoteResource $resource, array $transformations = [], array $htmlAttributes = []): string;
 
     abstract protected function generateDownloadTag(RemoteResource $resource, array $transformations = [], array $htmlAttributes = []): string;
+
+    /**
+     * A legacy remote ID points to one resource only. A resource can't take it if another stored resource has it already.
+     */
+    private function releaseTakenLegacyRemoteId(RemoteResource $resource): void
+    {
+        if ($resource->getLegacyRemoteId() === null) {
+            return;
+        }
+
+        $owner = $this->resourceRepository->findOneBy(['legacyRemoteId' => $resource->getLegacyRemoteId()]);
+
+        if ($owner instanceof RemoteResource && $owner !== $resource) {
+            $resource->setLegacyRemoteId(null);
+        }
+    }
 
     /**
      * @throws RemoteResourceLocationNotFoundException

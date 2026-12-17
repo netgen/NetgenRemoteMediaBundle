@@ -78,12 +78,20 @@ final class RemoteResourceTest extends AbstractTestCase
         );
     }
 
+    public function testCreateMissingAssetId(): void
+    {
+        self::expectException(InvalidDataException::class);
+        self::expectExceptionMessage('Missing required "asset_id" property!');
+
+        $this->fixedFolderModeRemoteResourceFactory->create(['public_id' => 'test', 'secure_url' => 'https://example.com/test.jpg']);
+    }
+
     public function testCreateMissingPublicId(): void
     {
         self::expectException(InvalidDataException::class);
         self::expectExceptionMessage('Missing required "public_id" property!');
 
-        $this->fixedFolderModeRemoteResourceFactory->create(['test' => 'test']);
+        $this->fixedFolderModeRemoteResourceFactory->create(['asset_id' => 'abc']);
     }
 
     public function testCreateMissingUrls(): void
@@ -91,13 +99,14 @@ final class RemoteResourceTest extends AbstractTestCase
         self::expectException(InvalidDataException::class);
         self::expectExceptionMessage('Missing required "secure_url" or "url" property!');
 
-        $this->dynamicFolderModeRemoteResourceFactory->create(['public_id' => 'test']);
+        $this->dynamicFolderModeRemoteResourceFactory->create(['asset_id' => 'abc', 'public_id' => 'test']);
     }
 
     public static function createDataProvider(): iterable
     {
         yield [
             [
+                'asset_id' => 'a0000000000000000000000000000001',
                 'public_id' => 'c87hg9xfxrd4itiim3t0',
                 'version' => 1371995958,
                 'signature' => 'f8645b000be7d717599affc89a068157e4748276',
@@ -128,7 +137,8 @@ final class RemoteResourceTest extends AbstractTestCase
                 ],
             ],
             new RemoteResource(
-                remoteId: 'upload|image|c87hg9xfxrd4itiim3t0',
+                remoteId: 'a0000000000000000000000000000001',
+                providerData: ['public_id' => 'c87hg9xfxrd4itiim3t0', 'type' => 'upload', 'resource_type' => 'image'],
                 type: 'image',
                 url: 'https://res.cloudinary.com/testcloud/image/upload/c87hg9xfxrd4itiim3t0',
                 md5: 'e522f43cf89aa0afd03387c37e2b6e12',
@@ -140,12 +150,10 @@ final class RemoteResourceTest extends AbstractTestCase
                 caption: 'caption text',
                 tags: ['tag1'],
                 metadata: [
-                    'signature' => 'f8645b000be7d717599affc89a068157e4748276',
                     'width' => 864,
                     'height' => 576,
                     'format' => 'jpg',
                     'created_at' => '2013-06-23T13:59:18Z',
-                    'overwritten' => 'true',
                 ],
                 context: [
                     'type' => 'product_image',
@@ -157,6 +165,7 @@ final class RemoteResourceTest extends AbstractTestCase
 
         yield 'alt text from the API, as written by updateOnRemote()' => [
             [
+                'asset_id' => 'a0000000000000000000000000000002',
                 'public_id' => 'c87hg9xfxrd4itiim3t0',
                 'version' => 1371995958,
                 'format' => 'jpg',
@@ -173,7 +182,8 @@ final class RemoteResourceTest extends AbstractTestCase
                 ],
             ],
             new RemoteResource(
-                remoteId: 'upload|image|c87hg9xfxrd4itiim3t0',
+                remoteId: 'a0000000000000000000000000000002',
+                providerData: ['public_id' => 'c87hg9xfxrd4itiim3t0', 'type' => 'upload', 'resource_type' => 'image'],
                 type: 'image',
                 url: 'https://res.cloudinary.com/testcloud/image/upload/c87hg9xfxrd4itiim3t0',
                 md5: 'e522f43cf89aa0afd03387c37e2b6e12',
@@ -192,6 +202,7 @@ final class RemoteResourceTest extends AbstractTestCase
 
         yield [
             [
+                'asset_id' => 'a0000000000000000000000000000003',
                 'public_id' => 'other/c87hg9xfxrd4itiim3t0',
                 'display_name' => 'c87hg9affrd4tthg12a2',
                 'signature' => 'f8645b000be7d717599affc89a068157e4748276',
@@ -210,7 +221,8 @@ final class RemoteResourceTest extends AbstractTestCase
                 ],
             ],
             new RemoteResource(
-                remoteId: 'upload|image|other/c87hg9xfxrd4itiim3t0',
+                remoteId: 'a0000000000000000000000000000003',
+                providerData: ['public_id' => 'other/c87hg9xfxrd4itiim3t0', 'type' => 'upload', 'resource_type' => 'image'],
                 type: 'document',
                 url: 'https://res.cloudinary.com/testcloud/image/upload/other/c87hg9xfxrd4itiim3t0',
                 md5: 'e522f43cf89aa0afd03387c37e2b6e29',
@@ -221,7 +233,6 @@ final class RemoteResourceTest extends AbstractTestCase
                 size: 120253,
                 tags: [],
                 metadata: [
-                    'signature' => 'f8645b000be7d717599affc89a068157e4748276',
                     'format' => 'pdf',
                     'created_at' => '2013-06-23T13:59:18Z',
                 ],
@@ -231,6 +242,7 @@ final class RemoteResourceTest extends AbstractTestCase
 
         yield [
             [
+                'asset_id' => 'a0000000000000000000000000000004',
                 'public_id' => 'c87hg9xfxrd4itiim3t0',
                 'display_name' => 'my_video.mp4',
                 'version' => 13711295958,
@@ -256,7 +268,8 @@ final class RemoteResourceTest extends AbstractTestCase
                 ],
             ],
             new RemoteResource(
-                remoteId: 'upload|video|c87hg9xfxrd4itiim3t0',
+                remoteId: 'a0000000000000000000000000000004',
+                providerData: ['public_id' => 'c87hg9xfxrd4itiim3t0', 'type' => 'upload', 'resource_type' => 'video'],
                 type: 'video',
                 url: 'https://res.cloudinary.com/testcloud/video/upload/c87hg9xfxrd4itiim3t0',
                 md5: 'a522f23sf81aa0afd03387c37e2b6eax',
@@ -268,12 +281,10 @@ final class RemoteResourceTest extends AbstractTestCase
                 caption: 'caption text',
                 tags: ['tag1', 'tag2'],
                 metadata: [
-                    'signature' => 'f8645b000be7d717599affc89a068157e4748276',
                     'width' => 864,
                     'height' => 576,
                     'format' => 'mp4',
                     'created_at' => '2013-06-23T13:59:18Z',
-                    'overwritten' => 'false',
                 ],
             ),
             CloudinaryProvider::FOLDER_MODE_DYNAMIC,
@@ -281,6 +292,7 @@ final class RemoteResourceTest extends AbstractTestCase
 
         yield [
             [
+                'asset_id' => 'a0000000000000000000000000000005',
                 'public_id' => 'c87hg9xfxrd4itiim3t0',
                 'version' => 1371995958,
                 'signature' => 'f8645b000be7d717599affc89a068157e4748276',
@@ -303,7 +315,8 @@ final class RemoteResourceTest extends AbstractTestCase
                 'asset_folder' => 'media/test',
             ],
             new RemoteResource(
-                remoteId: 'authenticated|video|c87hg9xfxrd4itiim3t0',
+                remoteId: 'a0000000000000000000000000000005',
+                providerData: ['public_id' => 'c87hg9xfxrd4itiim3t0', 'type' => 'authenticated', 'resource_type' => 'video'],
                 type: 'video',
                 url: 'https://res.cloudinary.com/testcloud/video/authenticated/c87hg9xfxrd4itiim3t0',
                 md5: 'a522f23sf81aa0afd03387c37e2b6eax',
@@ -315,12 +328,10 @@ final class RemoteResourceTest extends AbstractTestCase
                 size: 120253,
                 tags: ['tag1', 'tag2'],
                 metadata: [
-                    'signature' => 'f8645b000be7d717599affc89a068157e4748276',
                     'width' => 864,
                     'height' => 576,
                     'format' => 'mp4',
                     'created_at' => '2013-06-23T13:59:18Z',
-                    'overwritten' => 'false',
                 ],
             ),
             CloudinaryProvider::FOLDER_MODE_DYNAMIC,
@@ -328,6 +339,7 @@ final class RemoteResourceTest extends AbstractTestCase
 
         yield [
             [
+                'asset_id' => 'a0000000000000000000000000000006',
                 'public_id' => 'c87hg9xfxrd4itiim3t0',
                 'version' => 1371995958,
                 'signature' => 'f8645b000be7d717599affc89a068157e4748276',
@@ -348,7 +360,8 @@ final class RemoteResourceTest extends AbstractTestCase
                 ],
             ],
             new RemoteResource(
-                remoteId: 'authenticated|video|c87hg9xfxrd4itiim3t0',
+                remoteId: 'a0000000000000000000000000000006',
+                providerData: ['public_id' => 'c87hg9xfxrd4itiim3t0', 'type' => 'authenticated', 'resource_type' => 'video'],
                 type: 'audio',
                 url: 'https://res.cloudinary.com/testcloud/video/authenticated/c87hg9xfxrd4itiim3t0',
                 md5: 'e522f43cf89aa0afd03387c37e2b6e29',
@@ -359,10 +372,8 @@ final class RemoteResourceTest extends AbstractTestCase
                 size: 12025,
                 tags: [],
                 metadata: [
-                    'signature' => 'f8645b000be7d717599affc89a068157e4748276',
                     'format' => 'mp3',
                     'created_at' => '2013-06-23T13:59:18Z',
-                    'overwritten' => 'false',
                 ],
                 context: [
                     'test' => 'test',
@@ -373,6 +384,7 @@ final class RemoteResourceTest extends AbstractTestCase
 
         yield [
             [
+                'asset_id' => 'a0000000000000000000000000000007',
                 'public_id' => 'media/raw/new/c87hg9xfxrd4itiim3t0',
                 'version' => 1371995958,
                 'signature' => 'f8645b000be7d717599affc89a068157e4748276',
@@ -392,7 +404,8 @@ final class RemoteResourceTest extends AbstractTestCase
                 ],
             ],
             new RemoteResource(
-                remoteId: 'test|raw|media/raw/new/c87hg9xfxrd4itiim3t0',
+                remoteId: 'a0000000000000000000000000000007',
+                providerData: ['public_id' => 'media/raw/new/c87hg9xfxrd4itiim3t0', 'type' => 'test', 'resource_type' => 'raw'],
                 type: 'other',
                 url: 'https://res.cloudinary.com/testcloud/raw/test/media/raw/new/c87hg9xfxrd4itiim3t0',
                 md5: 'e522f43cf89aa0afd03387c38e2b6e29',
@@ -404,7 +417,6 @@ final class RemoteResourceTest extends AbstractTestCase
                 size: 12025,
                 tags: [],
                 metadata: [
-                    'signature' => 'f8645b000be7d717599affc89a068157e4748276',
                     'format' => 'zip',
                     'created_at' => '2011-06-23T13:59:18Z',
                 ],
@@ -418,6 +430,7 @@ final class RemoteResourceTest extends AbstractTestCase
 
         yield [
             [
+                'asset_id' => 'a0000000000000000000000000000008',
                 'public_id' => 'c87hg9xfxrd4itiim3t0',
                 'version' => 1371995958,
                 'signature' => 'f8645b000be7d717599affc89a068157e4748276',
@@ -438,7 +451,8 @@ final class RemoteResourceTest extends AbstractTestCase
                 'asset_folder' => 'media/raw/new',
             ],
             new RemoteResource(
-                remoteId: 'test|raw|c87hg9xfxrd4itiim3t0',
+                remoteId: 'a0000000000000000000000000000008',
+                providerData: ['public_id' => 'c87hg9xfxrd4itiim3t0', 'type' => 'test', 'resource_type' => 'raw'],
                 type: 'other',
                 url: 'https://res.cloudinary.com/testcloud/raw/test/c87hg9xfxrd4itiim3t0',
                 md5: 'e522f43cf89aa0afd03387c38e2b6e29',
@@ -450,7 +464,6 @@ final class RemoteResourceTest extends AbstractTestCase
                 size: 12025,
                 tags: [],
                 metadata: [
-                    'signature' => 'f8645b000be7d717599affc89a068157e4748276',
                     'format' => 'zip',
                     'created_at' => '2011-06-23T13:59:18Z',
                 ],

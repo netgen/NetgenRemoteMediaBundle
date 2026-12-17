@@ -44,6 +44,8 @@ final readonly class Psr6CachedGateway implements CacheableGatewayInterface
 
     public const string RESOURCE_ID = 'resource';
 
+    public const string ASSET_ID = 'asset';
+
     public function __construct(
         private GatewayInterface $gateway,
         private CacheItemPoolInterface $cache,
@@ -199,11 +201,17 @@ final readonly class Psr6CachedGateway implements CacheableGatewayInterface
         $cacheItem->expiresAfter($this->ttl);
 
         if ($this->isCacheTaggable()) {
-            $cacheItem->tag($this->getItemCacheTags(
+            $tags = $this->getItemCacheTags(
                 $remoteId->getType(),
                 $remoteId->getResourceType(),
                 $remoteId->getResourceId(),
-            ));
+            );
+
+            if (!CloudinaryRemoteId::isLegacyRemoteId($resource->getRemoteId())) {
+                $tags = array_values(array_unique(array_merge($tags, $this->getAssetCacheTags($resource->getRemoteId()))));
+            }
+
+            $cacheItem->tag($tags);
         }
 
         $this->cache->save($cacheItem);
@@ -212,11 +220,46 @@ final readonly class Psr6CachedGateway implements CacheableGatewayInterface
     }
 
     #[\Override]
+    public function getByAssetId(string $assetId): RemoteResource
+    {
+        $cacheKey = $this->washKey(
+            implode('-', [self::PROJECT_KEY, self::PROVIDER_KEY, self::ASSET_ID, $assetId]),
+        );
+
+        $cacheItem = $this->cache->getItem($cacheKey);
+
+        if ($cacheItem->isHit()) {
+            return $cacheItem->get();
+        }
+
+        $resource = $this->gateway->getByAssetId($assetId);
+        $cacheItem->set($resource);
+        $cacheItem->expiresAfter($this->ttl);
+
+        if ($this->isCacheTaggable()) {
+            $cacheItem->tag($this->getAssetCacheTags($assetId));
+        }
+
+        $this->cache->save($cacheItem);
+
+        return $resource;
+    }
+
+    /**
+     * Not cached, the check must see the current public ID.
+     */
+    #[\Override]
+    public function resolve(CloudinaryRemoteId $remoteId): CloudinaryRemoteId
+    {
+        return $this->gateway->resolve($remoteId);
+    }
+
+    #[\Override]
     public function upload(string $fileUri, array $options): RemoteResource
     {
         $uploadResult = $this->gateway->upload($fileUri, $options);
 
-        $this->invalidateResourceCache(CloudinaryRemoteId::fromRemoteId($uploadResult->getRemoteId(), $this->folderMode));
+        $this->invalidateResourceCache(CloudinaryRemoteId::fromResource($uploadResult, $this->folderMode));
         $this->invalidateResourceListCache();
         $this->invalidateFoldersCache();
         $this->invalidateTagsCache();
@@ -416,9 +459,15 @@ final readonly class Psr6CachedGateway implements CacheableGatewayInterface
             $remoteId->getResourceId(),
         );
 
+        if ($remoteId->getAssetId() !== null) {
+            $tags = array_merge($tags, $this->getAssetCacheTags($remoteId->getAssetId()));
+        }
+
+        $tags = array_values(array_unique($tags));
+
         unset($tags[array_search($this->getBaseTag(), $tags, true)]);
 
-        $this->cache->invalidateTags($tags);
+        $this->cache->invalidateTags(array_values($tags));
     }
 
     #[\Override]
@@ -497,6 +546,17 @@ final readonly class Psr6CachedGateway implements CacheableGatewayInterface
         });
 
         return $tags;
+    }
+
+    /**
+     * Resources loaded by the public ID are tagged with the asset ID too, so they're invalidated by either.
+     */
+    private function getAssetCacheTags(string $assetId): array
+    {
+        return [
+            $this->getBaseTag(),
+            $this->washKey(self::PROJECT_KEY . '-' . self::PROVIDER_KEY . '-' . self::ASSET_ID . '-' . $assetId),
+        ];
     }
 
     private function washKey(string $key): string

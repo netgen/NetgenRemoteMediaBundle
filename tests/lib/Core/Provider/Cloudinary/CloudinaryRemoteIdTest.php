@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Netgen\RemoteMedia\Tests\Core\Provider\Cloudinary;
 
 use Netgen\RemoteMedia\API\Values\Folder;
+use Netgen\RemoteMedia\API\Values\RemoteResource;
 use Netgen\RemoteMedia\Core\Provider\Cloudinary\CloudinaryProvider;
 use Netgen\RemoteMedia\Core\Provider\Cloudinary\CloudinaryRemoteId;
 use Netgen\RemoteMedia\Exception\Cloudinary\InvalidRemoteIdException;
@@ -210,5 +211,96 @@ final class CloudinaryRemoteIdTest extends AbstractTestCase
         self::expectExceptionMessage('Provider "Cloudinary" does not support "moving to folder via public ID in dynamic folder mode".');
 
         $cloudinaryRemoteId->move(Folder::fromPath('test'));
+    }
+
+    public function testFromCloudinaryDataWithAssetId(): void
+    {
+        $remoteId = CloudinaryRemoteId::fromCloudinaryData(
+            ['asset_id' => 'a1b2', 'public_id' => 'media/sample', 'type' => 'upload', 'resource_type' => 'video'],
+            CloudinaryProvider::FOLDER_MODE_DYNAMIC,
+        );
+
+        self::assertSame('a1b2', $remoteId->getAssetId());
+        self::assertSame('a1b2', $remoteId->getRemoteId());
+        self::assertSame('upload|video|media/sample', $remoteId->getLegacyRemoteId());
+        self::assertSame(CloudinaryProvider::FOLDER_MODE_DYNAMIC, $remoteId->getFolderMode());
+        self::assertSame(['public_id' => 'media/sample', 'type' => 'upload', 'resource_type' => 'video'], $remoteId->getProviderData());
+    }
+
+    public function testFromCloudinaryDataWithNumericPublicId(): void
+    {
+        self::assertSame('2024', CloudinaryRemoteId::fromCloudinaryData(['public_id' => 2024])->getResourceId());
+    }
+
+    public function testFromResource(): void
+    {
+        $resource = new RemoteResource(
+            remoteId: 'a1b2',
+            type: 'image',
+            url: 'https://res.cloudinary.com/demo/image/private/media/sample.jpg',
+            md5: 'md5',
+            providerData: ['public_id' => 'media/sample', 'type' => 'private', 'resource_type' => 'image'],
+        );
+
+        $remoteId = CloudinaryRemoteId::fromResource($resource);
+
+        self::assertSame('a1b2', $remoteId->getAssetId());
+        self::assertSame('private', $remoteId->getType());
+        self::assertSame('image', $remoteId->getResourceType());
+        self::assertSame('media/sample', $remoteId->getResourceId());
+        self::assertSame('media', $remoteId->getFolder()?->getPath());
+    }
+
+    public function testFromResourceWithLegacyRemoteIdAndProviderData(): void
+    {
+        $resource = new RemoteResource(
+            remoteId: 'upload|image|media/sample',
+            type: 'image',
+            url: 'https://res.cloudinary.com/demo/image/upload/media/sample.jpg',
+            md5: 'md5',
+            providerData: ['public_id' => 'media/sample', 'type' => 'upload', 'resource_type' => 'image'],
+        );
+
+        $remoteId = CloudinaryRemoteId::fromResource($resource);
+
+        self::assertNull($remoteId->getAssetId());
+        self::assertSame('upload|image|media/sample', $remoteId->getRemoteId());
+    }
+
+    public function testFromResourceWithoutProviderDataParsesTheLegacyRemoteId(): void
+    {
+        $resource = new RemoteResource(remoteId: 'upload|video|media/sample', type: 'video', url: 'https://example.com', md5: 'md5');
+
+        $remoteId = CloudinaryRemoteId::fromResource($resource);
+
+        self::assertNull($remoteId->getAssetId());
+        self::assertSame('video', $remoteId->getResourceType());
+        self::assertSame('media/sample', $remoteId->getResourceId());
+    }
+
+    public function testFromResourceWithoutProviderDataAndWithAssetId(): void
+    {
+        $resource = new RemoteResource(remoteId: 'a1b2', type: 'image', url: 'https://example.com', md5: 'md5');
+
+        self::expectException(InvalidRemoteIdException::class);
+
+        CloudinaryRemoteId::fromResource($resource);
+    }
+
+    public function testIsLegacyRemoteId(): void
+    {
+        self::assertTrue(CloudinaryRemoteId::isLegacyRemoteId('upload|image|sample'));
+        self::assertFalse(CloudinaryRemoteId::isLegacyRemoteId('ede59e6d3befdc65a8adc2f381c0f96f'));
+    }
+
+    public function testMoveKeepsTheAssetId(): void
+    {
+        $remoteId = new CloudinaryRemoteId('upload', 'image', 'old/sample', CloudinaryProvider::FOLDER_MODE_FIXED, 'a1b2');
+
+        $moved = (clone $remoteId)->move(Folder::fromPath('new'));
+
+        self::assertSame('new/sample', $moved->getResourceId());
+        self::assertSame('a1b2', $moved->getAssetId());
+        self::assertSame('old/sample', $remoteId->getResourceId());
     }
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Netgen\Bundle\RemoteMediaBundle\Tests\Controller\Callback\Cloudinary;
 
 use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\EntityRepository;
 use Netgen\Bundle\RemoteMediaBundle\Controller\Callback\Cloudinary\Notify as NotifyController;
 use Netgen\RemoteMedia\API\ProviderInterface;
 use Netgen\RemoteMedia\API\Values\Folder;
@@ -16,1371 +17,501 @@ use Netgen\RemoteMedia\Core\RequestVerifierInterface;
 use Netgen\RemoteMedia\Event\Cloudinary\NotificationReceivedEvent;
 use Netgen\RemoteMedia\Exception\RemoteResourceNotFoundException;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
-use RuntimeException;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
+use function array_map;
 use function json_encode;
-use function sprintf;
-use function time;
 
+/**
+ * The payloads follow the examples in https://cloudinary.com/documentation/notifications.
+ */
 #[CoversClass(NotifyController::class)]
 final class NotifyTest extends TestCase
 {
-    private NotifyController $fixedFolderModeController;
+    private const string ASSET_ID = 'ede59e6d3befdc65a8adc2f381c0f96f';
 
-    private NotifyController $dynamicFolderModeController;
+    private CacheableGatewayInterface&MockObject $gateway;
 
-    private MockObject $gatewayMock;
+    private MockObject&ProviderInterface $provider;
 
-    private MockObject $providerMock;
+    private MockObject&RequestVerifierInterface $signatureVerifier;
 
-    private MockObject $signatureVerifierMock;
+    private EntityRepository&MockObject $repository;
 
-    private MockObject $eventDispatcherMock;
+    private EventDispatcherInterface&MockObject $eventDispatcher;
+
+    /**
+     * Stored resources by remote ID, as the provider finds them.
+     *
+     * @var array<string, RemoteResource>
+     */
+    private array $resources = [];
+
+    /**
+     * Resources stored before 4.0, by the legacy remote ID they still have as the remote ID.
+     *
+     * @var array<string, RemoteResource>
+     */
+    private array $notMigratedResources = [];
+
+    /** @var RemoteResource[] */
+    private array $stored = [];
+
+    /** @var RemoteResource[] */
+    private array $removed = [];
+
+    /** @var CloudinaryRemoteId[] */
+    private array $invalidatedResources = [];
 
     #[\Override]
     protected function setUp(): void
     {
-        $this->gatewayMock = $this->createMock(CacheableGatewayInterface::class);
-        $this->providerMock = $this->createMock(ProviderInterface::class);
-        $this->signatureVerifierMock = $this->createMock(RequestVerifierInterface::class);
-        $entityManagerMock = $this->createMock(EntityManagerInterface::class);
-        $this->eventDispatcherMock = $this->createMock(EventDispatcherInterface::class);
+        $this->gateway = $this->createMock(CacheableGatewayInterface::class);
+        $this->provider = $this->createMock(ProviderInterface::class);
+        $this->signatureVerifier = $this->createMock(RequestVerifierInterface::class);
+        $this->repository = $this->createMock(EntityRepository::class);
+        $this->eventDispatcher = $this->createMock(EventDispatcherInterface::class);
 
-        $this->fixedFolderModeController = new NotifyController(
-            $this->gatewayMock,
-            $this->providerMock,
-            $this->signatureVerifierMock,
-            $entityManagerMock,
-            $this->eventDispatcherMock,
-            CloudinaryProvider::FOLDER_MODE_FIXED,
-        );
+        $this->signatureVerifier->method('verify')->willReturn(true);
 
-        $this->dynamicFolderModeController = new NotifyController(
-            $this->gatewayMock,
-            $this->providerMock,
-            $this->signatureVerifierMock,
-            $entityManagerMock,
-            $this->eventDispatcherMock,
-            CloudinaryProvider::FOLDER_MODE_DYNAMIC,
-        );
+        $this->provider
+            ->method('loadByRemoteId')
+            ->willReturnCallback(
+                fn (string $remoteId): RemoteResource => $this->resources[$remoteId]
+                    ?? throw new RemoteResourceNotFoundException($remoteId),
+            );
+
+        $this->provider
+            ->method('store')
+            ->willReturnCallback(function (RemoteResource $resource): RemoteResource {
+                $this->stored[] = $resource;
+
+                return $resource;
+            });
+
+        $this->provider
+            ->method('remove')
+            ->willReturnCallback(function (RemoteResource $resource): void {
+                $this->removed[] = $resource;
+            });
+
+        $this->repository
+            ->method('findOneBy')
+            ->willReturnCallback(fn (array $criteria): ?RemoteResource => $this->notMigratedResources[$criteria['remoteId'] ?? ''] ?? null);
+
+        $this->gateway
+            ->method('getDownloadLink')
+            ->willReturnCallback(
+                static fn (CloudinaryRemoteId $remoteId): string => 'https://res.cloudinary.com/demo/' . $remoteId->getResourceType() . '/' . $remoteId->getType() . '/' . $remoteId->getResourceId(),
+            );
+
+        $this->gateway
+            ->method('invalidateResourceCache')
+            ->willReturnCallback(function (CloudinaryRemoteId $remoteId): void {
+                $this->invalidatedResources[] = $remoteId;
+            });
     }
 
     public function testUnverified(): void
     {
-        $request = new Request();
+        $signatureVerifier = $this->createMock(RequestVerifierInterface::class);
+        $signatureVerifier->method('verify')->willReturn(false);
 
-        $this->signatureVerifierMock
-            ->expects(self::once())
-            ->method('verify')
-            ->with($request)
-            ->willReturn(false);
+        $this->provider->expects(self::never())->method('store');
 
-        $response = $this->fixedFolderModeController->__invoke($request);
-
-        self::assertInstanceOf(
-            JsonResponse::class,
-            $response,
+        $controller = new NotifyController(
+            $this->gateway,
+            $this->provider,
+            $signatureVerifier,
+            $this->createMock(EntityManagerInterface::class),
+            $this->eventDispatcher,
+            CloudinaryProvider::FOLDER_MODE_FIXED,
         );
 
-        self::assertSame(
-            '"Signature did not pass data verification!"',
-            $response->getContent(),
-        );
+        $response = $controller(new Request());
 
-        self::assertSame(
-            Response::HTTP_BAD_REQUEST,
-            $response->getStatusCode(),
-        );
+        self::assertSame('"Signature did not pass data verification!"', $response->getContent());
+        self::assertSame(Response::HTTP_BAD_REQUEST, $response->getStatusCode());
     }
 
-    public function testResourceUploaded(): void
+    public function testTheEventIsDispatched(): void
     {
-        $body = json_encode([
-            'notification_type' => 'upload',
-            'timestamp' => '2020-12-16T12:09:39+00:00',
-            'request_id' => '71763d4cacf19521f5691a02c8b143b1',
-            'asset_id' => 'ede59e6d3befdc65a8adc2f381c0f96f',
-            'public_id' => 'sample',
-            'version' => 1608120578,
-            'version_id' => '3144395a27aa6c02df1ca8aaf9aa6e7a',
-            'width' => 1279,
-            'height' => 853,
-            'format' => 'jpg',
-            'resource_type' => 'image',
-            'created_at' => '2020-12-16T12:09:38Z',
-            'tags' => [],
-            'bytes' => 380250,
-            'type' => 'upload',
-            'etag' => '0b40494da087cba7092d29c58aede2e2',
-            'placeholder' => false,
-            'url' => 'http://res.cloudinary.com/demo/image/upload/v1608120578/sample.jpg',
-            'secure_url' => 'https://res.cloudinary.com/demo/image/upload/v1608120578/sample.jpg',
-            'original_filename' => 'jeans-1421398-1279x852',
-        ]);
-
-        $request = new Request(
-            [],
-            [],
-            [],
-            [],
-            [],
-            [],
-            $body,
-        );
-
-        $request->headers->add(
-            [
-                'x-cld-timestamp' => time(),
-                'x-cld-signature' => 'test',
-            ],
-        );
-
-        $cloudinaryRemoteId = CloudinaryRemoteId::fromRemoteId('upload|image|sample');
-
-        $this->signatureVerifierMock
-            ->expects(self::once())
-            ->method('verify')
-            ->with($request)
-            ->willReturn(true);
-
-        $event = new NotificationReceivedEvent($request);
-
-        $this->eventDispatcherMock
+        $this->eventDispatcher
             ->expects(self::once())
             ->method('dispatch')
-            ->with($event, NotificationReceivedEvent::NAME);
+            ->with(self::isInstanceOf(NotificationReceivedEvent::class), NotificationReceivedEvent::NAME);
 
-        $this->gatewayMock
-            ->expects(self::once())
-            ->method('invalidateResourceListCache');
-
-        $this->gatewayMock
-            ->expects(self::once())
-            ->method('invalidateTagsCache');
-
-        $this->gatewayMock
-            ->expects(self::once())
-            ->method('invalidateFoldersCache');
-
-        $this->gatewayMock
-            ->expects(self::once())
-            ->method('invalidateResourceCache')
-            ->with($cloudinaryRemoteId);
-
-        $this->providerMock
-            ->expects(self::once())
-            ->method('loadByRemoteId')
-            ->with($cloudinaryRemoteId->getRemoteId())
-            ->willThrowException(new RemoteResourceNotFoundException($cloudinaryRemoteId->getRemoteId()));
-
-        $response = $this->fixedFolderModeController->__invoke($request);
-
-        self::assertInstanceOf(
-            JsonResponse::class,
-            $response,
-        );
-
-        self::assertSame(
-            '"Notification handled."',
-            $response->getContent(),
-        );
-
-        self::assertSame(
-            Response::HTTP_OK,
-            $response->getStatusCode(),
-        );
+        $this->notify(['notification_type' => 'unknown']);
     }
 
-    public function testResourceRewritten(): void
+    public function testUploadOfANewResourceStoresNothing(): void
     {
-        $body = json_encode([
-            'notification_type' => 'upload',
-            'timestamp' => '2020-12-16T12:09:39+00:00',
-            'request_id' => '71763d4cacf19521f5691a02c8b143b1',
-            'asset_id' => 'ede59e6d3befdc65a8adc2f381c0f96f',
-            'public_id' => 'sample',
-            'version' => 1608120578,
-            'version_id' => '3144395a27aa6c02df1ca8aaf9aa6e7a',
-            'width' => 1279,
-            'height' => 853,
-            'format' => 'jpg',
-            'resource_type' => 'image',
-            'created_at' => '2020-12-16T12:09:38Z',
-            'tags' => [],
-            'bytes' => 380250,
-            'type' => 'upload',
-            'etag' => '0b40494da087cba7092d29c58aede2e2',
-            'placeholder' => false,
-            'url' => 'http://res.cloudinary.com/demo/image/upload/v1608120578/sample.jpg',
-            'secure_url' => 'https://res.cloudinary.com/demo/image/upload/v1608120578/sample.jpg',
-            'original_filename' => 'jeans-1421398-1279x852',
-        ]);
+        $this->gateway->expects(self::once())->method('invalidateResourceListCache');
+        $this->gateway->expects(self::once())->method('invalidateTagsCache');
+        $this->gateway->expects(self::once())->method('invalidateFoldersCache');
 
-        $request = new Request(
-            [],
-            [],
-            [],
-            [],
-            [],
-            [],
-            $body,
-        );
+        $this->notify($this->uploadPayload());
 
-        $request->headers->add(
-            [
-                'x-cld-timestamp' => time(),
-                'x-cld-signature' => 'test',
-            ],
-        );
-
-        $resource = new RemoteResource(
-            remoteId: 'upload|image|sample',
-            type: 'image',
-            url: 'https://res.cloudinary.com/demo/image/upload/sample.jpg',
-            md5: 'dsf099i32432432432',
-            id: 5,
-            name: 'sample',
-            version: '1608120578',
-            size: 380250,
-        );
-
-        $cloudinaryRemoteId = CloudinaryRemoteId::fromRemoteId('upload|image|sample');
-
-        $this->signatureVerifierMock
-            ->expects(self::once())
-            ->method('verify')
-            ->with($request)
-            ->willReturn(true);
-
-        $event = new NotificationReceivedEvent($request);
-
-        $this->eventDispatcherMock
-            ->expects(self::once())
-            ->method('dispatch')
-            ->with($event, NotificationReceivedEvent::NAME);
-
-        $this->gatewayMock
-            ->expects(self::once())
-            ->method('invalidateResourceListCache');
-
-        $this->gatewayMock
-            ->expects(self::once())
-            ->method('invalidateTagsCache');
-
-        $this->gatewayMock
-            ->expects(self::once())
-            ->method('invalidateFoldersCache');
-
-        $this->gatewayMock
-            ->expects(self::once())
-            ->method('invalidateResourceCache')
-            ->with($cloudinaryRemoteId);
-
-        $this->providerMock
-            ->expects(self::once())
-            ->method('loadByRemoteId')
-            ->with($cloudinaryRemoteId->getRemoteId())
-            ->willReturn($resource);
-
-        $this->providerMock
-            ->expects(self::once())
-            ->method('store')
-            ->with($resource)
-            ->willReturn($resource);
-
-        $response = $this->fixedFolderModeController->__invoke($request);
-
-        self::assertInstanceOf(
-            JsonResponse::class,
-            $response,
-        );
-
-        self::assertSame(
-            '"Notification handled."',
-            $response->getContent(),
-        );
-
-        self::assertSame(
-            Response::HTTP_OK,
-            $response->getStatusCode(),
-        );
+        self::assertSame([], $this->stored);
+        self::assertSame([self::ASSET_ID], $this->invalidatedAssetIds());
     }
 
-    public function testResourcesDeleted(): void
+    public function testOverwriteUpdatesTheStoredResource(): void
     {
-        $body = json_encode([
+        $resource = $this->storeResource(self::ASSET_ID, 'media/sample');
+
+        $this->notify($this->uploadPayload());
+
+        self::assertSame([$resource], $this->stored);
+        self::assertSame('https://res.cloudinary.com/demo/image/upload/media/sample', $resource->getUrl());
+        self::assertSame('1608120578', $resource->getVersion());
+        self::assertSame(380250, $resource->getSize());
+        self::assertSame(['new'], $resource->getTags());
+        self::assertSame('0b40494da087cba7092d29c58aede2e2', $resource->getMd5());
+        self::assertSame('sample', $resource->getName());
+    }
+
+    public function testOverwriteSwitchesAResourceStoredBefore40ToTheAssetId(): void
+    {
+        $resource = $this->storeNotMigratedResource('upload|image|media/sample');
+
+        $this->notify($this->uploadPayload());
+
+        self::assertSame([$resource], $this->stored);
+        self::assertSame(self::ASSET_ID, $resource->getRemoteId());
+        self::assertSame(['public_id' => 'media/sample', 'type' => 'upload', 'resource_type' => 'image'], $resource->getProviderData());
+    }
+
+    public function testDeleteRemovesTheStoredResources(): void
+    {
+        $first = $this->storeResource('a1', 'sample');
+        $notMigrated = $this->storeNotMigratedResource('upload|video|sample3');
+
+        $this->notify([
             'notification_type' => 'delete',
             'resources' => [
-                [
-                    'public_id' => 'sample',
-                    'resource_type' => 'image',
-                    'type' => 'upload',
-                ],
-                [
-                    'public_id' => 'sample2',
-                    'resource_type' => 'video',
-                    'type' => 'upload',
-                ],
+                ['resource_type' => 'image', 'type' => 'upload', 'asset_id' => 'a1', 'public_id' => 'sample', 'version' => 1],
+                ['resource_type' => 'image', 'type' => 'upload', 'asset_id' => 'a2', 'public_id' => 'sample2', 'version' => 1],
+                ['resource_type' => 'video', 'type' => 'upload', 'asset_id' => 'a3', 'public_id' => 'sample3', 'version' => 1],
             ],
         ]);
 
-        $resource = new RemoteResource(
-            remoteId: 'upload|image|sample',
-            type: 'image',
-            url: 'https://res.cloudinary.com/demo/image/upload/sample.jpg',
-            md5: 'ef438r9438u43453432432',
-            id: 5,
-            name: 'sample',
-            size: 380250,
-        );
-
-        $resource2 = new RemoteResource(
-            remoteId: 'upload|video|sample2',
-            type: 'video',
-            url: 'https://res.cloudinary.com/demo/image/upload/sample2.mp4',
-            md5: '43543fref43f43f43f43',
-            id: 5,
-            name: 'sample2',
-            size: 3802530,
-        );
-
-        $request = new Request(
-            [],
-            [],
-            [],
-            [],
-            [],
-            [],
-            $body,
-        );
-
-        $request->headers->add(
-            [
-                'x-cld-timestamp' => time(),
-                'x-cld-signature' => 'test',
-            ],
-        );
-
-        $this->signatureVerifierMock
-            ->expects(self::once())
-            ->method('verify')
-            ->with($request)
-            ->willReturn(true);
-
-        $event = new NotificationReceivedEvent($request);
-
-        $this->eventDispatcherMock
-            ->expects(self::once())
-            ->method('dispatch')
-            ->with($event, NotificationReceivedEvent::NAME);
-
-        $this->gatewayMock
-            ->expects(self::once())
-            ->method('invalidateResourceListCache');
-
-        $this->gatewayMock
-            ->expects(self::once())
-            ->method('invalidateTagsCache');
-
-        $this->gatewayMock
-            ->expects(self::once())
-            ->method('invalidateFoldersCache');
-
-        $cloudinaryRemoteId1 = CloudinaryRemoteId::fromRemoteId('upload|image|sample');
-        $cloudinaryRemoteId2 = CloudinaryRemoteId::fromRemoteId('upload|video|sample2');
-
-        $this->gatewayMock
-            ->expects(self::exactly(2))
-            ->method('invalidateResourceCache')
-            ->willReturnCallback(
-                static fn (CloudinaryRemoteId $cloudinaryRemoteId): null => match ($cloudinaryRemoteId->getRemoteId()) {
-                    $cloudinaryRemoteId1->getRemoteId(), $cloudinaryRemoteId2->getRemoteId() => null,
-                    default => throw new RuntimeException(
-                        sprintf(
-                            'Failed asserting that argument #1 for method "invalidateResourceCache" with value "%s" matches one of the expecting values.',
-                            $cloudinaryRemoteId->getRemoteId(),
-                        ),
-                    ),
-                },
-            );
-
-        $this->providerMock
-            ->expects(self::exactly(2))
-            ->method('loadByRemoteId')
-            ->willReturnCallback(
-                static fn (string $remoteId): RemoteResource => match ($remoteId) {
-                    $cloudinaryRemoteId1->getRemoteId() => $resource,
-                    $cloudinaryRemoteId2->getRemoteId() => $resource2,
-                    default => throw new RuntimeException(
-                        sprintf(
-                            'Failed asserting that argument #1 for method "loadByRemoteId" with value "%s" matches one of the expecting values.',
-                            $resource->getRemoteId(),
-                        ),
-                    ),
-                },
-            );
-
-        $this->providerMock
-            ->expects(self::exactly(2))
-            ->method('remove')
-            ->willReturnCallback(
-                static fn (RemoteResource $resource): null => match ($resource->getRemoteId()) {
-                    $cloudinaryRemoteId1->getRemoteId(), $cloudinaryRemoteId2->getRemoteId() => null,
-                    default => throw new RuntimeException(
-                        sprintf(
-                            'Failed asserting that argument #1 for method "remove" with value "%s" matches one of the expecting values.',
-                            $resource->getRemoteId(),
-                        ),
-                    ),
-                },
-            );
-
-        $response = $this->fixedFolderModeController->__invoke($request);
-
-        self::assertInstanceOf(
-            JsonResponse::class,
-            $response,
-        );
-
-        self::assertSame(
-            '"Notification handled."',
-            $response->getContent(),
-        );
-
-        self::assertSame(
-            Response::HTTP_OK,
-            $response->getStatusCode(),
-        );
+        self::assertSame([$first, $notMigrated], $this->removed);
+        self::assertSame(['a1', 'a2', 'a3'], $this->invalidatedAssetIds());
     }
 
-    public function testResourceDeletedNotFound(): void
+    public function testMoveInDynamicFolderModeChangesTheFolder(): void
     {
-        $body = json_encode([
-            'notification_type' => 'delete',
-            'resources' => [
-                [
-                    'public_id' => 'sample',
-                    'resource_type' => 'image',
-                    'type' => 'upload',
+        $resource = $this->storeResource(self::ASSET_ID, 'blue_sweater', Folder::fromPath('clothing'));
+        $toRoot = $this->storeResource('a2', 'red_shirt', Folder::fromPath('shirts'));
+
+        $this->notify(
+            [
+                'notification_type' => 'move',
+                'resources' => [
+                    'blue_sweater' => [
+                        'asset_id' => self::ASSET_ID,
+                        'resource_type' => 'image',
+                        'type' => 'upload',
+                        'from_asset_folder' => 'clothing',
+                        'to_asset_folder' => 'clothing_sale',
+                        'display_name' => 'Blue sweater',
+                    ],
+                    'red_shirt' => [
+                        'asset_id' => 'a2',
+                        'resource_type' => 'image',
+                        'type' => 'upload',
+                        'from_asset_folder' => 'shirts',
+                        'to_asset_folder' => '',
+                    ],
                 ],
             ],
-        ]);
-
-        $request = new Request(
-            [],
-            [],
-            [],
-            [],
-            [],
-            [],
-            $body,
+            CloudinaryProvider::FOLDER_MODE_DYNAMIC,
         );
 
-        $request->headers->add(
-            [
-                'x-cld-timestamp' => time(),
-                'x-cld-signature' => 'test',
-            ],
-        );
-
-        $this->signatureVerifierMock
-            ->expects(self::once())
-            ->method('verify')
-            ->with($request)
-            ->willReturn(true);
-
-        $event = new NotificationReceivedEvent($request);
-
-        $this->eventDispatcherMock
-            ->expects(self::once())
-            ->method('dispatch')
-            ->with($event, NotificationReceivedEvent::NAME);
-
-        $this->gatewayMock
-            ->expects(self::once())
-            ->method('invalidateResourceListCache');
-
-        $this->gatewayMock
-            ->expects(self::once())
-            ->method('invalidateTagsCache');
-
-        $this->gatewayMock
-            ->expects(self::once())
-            ->method('invalidateFoldersCache');
-
-        $cloudinaryRemoteId = CloudinaryRemoteId::fromRemoteId('upload|image|sample');
-
-        $this->gatewayMock
-            ->expects(self::once())
-            ->method('invalidateResourceCache')
-            ->with($cloudinaryRemoteId);
-
-        $this->providerMock
-            ->expects(self::once())
-            ->method('loadByRemoteId')
-            ->with($cloudinaryRemoteId->getRemoteId())
-            ->willThrowException(new RemoteResourceNotFoundException($cloudinaryRemoteId->getRemoteId()));
-
-        $response = $this->fixedFolderModeController->__invoke($request);
-
-        self::assertInstanceOf(
-            JsonResponse::class,
-            $response,
-        );
-
-        self::assertSame(
-            '"Notification handled."',
-            $response->getContent(),
-        );
-
-        self::assertSame(
-            Response::HTTP_OK,
-            $response->getStatusCode(),
-        );
+        self::assertSame([$resource, $toRoot], $this->stored);
+        self::assertSame('clothing_sale', $resource->getFolder()?->getPath());
+        self::assertSame('Blue sweater', $resource->getName());
+        self::assertNull($toRoot->getFolder());
+        self::assertSame('red_shirt', $toRoot->getName());
     }
 
-    public function testResourceMovedFixed(): void
+    public function testMoveInFixedFolderModeIsIgnored(): void
     {
-        $body = json_encode([
+        $this->storeResource(self::ASSET_ID, 'blue_sweater', Folder::fromPath('clothing'));
+
+        $this->notify([
             'notification_type' => 'move',
             'resources' => [
-                'sample' => [
-                    'resource_type' => 'image',
-                    'type' => 'upload',
-                    'from_asset_folder' => 'clothing',
-                    'to_asset_folder' => 'clothing_sale',
-                    'display_name' => 'blue_sweater',
-                ],
+                'blue_sweater' => ['asset_id' => self::ASSET_ID, 'resource_type' => 'image', 'type' => 'upload', 'to_asset_folder' => 'sale'],
             ],
         ]);
 
-        $request = new Request(
-            [],
-            [],
-            [],
-            [],
-            [],
-            [],
-            $body,
-        );
+        self::assertSame([], $this->stored);
+    }
 
-        $request->headers->add(
-            [
-                'x-cld-timestamp' => time(),
-                'x-cld-signature' => 'test',
-            ],
-        );
+    public function testRenameInFixedFolderModeChangesThePublicIdTheFolderAndTheName(): void
+    {
+        $resource = $this->storeResource(self::ASSET_ID, 'old', Folder::fromPath('media/old'));
+        $resource->setLegacyRemoteId('upload|image|media/old/old');
 
-        $this->signatureVerifierMock
-            ->expects(self::once())
-            ->method('verify')
-            ->with($request)
-            ->willReturn(true);
+        $this->notify($this->renamePayload('media/old/old', 'media/new/renamed'));
 
-        $event = new NotificationReceivedEvent($request);
-
-        $this->eventDispatcherMock
-            ->expects(self::once())
-            ->method('dispatch')
-            ->with($event, NotificationReceivedEvent::NAME);
-
-        $this->gatewayMock
-            ->expects(self::never())
-            ->method('invalidateResourceListCache');
-
-        $this->gatewayMock
-            ->expects(self::never())
-            ->method('invalidateFoldersCache');
-
-        $this->gatewayMock
-            ->expects(self::never())
-            ->method('invalidateResourceCache');
-
-        $this->providerMock
-            ->expects(self::never())
-            ->method('loadByRemoteId');
-
-        $this->providerMock
-            ->expects(self::never())
-            ->method('store');
-
-        $response = $this->fixedFolderModeController->__invoke($request);
-
-        self::assertInstanceOf(
-            JsonResponse::class,
-            $response,
-        );
-
+        self::assertSame([$resource], $this->stored);
+        self::assertSame(self::ASSET_ID, $resource->getRemoteId());
+        self::assertSame('upload|image|media/old/old', $resource->getLegacyRemoteId());
+        self::assertSame(['public_id' => 'media/new/renamed', 'type' => 'upload', 'resource_type' => 'image'], $resource->getProviderData());
+        self::assertSame('media/new', $resource->getFolder()?->getPath());
+        self::assertSame('renamed', $resource->getName());
+        self::assertSame('https://res.cloudinary.com/demo/image/upload/media/new/renamed', $resource->getUrl());
         self::assertSame(
-            '"Notification handled."',
-            $response->getContent(),
-        );
-
-        self::assertSame(
-            Response::HTTP_OK,
-            $response->getStatusCode(),
+            ['upload|image|media/old/old', 'upload|image|media/new/renamed'],
+            array_map(static fn (CloudinaryRemoteId $remoteId): string => $remoteId->getLegacyRemoteId(), $this->invalidatedResources),
         );
     }
 
-    public function testResourceMovedDynamic(): void
+    public function testRenameInDynamicFolderModeKeepsTheFolderAndTheName(): void
     {
-        $body = json_encode([
-            'notification_type' => 'move',
-            'resources' => [
-                'blue_sweater' => [
-                    'resource_type' => 'image',
-                    'type' => 'upload',
-                    'from_asset_folder' => 'clothing',
-                    'to_asset_folder' => 'clothing_sale',
-                    'display_name' => 'blue_sweater',
-                ],
-                'red_shirt' => [
-                    'resource_type' => 'image',
-                    'type' => 'upload',
-                    'from_asset_folder' => 'shirts',
-                    'to_asset_folder' => 'old_shirts',
-                    'display_name' => 'red shirt',
-                ],
-                'non_existing_shirt' => [
-                    'resource_type' => 'image',
-                    'type' => 'upload',
-                    'from_asset_folder' => 'shirts',
-                    'to_asset_folder' => 'old_shirts',
-                    'display_name' => 'some shirt',
-                ],
-                'black_pants' => [
-                    'resource_type' => 'video',
-                    'type' => 'upload',
-                    'from_asset_folder' => 'clothing/pants',
-                    'to_asset_folder' => 'clothing_sale/pants',
-                    'display_name' => 'Black pants',
-                ],
-            ],
-        ]);
+        $resource = $this->storeResource(self::ASSET_ID, 'My image', Folder::fromPath('media'));
 
-        $request = new Request(
-            [],
-            [],
-            [],
-            [],
-            [],
-            [],
-            $body,
-        );
+        $this->notify($this->renamePayload('old', 'renamed'), CloudinaryProvider::FOLDER_MODE_DYNAMIC);
 
-        $request->headers->add(
-            [
-                'x-cld-timestamp' => time(),
-                'x-cld-signature' => 'test',
-            ],
-        );
-
-        $this->signatureVerifierMock
-            ->expects(self::once())
-            ->method('verify')
-            ->with($request)
-            ->willReturn(true);
-
-        $event = new NotificationReceivedEvent($request);
-
-        $this->eventDispatcherMock
-            ->expects(self::once())
-            ->method('dispatch')
-            ->with($event, NotificationReceivedEvent::NAME);
-
-        $this->gatewayMock
-            ->expects(self::once())
-            ->method('invalidateResourceListCache');
-
-        $this->gatewayMock
-            ->expects(self::once())
-            ->method('invalidateFoldersCache');
-
-        $this->gatewayMock
-            ->expects(self::exactly(4))
-            ->method('invalidateResourceCache')
-            ->willReturnCallback(
-                static fn (CloudinaryRemoteId $cloudinaryRemoteId): null => match ($cloudinaryRemoteId->getRemoteId()) {
-                    'upload|image|blue_sweater', 'upload|image|red_shirt', 'upload|image|non_existing_shirt', 'upload|video|black_pants' => null,
-                    default => throw new RuntimeException(
-                        sprintf(
-                            'Failed asserting that argument #1 for method "invalidateResourceCache" with value "%s" matches one of the expecting values.',
-                            $cloudinaryRemoteId->getRemoteId(),
-                        ),
-                    ),
-                },
-            );
-
-        $blueSweater = new RemoteResource(
-            remoteId: 'upload|image|blue_sweater',
-            type: 'image',
-            url: 'https://res.cloudinary.com/demo/image/upload/blue_sweater',
-            md5: 'r43tr4t45454324342',
-            id: 5,
-            name: 'Sweater (blue)',
-            folder: Folder::fromPath('clothing'),
-            size: 380250,
-        );
-
-        $redShirt = new RemoteResource(
-            remoteId: 'upload|image|red_shirt',
-            type: 'image',
-            url: 'https://res.cloudinary.com/demo/video/image/red_shirt',
-            md5: '3r43456fdgregregre',
-            id: 6,
-            name: 'red shirt',
-            folder: Folder::fromPath('shirts'),
-            size: 3802350,
-        );
-
-        $blackPants = new RemoteResource(
-            remoteId: 'upload|video|black_pants',
-            type: 'video',
-            url: 'https://res.cloudinary.com/demo/video/upload/black_pants',
-            md5: '3r43456fdgregregre',
-            id: 6,
-            name: 'black_pants',
-            folder: Folder::fromPath('clothing/pants'),
-            size: 329987438,
-        );
-
-        $this->providerMock
-            ->expects(self::exactly(4))
-            ->method('loadByRemoteId')
-            ->willReturnCallback(
-                static fn (string $remoteId): RemoteResource => match ($remoteId) {
-                    'upload|image|blue_sweater' => $blueSweater,
-                    'upload|image|red_shirt' => $redShirt,
-                    'upload|image|non_existing_shirt' => throw new RemoteResourceNotFoundException('upload|image|non_existing_shirt'),
-                    'upload|video|black_pants' => $blackPants,
-                    default => throw new RuntimeException(
-                        sprintf(
-                            'Failed asserting that argument #1 for method "loadByRemoteId" with value "%s" matches one of the expecting values.',
-                            $remoteId,
-                        ),
-                    ),
-                },
-            );
-
-        $this->providerMock
-            ->expects(self::exactly(3))
-            ->method('store')
-            ->willReturnCallback(
-                static fn (RemoteResource $resource): RemoteResource => match ($resource->getRemoteId() . $resource->getFolder()->getPath() . $resource->getName()) {
-                    'upload|image|blue_sweaterclothing_saleblue_sweater', 'upload|image|red_shirtold_shirtsred shirt', 'upload|video|black_pantsclothing_sale/pantsBlack pants' => $resource,
-                    default => throw new RuntimeException(
-                        sprintf(
-                            'Failed asserting that argument #1 for method "store" with value "%s" matches one of the expecting values.',
-                            $resource->getRemoteId() . $resource->getFolder()->getPath() . $resource->getName(),
-                        ),
-                    ),
-                },
-            );
-
-        $response = $this->dynamicFolderModeController->__invoke($request);
-
-        self::assertInstanceOf(
-            JsonResponse::class,
-            $response,
-        );
-
-        self::assertSame(
-            '"Notification handled."',
-            $response->getContent(),
-        );
-
-        self::assertSame(
-            Response::HTTP_OK,
-            $response->getStatusCode(),
-        );
+        self::assertSame([$resource], $this->stored);
+        self::assertSame('renamed', $resource->getProviderDataProperty('public_id'));
+        self::assertSame('media', $resource->getFolder()?->getPath());
+        self::assertSame('My image', $resource->getName());
     }
 
-    public function testDisplayNameChangedFixed(): void
+    public function testRenameSwitchesAResourceStoredBefore40ToTheAssetId(): void
     {
-        $body = json_encode([
+        $resource = $this->storeNotMigratedResource('upload|image|media/old');
+
+        $this->notify($this->renamePayload('media/old', 'media/new'));
+
+        self::assertSame([$resource], $this->stored);
+        self::assertSame(self::ASSET_ID, $resource->getRemoteId());
+        self::assertSame('upload|image|media/old', $resource->getLegacyRemoteId());
+        self::assertSame('media/new', $resource->getProviderDataProperty('public_id'));
+    }
+
+    public function testRenameOfAnUnknownResourceStoresNothing(): void
+    {
+        $this->notify($this->renamePayload('old', 'new'));
+
+        self::assertSame([], $this->stored);
+    }
+
+    public function testDisplayNameChangeInDynamicFolderMode(): void
+    {
+        $resource = $this->storeResource(self::ASSET_ID, 'old name');
+
+        $this->notify(
+            [
+                'notification_type' => 'resource_display_name_changed',
+                'resources' => [
+                    'strawberry' => [
+                        'previous_display_name' => 'old name',
+                        'new_display_name' => 'Strawberry',
+                        'asset_id' => self::ASSET_ID,
+                        'public_id' => 'strawberry',
+                        'resource_type' => 'image',
+                        'type' => 'upload',
+                    ],
+                    'unknown' => ['new_display_name' => 'Unknown', 'asset_id' => 'a2', 'public_id' => 'unknown', 'resource_type' => 'image', 'type' => 'upload'],
+                ],
+            ],
+            CloudinaryProvider::FOLDER_MODE_DYNAMIC,
+        );
+
+        self::assertSame([$resource], $this->stored);
+        self::assertSame('Strawberry', $resource->getName());
+    }
+
+    public function testDisplayNameChangeInFixedFolderModeIsIgnored(): void
+    {
+        $this->storeResource(self::ASSET_ID, 'old name');
+
+        $this->notify([
             'notification_type' => 'resource_display_name_changed',
             'resources' => [
-                'sample' => [
-                    'resource_type' => 'image',
-                    'type' => 'upload',
-                    'public_id' => 'upload',
-                    'from_asset_folder' => 'clothing',
-                    'to_asset_folder' => 'clothing_sale',
-                    'display_name' => 'blue_sweater',
-                ],
+                'strawberry' => ['new_display_name' => 'Strawberry', 'asset_id' => self::ASSET_ID, 'public_id' => 'strawberry', 'resource_type' => 'image', 'type' => 'upload'],
             ],
         ]);
 
-        $request = new Request(
-            [],
-            [],
-            [],
-            [],
-            [],
-            [],
-            $body,
-        );
-
-        $request->headers->add(
-            [
-                'x-cld-timestamp' => time(),
-                'x-cld-signature' => 'test',
-            ],
-        );
-
-        $this->signatureVerifierMock
-            ->expects(self::once())
-            ->method('verify')
-            ->with($request)
-            ->willReturn(true);
-
-        $event = new NotificationReceivedEvent($request);
-
-        $this->eventDispatcherMock
-            ->expects(self::once())
-            ->method('dispatch')
-            ->with($event, NotificationReceivedEvent::NAME);
-
-        $this->gatewayMock
-            ->expects(self::never())
-            ->method('invalidateResourceListCache');
-
-        $this->gatewayMock
-            ->expects(self::never())
-            ->method('invalidateResourceCache');
-
-        $this->providerMock
-            ->expects(self::never())
-            ->method('loadByRemoteId');
-
-        $this->providerMock
-            ->expects(self::never())
-            ->method('store');
-
-        $response = $this->fixedFolderModeController->__invoke($request);
-
-        self::assertInstanceOf(
-            JsonResponse::class,
-            $response,
-        );
-
-        self::assertSame(
-            '"Notification handled."',
-            $response->getContent(),
-        );
-
-        self::assertSame(
-            Response::HTTP_OK,
-            $response->getStatusCode(),
-        );
+        self::assertSame([], $this->stored);
     }
 
-    public function testDisplayNameChangedDynamic(): void
+    public function testTagsChange(): void
     {
-        $body = json_encode([
-            'notification_type' => 'resource_display_name_changed',
-            'resources' => [
-                'blue_sweater' => [
-                    'resource_type' => 'image',
-                    'type' => 'upload',
-                    'public_id' => 'blue_sweater',
-                    'new_display_name' => 'blue_sweater',
-                ],
-                'red_shirt' => [
-                    'resource_type' => 'image',
-                    'type' => 'upload',
-                    'public_id' => 'red_shirt',
-                    'new_display_name' => 'red shirt',
-                ],
-                'non_existing_shirt' => [
-                    'resource_type' => 'image',
-                    'type' => 'upload',
-                    'public_id' => 'non_existing_shirt',
-                    'new_display_name' => 'some shirt',
-                ],
-                'black_pants' => [
-                    'resource_type' => 'video',
-                    'type' => 'upload',
-                    'public_id' => 'black_pants',
-                    'new_display_name' => 'Black pants',
-                ],
-            ],
-        ]);
+        $resource = $this->storeResource(self::ASSET_ID, 'sample');
+        $resource->setTags(['old', 'kept']);
 
-        $request = new Request(
-            [],
-            [],
-            [],
-            [],
-            [],
-            [],
-            $body,
-        );
+        $this->gateway->expects(self::once())->method('invalidateTagsCache');
 
-        $request->headers->add(
-            [
-                'x-cld-timestamp' => time(),
-                'x-cld-signature' => 'test',
-            ],
-        );
-
-        $this->signatureVerifierMock
-            ->expects(self::once())
-            ->method('verify')
-            ->with($request)
-            ->willReturn(true);
-
-        $event = new NotificationReceivedEvent($request);
-
-        $this->eventDispatcherMock
-            ->expects(self::once())
-            ->method('dispatch')
-            ->with($event, NotificationReceivedEvent::NAME);
-
-        $this->gatewayMock
-            ->expects(self::once())
-            ->method('invalidateResourceListCache');
-
-        $this->gatewayMock
-            ->expects(self::exactly(4))
-            ->method('invalidateResourceCache')
-            ->willReturnCallback(
-                static fn (CloudinaryRemoteId $cloudinaryRemoteId): null => match ($cloudinaryRemoteId->getRemoteId()) {
-                    'upload|image|blue_sweater', 'upload|image|red_shirt', 'upload|image|non_existing_shirt', 'upload|video|black_pants' => null,
-                    default => throw new RuntimeException(
-                        sprintf(
-                            'Failed asserting that argument #1 for method "invalidateResourceCache" with value "%s" matches one of the expecting values.',
-                            $cloudinaryRemoteId->getRemoteId(),
-                        ),
-                    ),
-                },
-            );
-
-        $blueSweater = new RemoteResource(
-            remoteId: 'upload|image|blue_sweater',
-            type: 'image',
-            url: 'https://res.cloudinary.com/demo/image/upload/blue_sweater',
-            md5: 'r43tr4t45454324342',
-            id: 5,
-            name: 'Sweater (blue)',
-            folder: Folder::fromPath('clothing'),
-            size: 380250,
-        );
-
-        $redShirt = new RemoteResource(
-            remoteId: 'upload|image|red_shirt',
-            type: 'image',
-            url: 'https://res.cloudinary.com/demo/video/image/red_shirt',
-            md5: '3r43456fdgregregre',
-            id: 6,
-            name: 'red shirt',
-            folder: Folder::fromPath('shirts'),
-            size: 3802350,
-        );
-
-        $blackPants = new RemoteResource(
-            remoteId: 'upload|video|black_pants',
-            type: 'video',
-            url: 'https://res.cloudinary.com/demo/video/upload/black_pants',
-            md5: '3r43456fdgregregre',
-            id: 6,
-            name: 'black_pants',
-            folder: Folder::fromPath('clothing/pants'),
-            size: 329987438,
-        );
-
-        $this->providerMock
-            ->expects(self::exactly(4))
-            ->method('loadByRemoteId')
-            ->willReturnCallback(
-                static fn (string $remoteId): RemoteResource => match ($remoteId) {
-                    'upload|image|blue_sweater' => $blueSweater,
-                    'upload|image|red_shirt' => $redShirt,
-                    'upload|image|non_existing_shirt' => throw new RemoteResourceNotFoundException('upload|image|non_existing_shirt'),
-                    'upload|video|black_pants' => $blackPants,
-                    default => throw new RuntimeException(
-                        sprintf(
-                            'Failed asserting that argument #1 for method "loadByRemoteId" with value "%s" matches one of the expecting values.',
-                            $remoteId,
-                        ),
-                    ),
-                },
-            );
-
-        $this->providerMock
-            ->expects(self::exactly(3))
-            ->method('store')
-            ->willReturnCallback(
-                static fn (RemoteResource $resource): RemoteResource => match ($resource->getRemoteId() . $resource->getName()) {
-                    'upload|image|blue_sweaterblue_sweater', 'upload|image|red_shirtred shirt', 'upload|video|black_pantsBlack pants' => $resource,
-                    default => throw new RuntimeException(
-                        sprintf(
-                            'Failed asserting that argument #1 for method "store" with value "%s" matches one of the expecting values.',
-                            $resource->getRemoteId() . $resource->getName(),
-                        ),
-                    ),
-                },
-            );
-
-        $response = $this->dynamicFolderModeController->__invoke($request);
-
-        self::assertInstanceOf(
-            JsonResponse::class,
-            $response,
-        );
-
-        self::assertSame(
-            '"Notification handled."',
-            $response->getContent(),
-        );
-
-        self::assertSame(
-            Response::HTTP_OK,
-            $response->getStatusCode(),
-        );
-    }
-
-    public function testTagsChanged(): void
-    {
-        $body = json_encode([
+        $this->notify([
             'notification_type' => 'resource_tags_changed',
             'resources' => [
-                [
-                    'public_id' => 'sample',
+                ['asset_id' => self::ASSET_ID, 'public_id' => 'sample', 'resource_type' => 'image', 'type' => 'upload', 'added' => ['new'], 'removed' => ['old']],
+                ['asset_id' => 'a2', 'public_id' => 'unknown', 'resource_type' => 'image', 'type' => 'upload', 'added' => ['new']],
+            ],
+        ]);
+
+        self::assertSame([$resource], $this->stored);
+        self::assertSame(['kept', 'new'], $resource->getTags());
+    }
+
+    public function testContextChange(): void
+    {
+        $resource = $this->storeResource(self::ASSET_ID, 'fruit');
+        $resource->setAltText('Old alt')->setCaption('Caption')->setContext(['source' => 'old', 'gone' => 'x']);
+
+        $this->notify([
+            'notification_type' => 'resource_context_changed',
+            'resources' => [
+                'media/fruit' => [
+                    'asset_id' => self::ASSET_ID,
                     'resource_type' => 'image',
                     'type' => 'upload',
-                    'added' => ['tag2', 'tag3'],
-                    'removed' => ['tag1'],
-                    'updated' => [],
-                ],
-                [
-                    'public_id' => 'video_sample',
-                    'resource_type' => 'video',
-                    'type' => 'upload',
-                    'added' => ['new_tag'],
-                    'removed' => ['old_tag'],
-                    'updated' => ['sample_tag'],
-                ],
-                [
-                    'public_id' => 'non_existing_sample',
-                    'resource_type' => 'raw',
-                    'type' => 'upload',
-                    'added' => [],
-                    'removed' => [],
-                    'updated' => [],
+                    'added' => [['name' => 'original_filename', 'value' => null]],
+                    'updated' => [['name' => 'alt', 'value' => 'New alt'], ['name' => 'source', 'value' => 'new']],
+                    'removed' => [['name' => 'caption', 'value' => 'Caption'], ['name' => 'gone', 'value' => 'x']],
                 ],
             ],
         ]);
 
-        $request = new Request(
-            [],
-            [],
-            [],
-            [],
-            [],
-            [],
-            $body,
+        self::assertSame([$resource], $this->stored);
+        self::assertSame('New alt', $resource->getAltText());
+        self::assertNull($resource->getCaption());
+        self::assertSame('fruit', $resource->getOriginalFilename());
+        self::assertSame(['source' => 'new'], $resource->getContext());
+    }
+
+    #[DataProvider('folderNotificationProvider')]
+    public function testFolderNotificationsInvalidateTheFolderCache(array $payload): void
+    {
+        $this->gateway->expects(self::once())->method('invalidateFoldersCache');
+        $this->provider->expects(self::never())->method('store');
+
+        $this->notify($payload);
+    }
+
+    public static function folderNotificationProvider(): iterable
+    {
+        yield 'create' => [['notification_type' => 'create_folder', 'folder_path' => 'a/b', 'folder_name' => 'b']];
+
+        yield 'delete' => [['notification_type' => 'delete_folder', 'folder_path' => 'a/b', 'folder_name' => 'b']];
+
+        yield 'move or rename' => [['notification_type' => 'move_or_rename_asset_folder', 'from_path' => 'a/b', 'to_path' => 'a/c', 'status' => 'success']];
+    }
+
+    private function notify(array $payload, string $folderMode = CloudinaryProvider::FOLDER_MODE_FIXED): JsonResponse
+    {
+        $entityManager = $this->createMock(EntityManagerInterface::class);
+        $entityManager->method('getRepository')->with(RemoteResource::class)->willReturn($this->repository);
+        $entityManager->expects(self::never())->method('createQueryBuilder');
+
+        $controller = new NotifyController(
+            $this->gateway,
+            $this->provider,
+            $this->signatureVerifier,
+            $entityManager,
+            $this->eventDispatcher,
+            $folderMode,
         );
 
-        $request->headers->add(
-            [
-                'x-cld-timestamp' => time(),
-                'x-cld-signature' => 'test',
-            ],
-        );
+        $request = new Request([], [], [], [], [], [], (string) json_encode($payload));
+        $response = $controller($request);
 
-        $this->signatureVerifierMock
-            ->expects(self::once())
-            ->method('verify')
-            ->with($request)
-            ->willReturn(true);
+        self::assertSame('"Notification handled."', $response->getContent());
+        self::assertSame(Response::HTTP_OK, $response->getStatusCode());
 
-        $event = new NotificationReceivedEvent($request);
+        return $response;
+    }
 
-        $this->eventDispatcherMock
-            ->expects(self::once())
-            ->method('dispatch')
-            ->with($event, NotificationReceivedEvent::NAME);
-
-        $this->gatewayMock
-            ->expects(self::exactly(3))
-            ->method('invalidateResourceCache')
-            ->willReturnCallback(
-                static fn (CloudinaryRemoteId $cloudinaryRemoteId): null => match ($cloudinaryRemoteId->getRemoteId()) {
-                    'upload|image|sample', 'upload|video|video_sample', 'upload|raw|non_existing_sample' => null,
-                    default => throw new RuntimeException(
-                        sprintf(
-                            'Failed asserting that argument #1 for method "invalidateResourceCache" with value "%s" matches one of the expecting values.',
-                            $cloudinaryRemoteId->getRemoteId(),
-                        ),
-                    ),
-                },
-            );
-
-        $this->gatewayMock
-            ->expects(self::once())
-            ->method('invalidateTagsCache');
-
-        $image = new RemoteResource(
-            remoteId: 'upload|image|sample',
+    private function storeResource(string $assetId, string $name, ?Folder $folder = null): RemoteResource
+    {
+        return $this->resources[$assetId] = new RemoteResource(
+            remoteId: $assetId,
             type: 'image',
-            url: 'https://res.cloudinary.com/demo/image/upload/sample',
-            md5: 'r43tr4t45454324342',
-            id: 5,
-            name: 'sample',
-            size: 380250,
-            tags: ['tag1', 'tag4'],
-        );
-
-        $video = new RemoteResource(
-            remoteId: 'upload|video|video_sample',
-            type: 'video',
-            url: 'https://res.cloudinary.com/demo/video/upload/video_sample',
-            md5: '3r43456fdgregregre',
-            id: 6,
-            name: 'video_sample',
-            size: 3802350,
-            tags: ['old_tag'],
-        );
-
-        $this->providerMock
-            ->expects(self::exactly(3))
-            ->method('loadByRemoteId')
-            ->willReturnCallback(
-                static fn (string $remoteId): RemoteResource => match ($remoteId) {
-                    'upload|image|sample' => $image,
-                    'upload|video|video_sample' => $video,
-                    'upload|raw|non_existing_sample' => throw new RemoteResourceNotFoundException('upload|raw|non_existing_sample'),
-                    default => throw new RuntimeException(
-                        sprintf(
-                            'Failed asserting that argument #1 for method "loadByRemoteId" with value "%s" matches one of the expecting values.',
-                            $remoteId,
-                        ),
-                    ),
-                },
-            );
-
-        $image->addTag('tag2');
-        $image->addTag('tag3');
-        $image->removeTag('tag1');
-
-        $video->addTag('new_tag');
-        $video->addTag('sample_tag');
-        $video->addTag('old_tag');
-
-        $this->providerMock
-            ->expects(self::exactly(2))
-            ->method('store')
-            ->willReturnCallback(
-                static fn (RemoteResource $resource): RemoteResource => match ($resource->getRemoteId()) {
-                    'upload|image|sample', 'upload|video|video_sample' => $resource,
-                    default => throw new RuntimeException(
-                        sprintf(
-                            'Failed asserting that argument #1 for method "store" with value "%s" matches one of the expecting values.',
-                            $resource->getRemoteId(),
-                        ),
-                    ),
-                },
-            );
-
-        $response = $this->fixedFolderModeController->__invoke($request);
-
-        self::assertInstanceOf(
-            JsonResponse::class,
-            $response,
-        );
-
-        self::assertSame(
-            '"Notification handled."',
-            $response->getContent(),
-        );
-
-        self::assertSame(
-            Response::HTTP_OK,
-            $response->getStatusCode(),
+            url: 'https://res.cloudinary.com/demo/image/upload/old',
+            md5: 'old',
+            id: 1,
+            name: $name,
+            folder: $folder,
+            providerData: ['public_id' => $name, 'type' => 'upload', 'resource_type' => 'image'],
         );
     }
 
-    public function testFolderCreated(): void
+    private function storeNotMigratedResource(string $legacyRemoteId): RemoteResource
     {
-        $body = json_encode([
-            'notification_type' => 'create_folder',
-            'resources' => [],
-        ]);
+        $parts = CloudinaryRemoteId::fromRemoteId($legacyRemoteId);
 
-        $request = new Request(
-            [],
-            [],
-            [],
-            [],
-            [],
-            [],
-            $body,
+        $resource = new RemoteResource(
+            remoteId: $legacyRemoteId,
+            type: 'image',
+            url: 'https://res.cloudinary.com/demo/image/upload/old',
+            md5: 'old',
+            id: 2,
+            name: 'old',
+            providerData: $parts->getProviderData(),
         );
 
-        $request->headers->add(
-            [
-                'x-cld-timestamp' => time(),
-                'x-cld-signature' => 'test',
-            ],
-        );
+        $resource->setLegacyRemoteId($legacyRemoteId);
 
-        $this->signatureVerifierMock
-            ->expects(self::once())
-            ->method('verify')
-            ->with($request)
-            ->willReturn(true);
-
-        $event = new NotificationReceivedEvent($request);
-
-        $this->eventDispatcherMock
-            ->expects(self::once())
-            ->method('dispatch')
-            ->with($event, NotificationReceivedEvent::NAME);
-
-        $this->gatewayMock
-            ->expects(self::once())
-            ->method('invalidateFoldersCache');
-
-        $response = $this->fixedFolderModeController->__invoke($request);
-
-        self::assertInstanceOf(
-            JsonResponse::class,
-            $response,
-        );
-
-        self::assertSame(
-            '"Notification handled."',
-            $response->getContent(),
-        );
-
-        self::assertSame(
-            Response::HTTP_OK,
-            $response->getStatusCode(),
-        );
+        return $this->notMigratedResources[$legacyRemoteId] = $resource;
     }
 
-    public function testFolderDeleted(): void
+    private function uploadPayload(): array
     {
-        $body = json_encode([
-            'notification_type' => 'delete_folder',
-            'resources' => [],
-        ]);
-
-        $request = new Request(
-            [],
-            [],
-            [],
-            [],
-            [],
-            [],
-            $body,
-        );
-
-        $request->headers->add(
-            [
-                'x-cld-timestamp' => time(),
-                'x-cld-signature' => 'test',
-            ],
-        );
-
-        $this->signatureVerifierMock
-            ->expects(self::once())
-            ->method('verify')
-            ->with($request)
-            ->willReturn(true);
-
-        $event = new NotificationReceivedEvent($request);
-
-        $this->eventDispatcherMock
-            ->expects(self::once())
-            ->method('dispatch')
-            ->with($event, NotificationReceivedEvent::NAME);
-
-        $this->gatewayMock
-            ->expects(self::once())
-            ->method('invalidateFoldersCache');
-
-        $response = $this->fixedFolderModeController->__invoke($request);
-
-        self::assertInstanceOf(
-            JsonResponse::class,
-            $response,
-        );
-
-        self::assertSame(
-            '"Notification handled."',
-            $response->getContent(),
-        );
-
-        self::assertSame(
-            Response::HTTP_OK,
-            $response->getStatusCode(),
-        );
+        return [
+            'notification_type' => 'upload',
+            'timestamp' => '2020-12-16T12:09:39+00:00',
+            'request_id' => '71763d4cacf19521f5691a02c8b143b1',
+            'asset_id' => self::ASSET_ID,
+            'public_id' => 'media/sample',
+            'version' => 1608120578,
+            'version_id' => '3144395a27aa6c02df1ca8aaf9aa6e7a',
+            'width' => 1279,
+            'height' => 853,
+            'format' => 'jpg',
+            'resource_type' => 'image',
+            'created_at' => '2020-12-16T12:09:38Z',
+            'tags' => ['new'],
+            'bytes' => 380250,
+            'type' => 'upload',
+            'etag' => '0b40494da087cba7092d29c58aede2e2',
+            'placeholder' => false,
+            'url' => 'http://res.cloudinary.com/demo/image/upload/v1608120578/media/sample.jpg',
+            'secure_url' => 'https://res.cloudinary.com/demo/image/upload/v1608120578/media/sample.jpg',
+            'original_filename' => 'jeans-1421398-1279x852',
+        ];
     }
 
-    public function testFolderRenamed(): void
+    private function renamePayload(string $fromPublicId, string $toPublicId): array
     {
-        $body = json_encode([
-            'notification_type' => 'move_or_rename_asset_folder',
-            'resources' => [],
-        ]);
+        return [
+            'notification_type' => 'rename',
+            'timestamp' => '2023-05-31T10:00:00+00:00',
+            'request_id' => 'c4b0b9a6f5a9d9a5a3e6b1c3f2e9d8a7',
+            'resource_type' => 'image',
+            'type' => 'upload',
+            'asset_id' => self::ASSET_ID,
+            'from_public_id' => $fromPublicId,
+            'to_public_id' => $toPublicId,
+        ];
+    }
 
-        $request = new Request(
-            [],
-            [],
-            [],
-            [],
-            [],
-            [],
-            $body,
-        );
-
-        $request->headers->add(
-            [
-                'x-cld-timestamp' => time(),
-                'x-cld-signature' => 'test',
-            ],
-        );
-
-        $this->signatureVerifierMock
-            ->expects(self::once())
-            ->method('verify')
-            ->with($request)
-            ->willReturn(true);
-
-        $event = new NotificationReceivedEvent($request);
-
-        $this->eventDispatcherMock
-            ->expects(self::once())
-            ->method('dispatch')
-            ->with($event, NotificationReceivedEvent::NAME);
-
-        $this->gatewayMock
-            ->expects(self::once())
-            ->method('invalidateFoldersCache');
-
-        $response = $this->fixedFolderModeController->__invoke($request);
-
-        self::assertInstanceOf(
-            JsonResponse::class,
-            $response,
-        );
-
-        self::assertSame(
-            '"Notification handled."',
-            $response->getContent(),
-        );
-
-        self::assertSame(
-            Response::HTTP_OK,
-            $response->getStatusCode(),
-        );
+    /**
+     * @return string[]
+     */
+    private function invalidatedAssetIds(): array
+    {
+        return array_map(static fn (CloudinaryRemoteId $remoteId): ?string => $remoteId->getAssetId(), $this->invalidatedResources);
     }
 }

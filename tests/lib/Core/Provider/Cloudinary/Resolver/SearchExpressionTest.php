@@ -108,6 +108,18 @@ final class SearchExpressionTest extends TestCase
         ];
 
         yield [
+            new Query(remoteIds: ['a1b2', 'c3d4', 'a1b2']),
+            '(asset_id="a1b2" OR asset_id="c3d4")',
+            CloudinaryProvider::FOLDER_MODE_FIXED,
+        ];
+
+        yield [
+            new Query(remoteIds: ['a1b2', 'upload|image|root/test/picture1']),
+            '(asset_id="a1b2" OR public_id:"root/test/picture1")',
+            CloudinaryProvider::FOLDER_MODE_FIXED,
+        ];
+
+        yield [
             new Query(md5s: ['hash1', 'hash2']),
             '(etag="hash1" OR etag="hash2")',
             CloudinaryProvider::FOLDER_MODE_FIXED,

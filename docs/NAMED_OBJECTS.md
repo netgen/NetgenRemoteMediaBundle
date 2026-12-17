@@ -6,7 +6,7 @@ This feature provides a way to configure remote resources and locations through 
 
 ### Remote resource
 
-It's possible to define just named remote resources, without location. Configuration consists of simple key, value pairs, where key is the desired name (eg `my_resource`) and value is the remote ID on the cloud.
+It's possible to define just named remote resources, without location. Configuration consists of simple key, value pairs, where key is the desired name (eg `my_resource`) and value is the remote ID of the resource. With Cloudinary, the remote ID is the asset ID.
 
 Example:
 
@@ -14,8 +14,10 @@ Example:
 netgen_remote_media:
     named_objects:
         remote_resource:
-            my_resource: 'upload|image|folder/my_resource'
+            my_resource: 'ede59e6d3befdc65a8adc2f381c0f96f'
 ```
+
+Remote IDs in the `<type>|<resource_type>|<public_id>` form of 3.x (eg. `upload|image|folder/my_resource`) still work, but are deprecated and will stop working in 5.0. A resource stored before 4.0 is found by the remote ID it had then. A resource which isn't stored yet is looked up on the cloud by the public ID, so it isn't found if it was renamed.
 
 ### Remote resource location
 
@@ -34,7 +36,7 @@ netgen_remote_media:
     named_objects:
         remote_resource_location:
             my_resource_location:
-                resource_remote_id: 'upload|image|folder/my_resource'
+                resource_remote_id: 'ede59e6d3befdc65a8adc2f381c0f96f'
                 source: 'named_my_resource_location'
                 watermark_text: 'Netgen.io'
                 alt_text: 'Netgen logo'

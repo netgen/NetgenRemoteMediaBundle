@@ -39,7 +39,7 @@ final readonly class RemoteResource implements RemoteResourceFactoryInterface
         $cloudinaryRemoteId = CloudinaryRemoteId::fromCloudinaryData($data, $this->folderMode);
 
         return new RemoteResourceValue(
-            remoteId: $cloudinaryRemoteId->getRemoteId(),
+            remoteId: (string) $data['asset_id'],
             type: $this->resolveResourceType($data),
             url: $this->resolveCorrectUrl($data),
             md5: $this->resolveMd5($data),
@@ -54,6 +54,7 @@ final readonly class RemoteResource implements RemoteResourceFactoryInterface
             tags: $data['tags'] ?? [],
             metadata: $this->resolveMetaData($data),
             context: $this->resolveContext($data),
+            providerData: $cloudinaryRemoteId->getProviderData(),
         );
     }
 
@@ -62,6 +63,10 @@ final readonly class RemoteResource implements RemoteResourceFactoryInterface
      */
     private function validateData(array $data): void
     {
+        if (($data['asset_id'] ?? null) === null || $data['asset_id'] === '') {
+            throw new InvalidDataException('Missing required "asset_id" property!');
+        }
+
         if (($data['public_id'] ?? null) === null) {
             throw new InvalidDataException('Missing required "public_id" property!');
         }
@@ -175,8 +180,6 @@ final readonly class RemoteResource implements RemoteResourceFactoryInterface
             'height',
             'format',
             'created_at',
-            'signature',
-            'overwritten',
         ];
 
         $metadata = $data;
