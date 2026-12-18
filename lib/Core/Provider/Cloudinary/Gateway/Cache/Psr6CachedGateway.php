@@ -179,16 +179,7 @@ final readonly class Psr6CachedGateway implements CacheableGatewayInterface
     #[\Override]
     public function get(CloudinaryRemoteId $remoteId): RemoteResource
     {
-        $cacheKey = $this->washKey(
-            implode('-', [
-                self::PROJECT_KEY,
-                self::PROVIDER_KEY,
-                self::RESOURCE_ID,
-                $remoteId->getType(),
-                $remoteId->getResourceType(),
-                $remoteId->getResourceId(),
-            ]),
-        );
+        $cacheKey = $this->getResourceCacheKey($remoteId);
 
         $cacheItem = $this->cache->getItem($cacheKey);
 
@@ -222,9 +213,7 @@ final readonly class Psr6CachedGateway implements CacheableGatewayInterface
     #[\Override]
     public function getByAssetId(string $assetId): RemoteResource
     {
-        $cacheKey = $this->washKey(
-            implode('-', [self::PROJECT_KEY, self::PROVIDER_KEY, self::ASSET_ID, $assetId]),
-        );
+        $cacheKey = $this->getAssetCacheKey($assetId);
 
         $cacheItem = $this->cache->getItem($cacheKey);
 
@@ -449,7 +438,17 @@ final readonly class Psr6CachedGateway implements CacheableGatewayInterface
     #[\Override]
     public function invalidateResourceCache(CloudinaryRemoteId $remoteId): void
     {
+        // Without tags only the items of the resource itself can be invalidated. The item loaded by the asset ID
+        // must not outlive a rename, a move in fixed folder mode reloads the resource by it.
         if (!$this->isCacheTaggable()) {
+            $keys = [$this->getResourceCacheKey($remoteId)];
+
+            if ($remoteId->getAssetId() !== null) {
+                $keys[] = $this->getAssetCacheKey($remoteId->getAssetId());
+            }
+
+            $this->cache->deleteItems($keys);
+
             return;
         }
 
@@ -557,6 +556,27 @@ final readonly class Psr6CachedGateway implements CacheableGatewayInterface
             $this->getBaseTag(),
             $this->washKey(self::PROJECT_KEY . '-' . self::PROVIDER_KEY . '-' . self::ASSET_ID . '-' . $assetId),
         ];
+    }
+
+    private function getResourceCacheKey(CloudinaryRemoteId $remoteId): string
+    {
+        return $this->washKey(
+            implode('-', [
+                self::PROJECT_KEY,
+                self::PROVIDER_KEY,
+                self::RESOURCE_ID,
+                $remoteId->getType(),
+                $remoteId->getResourceType(),
+                $remoteId->getResourceId(),
+            ]),
+        );
+    }
+
+    private function getAssetCacheKey(string $assetId): string
+    {
+        return $this->washKey(
+            implode('-', [self::PROJECT_KEY, self::PROVIDER_KEY, self::ASSET_ID, $assetId]),
+        );
     }
 
     private function washKey(string $key): string

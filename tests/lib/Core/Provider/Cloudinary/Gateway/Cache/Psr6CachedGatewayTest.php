@@ -1107,9 +1107,13 @@ final class Psr6CachedGatewayTest extends AbstractTestCase
 
     public function testInvalidateResourceCacheNonTaggable(): void
     {
-        $remoteId = CloudinaryRemoteId::fromRemoteId('upload|image|folder/test_image.jpg');
+        $remoteId = new CloudinaryRemoteId('upload', 'image', 'folder/test_image.jpg', assetId: 'abc123');
 
         $this->prepareCacheForInvalidationTest($this->nonTaggableCache);
+
+        $assetItem = $this->nonTaggableCache->getItem('ngremotemedia-cloudinary-asset-abc123');
+        $assetItem->set('test');
+        $this->nonTaggableCache->save($assetItem);
 
         $this->nonTaggableCachedGateway->invalidateResourceCache($remoteId);
 
@@ -1118,7 +1122,8 @@ final class Psr6CachedGatewayTest extends AbstractTestCase
         self::assertTrue($this->nonTaggableCache->getItem('ngremotemedia-cloudinary-folder_count-media')->isHit());
         self::assertTrue($this->nonTaggableCache->getItem('ngremotemedia-cloudinary-folder_list')->isHit());
         self::assertTrue($this->nonTaggableCache->getItem('ngremotemedia-cloudinary-folder_list-test')->isHit());
-        self::assertTrue($this->nonTaggableCache->getItem('ngremotemedia-cloudinary-resource-upload-image-folder_test_image.jpg')->isHit());
+        self::assertFalse($this->nonTaggableCache->getItem('ngremotemedia-cloudinary-resource-upload-image-folder_test_image.jpg')->isHit());
+        self::assertFalse($this->nonTaggableCache->getItem('ngremotemedia-cloudinary-asset-abc123')->isHit());
         self::assertTrue($this->nonTaggableCache->getItem('ngremotemedia-cloudinary-search-test|25||image,video|test_folder||tag1|||created_at=desc')->isHit());
         self::assertTrue($this->nonTaggableCache->getItem('ngremotemedia-cloudinary-search_count-test|25||image,video|test_folder||tag1|||created_at=desc')->isHit());
         self::assertTrue($this->nonTaggableCache->getItem('ngremotemedia-cloudinary-tag_list')->isHit());
