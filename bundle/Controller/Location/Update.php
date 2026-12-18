@@ -29,7 +29,10 @@ final readonly class Update
         }
 
         $remoteResourceLocation = $this->provider->loadLocation($locationId);
-        if ($remoteResourceLocation->getRemoteResource()->getRemoteId() !== $selectedImage['id']) {
+        $storedResource = $remoteResourceLocation->getRemoteResource();
+
+        // A form opened before the backfill switched the resource to its asset ID still sends the legacy remote ID.
+        if ($storedResource->getRemoteId() !== $selectedImage['id'] && $storedResource->getLegacyRemoteId() !== $selectedImage['id']) {
             throw new InvalidArgumentException('Trying to update location with new resource. Instead, delete this location and create a new one.');
         }
 

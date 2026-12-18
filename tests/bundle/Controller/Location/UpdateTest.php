@@ -92,6 +92,31 @@ final class UpdateTest extends TestCase
         );
     }
 
+    public function testFormOpenedBeforeTheBackfillSendsTheLegacyRemoteId(): void
+    {
+        $request = new Request(
+            content: json_encode([
+                'id' => 'upload|image|media/sample',
+                'alternateText' => 'altText',
+                'caption' => 'caption',
+                'tags' => [],
+            ]),
+        );
+
+        $resource = $this->getRemoteResource()->setLegacyRemoteId('upload|image|media/sample');
+        $location = new RemoteResourceLocation($resource, id: 1);
+
+        $this->providerMock
+            ->expects(self::once())
+            ->method('loadLocation')
+            ->with(1)
+            ->willReturn($location);
+
+        $response = $this->controller->__invoke($location->getId(), $request);
+
+        self::assertSame(Response::HTTP_OK, $response->getStatusCode());
+    }
+
     public function testResourceMissingOnRemoteIsKept(): void
     {
         $request = new Request(
