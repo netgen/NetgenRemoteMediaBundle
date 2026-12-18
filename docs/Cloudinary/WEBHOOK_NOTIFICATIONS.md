@@ -26,7 +26,7 @@ One way to solve this would be to create some kind of proxy which will receive t
 
 ## How the notifications are handled
 
-The resources are found by the `asset_id` of the notification, which is their remote ID. The callback doesn't call the Cloudinary API. A resource stored before 4.0 which the backfill command didn't switch yet is found by its `type`, `resource_type` and public ID, and gets the asset ID as its remote ID.
+The resources are found by the `asset_id` of the notification, which is their remote ID. The callback doesn't call the Cloudinary API. A resource stored before 4.0 which the backfill command didn't switch yet is found by its `type`, `resource_type` and public ID, and gets the asset ID as its remote ID. If it has no `legacy_remote_id` and `provider_data` (3.x stored it after the migration), it gets them too.
 
 * `upload`: an overwritten resource gets the new URL, name, version, size, MD5 and tags.
 * `delete`: the resource is deleted together with its locations.
@@ -34,6 +34,7 @@ The resources are found by the `asset_id` of the notification, which is their re
 * `move` (dynamic folder mode only): the resource gets the new folder and display name.
 * `resource_display_name_changed` (dynamic folder mode only): the resource gets the new name.
 * `resource_tags_changed` and `resource_context_changed`: the tags, the alt text and the caption are updated.
-* `create_folder`, `delete_folder` and `move_or_rename_asset_folder`: the cached folders are cleared. The stored resources of a renamed or moved folder are not updated, their folder is updated with the next notification about each of them.
+* `create_folder` and `delete_folder`: the cached folders are cleared.
+* `move_or_rename_asset_folder` (dynamic folder mode only, the fixed folder mode can't rename folders): the cached folders are cleared and the stored resources in the folder and its subfolders get the new path.
 
 Resources which aren't stored are ignored, only their cache is cleared.

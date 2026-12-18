@@ -46,8 +46,10 @@ In 3.x the remote ID of a Cloudinary resource was `<type>|<resource_type>|<publi
 
 * `Version040200` adds the `legacy_remote_id` (unique) and `provider_data` (`JSON`) columns to `ngrm_remote_resource`. It copies every remote ID to `legacy_remote_id` and splits it into `provider_data`. The remote IDs themselves are not changed: they are switched to asset IDs by the backfill command below.
 * It also removes `signature` and `overwritten` from the stored `metadata`, they were values of one upload response only.
-* It runs on MySQL only and, like `Version040100`, not in a transaction. Before it changes anything it checks that every remote ID has the `<type>|<resource_type>|<public_id>` form. If not, it lists up to 20 of them and stops.
-* The `down()` method rebuilds the remote IDs from `provider_data`, also of resources which have an asset ID by then, and drops both columns.
+* It runs on MySQL and MariaDB only and, like `Version040100`, not in a transaction. Before it changes anything it checks that every remote ID has the `<type>|<resource_type>|<public_id>` form. If not, it lists up to 20 of them and stops.
+* It can be run again after it failed halfway: it adds only the missing columns and index, and fills only the rows without `provider_data`.
+* Run the migrations once, from one process (eg. a Kubernetes Job before the rollout), not from the entrypoint of every pod. Doctrine Migrations has no lock, pods which run them at the same time fail on the columns another pod has just added.
+* The `down()` method rebuilds the remote IDs from `provider_data`, also of resources which have an asset ID by then, and drops both columns. If two resources would get the same remote ID (eg. a `duplicate` of the backfill report), it lists them and changes nothing. Merge or delete them and run it again.
 
 #### Backfill the asset IDs
 
@@ -58,27 +60,27 @@ php bin/console netgen:remote_media:cloudinary:backfill_asset_ids
 php bin/console netgen:remote_media:cloudinary:backfill_asset_ids --force
 ```
 
-* It lists all assets of the cloud with the Search API, 500 per request, and matches them to the stored resources by `type`, `resource_type` and public ID. **The Search API counts against the Admin API rate limit**: a cloud with 100,000 assets needs about 200 requests. When fewer than `--min-remaining` (default 20) requests remain, it waits for the limit to reset.
-* Without `--force` it changes nothing and only writes the report. With `--force` it writes the asset IDs of the matched resources. The legacy remote ID stays in `legacy_remote_id`.
-* The report (`--report=<file>`, by default `ngrm_asset_id_backfill_<date>.csv` in the current directory) lists every resource which still has a legacy remote ID, with one of these statuses:
+* It lists all assets of the cloud with the Search API, 500 per request, and matches them to the stored resources by `type`, `resource_type` and public ID. **The Search API counts against the Admin API rate limit**: a cloud with 100,000 assets needs about 200 requests. When fewer than `--min-remaining` (default 20) requests remain, it waits for the limit to reset. If another client used up the limit meanwhile, it waits and repeats the request up to 3 times.
+* Without `--force` it changes nothing and only writes the report. With `--force` it writes the asset IDs of the matched resources. The legacy remote ID stays in `legacy_remote_id`. Resources which 3.x stored after the migration (eg. during a rolling deploy) get their `legacy_remote_id` and `provider_data` here.
+* The report (`--report=<file>`, by default `ngrm_asset_id_backfill_<date>.csv` in the current directory) is opened before the assets are listed and written even if writing to the database fails. In a container, point it to a persistent volume or copy it out before the container is gone. It lists every resource which still has a legacy remote ID, with one of these statuses:
     * `matched`: the asset was found, its asset ID is (or with `--force` will be) written.
     * `duplicate`: the asset ID is already the remote ID of another stored resource. Both rows point to the same asset. They are not merged, move the locations of one to the other and delete it by hand.
     * `candidate`: the public ID wasn't found, but an asset with the same MD5 (`etag`) was. The resource was probably renamed or moved on the cloud. Check it and fix it by hand.
     * `missing`: the asset is gone from the cloud.
     * `deleted`: a `missing` resource without locations, deleted with `--delete-missing`.
-* `--delete-missing` (only together with `--force`) deletes the `missing` resources which have no locations. Missing resources which are still used are only reported.
+* `--delete-missing` (only together with `--force`) deletes the `missing` resources which have no locations. Missing resources which are still used are only reported. Nothing is deleted if fewer assets were listed than the Search API counted. The Search API indexes new uploads with a short delay, so don't run it during a rollout, while 3.x pods still upload.
 * The command can be run again any time. It only handles the resources which still have a legacy remote ID.
 
 Resources which the command doesn't switch also get the asset ID later, when they are loaded from the cloud and stored again (eg. by the form or a named object) or when a webhook notification about them arrives.
 
-`netgen:remote_media:refresh` skips the resources which still have a legacy remote ID and reports how many there are, run the backfill first.
+`netgen:remote_media:refresh` skips the resources which still have a legacy remote ID or no `provider_data` and reports how many there are, run the backfill first. It never deletes them.
 
 #### Rollout
 
 1. Back up `ngrm_remote_resource`.
-2. Run the migrations.
+2. Run the migrations once (eg. from a Job), not from every pod.
 3. Run the backfill command without `--force` and check the report.
-4. Run it with `--force` (and `--delete-missing` if wanted).
+4. Run it with `--force` after all pods run 4.0, so it also switches the resources 3.x pods stored during the rollout. Add `--delete-missing` if wanted.
 5. Clear the cache pool of the bundle (`netgen_remote_media.cache.pool`), it contains resources with the old remote IDs.
 6. Fix the `duplicate` and `candidate` resources of the report by hand.
 
@@ -87,10 +89,10 @@ Resources which the command doesn't switch also get the asset ID later, when the
 * `RemoteResource::getRemoteId()` returns the asset ID. Code which parses the remote ID (eg. splits it by `|`) must use `getProviderData()` (`public_id`, `type` and `resource_type`) or `CloudinaryRemoteId::fromResource()` instead.
 * Remote IDs in the legacy form still work everywhere a remote ID is taken (`loadByRemoteId()`, `loadFromRemote()`, named objects, the form payload, search queries), but trigger a deprecation. Support for them will be removed in 5.0. Replace the legacy remote IDs in the configuration of named objects and in your code with asset IDs. The asset ID of a stored resource is its remote ID.
 * `loadByRemoteId()` with a legacy remote ID finds the resource by the remote ID it had before 4.0, even if it was renamed since. It doesn't look up resources by their current public ID.
-* `loadFromRemote()` returns a resource which is not stored yet. With a legacy remote ID, its remote ID is the asset ID, so check with `loadByRemoteId()` if the resource is already stored before you store it, or pass it to `store()`, which finds a resource stored before 4.0 by its legacy remote ID.
+* `loadFromRemote()` returns a resource which is not stored yet. With a legacy remote ID, its remote ID is the asset ID, so check with `loadByRemoteId()` if the resource is already stored before you store it, or pass it to `store()`. `store()` also finds a resource stored before 4.0 which the backfill didn't switch yet: its remote ID is still the legacy remote ID of the current public ID.
 * `RemoteResourceFactory` (Cloudinary) requires `asset_id` in the data it creates a resource from.
 * `GatewayInterface` (Cloudinary) has the new `getByAssetId()` and `resolve()` methods. `get()` still loads by the public ID. Custom gateways and decorators must implement the new methods.
-* The resources are deleted by their asset ID on Cloudinary. Before they are updated or moved, their public ID is checked with a free Upload API call. If the resource was renamed on the cloud meanwhile, it's found by the asset ID (one Admin API call) and the new public ID is stored.
+* The resources are deleted by their asset ID on Cloudinary. Before they are updated or moved, their public ID is checked with a free Upload API call. If the resource was renamed on the cloud meanwhile, it's found by the asset ID (one Admin API call) and the new public ID and URL are stored, in the fixed folder mode also the folder and name.
 
 ### Code changes
 

@@ -74,7 +74,7 @@
 * `legacy_remote_id` and `provider_data` columns of `ngrm_remote_resource` (`Version040200` migration)
 * `netgen:remote_media:cloudinary:backfill_asset_ids` command which switches the remote IDs of resources stored before 4.0 to asset IDs, with a CSV report, `--force`, `--delete-missing` and `--min-remaining`
 * `CloudinaryRemoteId::fromResource()`, `isLegacyRemoteId()`, `getAssetId()`, `getLegacyRemoteId()` and `getProviderData()`
-* the Cloudinary notification callback handles `rename` and `resource_display_name_changed`, and updates the folder, name and display name on `move`
+* the Cloudinary notification callback handles `rename` and `resource_display_name_changed`, updates the folder, name and display name on `move`, and the folders of the stored resources on `move_or_rename_asset_folder` (dynamic folder mode)
 
 ### Changed
 
@@ -101,7 +101,7 @@
 * Cloudinary resources are deleted by their asset ID (`asset/destroy`, an Upload API call)
 * before a Cloudinary resource is updated or moved, its public ID is checked with `explicit` (free), a resource renamed on the cloud meanwhile is found by its asset ID (one Admin API call)
 * moving a resource in the fixed folder mode renames it and reloads it by the asset ID, the resource keeps its remote ID and locations
-* `netgen:remote_media:refresh` skips resources which still have a legacy remote ID
+* `netgen:remote_media:refresh` skips resources which still have a legacy remote ID or no provider data
 
 ### Removed
 
