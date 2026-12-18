@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Netgen\Bundle\RemoteMediaBundle\Command;
 
 use Cloudinary\Api\ApiResponse;
+use Cloudinary\Api\Exception\RateLimited;
 use Cloudinary\Api\Search\SearchApi;
 use Cloudinary\Configuration\Configuration;
 use Doctrine\DBAL\Connection;
@@ -33,10 +34,13 @@ use function fopen;
 use function fputcsv;
 use function implode;
 use function is_resource;
+use function json_encode;
 use function max;
 use function sleep;
 use function sprintf;
 use function time;
+
+use const JSON_THROW_ON_ERROR;
 
 /**
  * Switches the remote IDs of resources stored before 4.0 (`type|resource_type|public_id`) to the asset IDs.
@@ -67,6 +71,13 @@ final class BackfillCloudinaryAssetIdsCommand extends Command
     private const string STATUS_MISSING = 'missing';
 
     private const string STATUS_DELETED = 'deleted';
+
+    private const int MAX_RATE_LIMITED_RETRIES = 3;
+
+    /**
+     * Seconds to wait after a rate limited request when the reset time of the limit is not known.
+     */
+    private const int RATE_LIMITED_WAIT = 60;
 
     private readonly Connection $connection;
 
@@ -104,7 +115,7 @@ final class BackfillCloudinaryAssetIdsCommand extends Command
     {
         $this
             ->addOption('force', null, InputOption::VALUE_NONE, 'Write the asset IDs. Without it the command only writes the report.')
-            ->addOption('delete-missing', null, InputOption::VALUE_NONE, 'With --force, delete resources which are not on Cloudinary anymore and have no locations. Resources with a possible match by MD5 are kept.')
+            ->addOption('delete-missing', null, InputOption::VALUE_NONE, 'With --force, delete resources which are not on Cloudinary anymore and have no locations. Resources with a possible match by MD5 are kept. Nothing is deleted if fewer assets were listed than the Search API counted.')
             ->addOption('report', null, InputOption::VALUE_REQUIRED, 'Path of the CSV report', sprintf('ngrm_asset_id_backfill_%s.csv', date('Ymd_His')))
             ->addOption('min-remaining', null, InputOption::VALUE_REQUIRED, 'Wait for the rate limit to reset when fewer Admin API requests than this remain', '20');
     }
@@ -131,22 +142,29 @@ final class BackfillCloudinaryAssetIdsCommand extends Command
             return Command::SUCCESS;
         }
 
+        // The report is opened first, so a wrong path fails before any Admin API request is spent.
+        $reportPath = (string) $input->getOption('report');
+        $report = $this->openReport($reportPath);
+
         $io->writeln(sprintf('%d resources have the remote ID of 3.x. Listing the assets on Cloudinary...', count($rows)));
 
-        [$assetIds, $candidates] = $this->matchAssets($rows, $minRemaining, $io);
+        [$assetIds, $candidates, $complete] = $this->matchAssets($rows, $minRemaining, $io);
 
         $results = $this->classify($rows, $assetIds, $candidates);
 
-        if ($force) {
-            $this->writeAssetIds($results);
-        }
+        try {
+            if ($force) {
+                $this->writeAssetIds($results);
+            }
 
-        if ($deleteMissing) {
-            $this->deleteMissing($results);
+            if ($deleteMissing && !$complete) {
+                $io->warning('Fewer assets were listed than the Search API counted, the missing resources are not deleted. Run the command again later.');
+            } elseif ($deleteMissing) {
+                $this->deleteMissing($results);
+            }
+        } finally {
+            $this->writeReport($report, $results);
         }
-
-        $reportPath = (string) $input->getOption('report');
-        $this->writeReport($reportPath, $results);
 
         $statusCounts = array_count_values(array_column($results, 'status'));
         $io->table(
@@ -201,8 +219,9 @@ final class BackfillCloudinaryAssetIdsCommand extends Command
     /**
      * @param array<string, array{id: int, legacy_remote_id: string, md5: string, locations: int}> $rows
      *
-     * @return array{0: array<string, string>, 1: array<string, string[]>} Asset IDs by the legacy remote ID,
-     *                                                                       public IDs of assets by MD5 of not matched rows
+     * @return array{0: array<string, string>, 1: array<string, string[]>, 2: bool} Asset IDs by the legacy remote ID,
+     *                                                                                public IDs of assets by MD5 of not matched rows,
+     *                                                                                whether all assets the Search API counted were listed
      */
     private function matchAssets(array $rows, int $minRemaining, SymfonyStyle $io): array
     {
@@ -215,6 +234,8 @@ final class BackfillCloudinaryAssetIdsCommand extends Command
         $assetsByMd5 = [];
         $nextCursor = null;
         $listed = 0;
+        $totalCount = null;
+        $lastResponse = null;
 
         $this->searchApi
             ->expression('')
@@ -226,7 +247,9 @@ final class BackfillCloudinaryAssetIdsCommand extends Command
                 $this->searchApi->nextCursor($nextCursor);
             }
 
-            $response = $this->searchApi->execute();
+            $response = $this->executeSearch($lastResponse, $io);
+            $lastResponse = $response;
+            $totalCount ??= isset($response['total_count']) ? (int) $response['total_count'] : null;
 
             foreach ($response['resources'] ?? [] as $asset) {
                 $remoteId = CloudinaryRemoteId::fromCloudinaryData($asset);
@@ -252,7 +275,31 @@ final class BackfillCloudinaryAssetIdsCommand extends Command
 
         $io->writeln(sprintf('%d assets listed, %d resources matched.', $listed, count($assetIds)));
 
-        return [$assetIds, $assetsByMd5];
+        return [$assetIds, $assetsByMd5, $totalCount !== null && $listed >= $totalCount];
+    }
+
+    /**
+     * Other clients use the same Admin API rate limit, so the limit can be reached even though the command waits
+     * when it gets low. The request is repeated after the limit resets.
+     */
+    private function executeSearch(?ApiResponse $lastResponse, SymfonyStyle $io): ApiResponse
+    {
+        for ($attempt = 1;; ++$attempt) {
+            try {
+                return $this->searchApi->execute();
+            } catch (RateLimited $exception) {
+                if ($attempt > self::MAX_RATE_LIMITED_RETRIES) {
+                    throw $exception;
+                }
+
+                $resetAt = $lastResponse instanceof ApiResponse && $lastResponse->rateLimitResetAt !== false ? $lastResponse->rateLimitResetAt : 0;
+                $seconds = max(self::RATE_LIMITED_WAIT, $resetAt - time() + 1);
+
+                $io->writeln(sprintf('The Admin API rate limit is reached, waiting %d seconds...', $seconds));
+
+                ($this->sleep)($seconds);
+            }
+        }
     }
 
     private function waitForRateLimit(ApiResponse $response, int $minRemaining, SymfonyStyle $io): void
@@ -347,18 +394,53 @@ final class BackfillCloudinaryAssetIdsCommand extends Command
         }
 
         foreach (array_chunk($matched, self::WRITE_BATCH_SIZE) as $batch) {
+            $takenLegacyRemoteIds = $this->loadTakenLegacyRemoteIds($batch);
+
             $this->connection->transactional(
-                static function (Connection $connection) use ($batch): void {
+                static function (Connection $connection) use ($batch, $takenLegacyRemoteIds): void {
                     foreach ($batch as $result) {
-                        // MySQL assigns the columns from left to right, the legacy remote ID must be copied first.
+                        // Rows stored by 3.x after the migration (eg. during a rolling deploy) have neither the
+                        // legacy remote ID nor the provider data. The legacy remote ID is kept only if no other
+                        // resource has it already.
+                        $legacyRemoteId = array_key_exists($result['legacy_remote_id'], $takenLegacyRemoteIds)
+                            && $takenLegacyRemoteIds[$result['legacy_remote_id']] !== $result['id']
+                                ? null
+                                : $result['legacy_remote_id'];
+
                         $connection->executeStatement(
-                            'UPDATE ngrm_remote_resource SET legacy_remote_id = COALESCE(legacy_remote_id, remote_id), remote_id = ? WHERE id = ? AND remote_id = ?',
-                            [$result['asset_id'], $result['id'], $result['legacy_remote_id']],
+                            'UPDATE ngrm_remote_resource SET legacy_remote_id = COALESCE(legacy_remote_id, ?), provider_data = COALESCE(provider_data, ?), remote_id = ? WHERE id = ? AND remote_id = ?',
+                            [
+                                $legacyRemoteId,
+                                json_encode(CloudinaryRemoteId::fromRemoteId($result['legacy_remote_id'])->getProviderData(), JSON_THROW_ON_ERROR),
+                                $result['asset_id'],
+                                $result['id'],
+                                $result['legacy_remote_id'],
+                            ],
                         );
                     }
                 },
             );
         }
+    }
+
+    /**
+     * @param array<int, array{id: int, legacy_remote_id: string, locations: int, status: string, asset_id: ?string, note: string}> $results
+     *
+     * @return array<string, int> IDs of the resources by the legacy remote IDs they have
+     */
+    private function loadTakenLegacyRemoteIds(array $results): array
+    {
+        $legacyRemoteIds = array_column($results, 'legacy_remote_id');
+
+        $taken = [];
+        foreach ($this->connection->fetchAllAssociative(
+            sprintf('SELECT id, legacy_remote_id FROM ngrm_remote_resource WHERE legacy_remote_id IN (%s)', $this->placeholders($legacyRemoteIds)),
+            $legacyRemoteIds,
+        ) as $row) {
+            $taken[(string) $row['legacy_remote_id']] = (int) $row['id'];
+        }
+
+        return $taken;
     }
 
     /**
@@ -406,9 +488,9 @@ final class BackfillCloudinaryAssetIdsCommand extends Command
     }
 
     /**
-     * @param array<int, array{id: int, legacy_remote_id: string, locations: int, status: string, asset_id: ?string, note: string}> $results
+     * @return resource
      */
-    private function writeReport(string $path, array $results): void
+    private function openReport(string $path)
     {
         $handle = @fopen($path, 'w');
 
@@ -416,6 +498,15 @@ final class BackfillCloudinaryAssetIdsCommand extends Command
             throw new RuntimeException(sprintf('The report can\'t be written to "%s".', $path));
         }
 
+        return $handle;
+    }
+
+    /**
+     * @param resource $handle
+     * @param array<int, array{id: int, legacy_remote_id: string, locations: int, status: string, asset_id: ?string, note: string}> $results
+     */
+    private function writeReport($handle, array $results): void
+    {
         fputcsv($handle, ['id', 'legacy_remote_id', 'status', 'asset_id', 'locations', 'note'], ',', '"', '');
 
         foreach ($results as $result) {
