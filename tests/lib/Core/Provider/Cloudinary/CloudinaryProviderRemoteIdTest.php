@@ -226,10 +226,47 @@ final class CloudinaryProviderRemoteIdTest extends AbstractTestCase
             ->method('update')
             ->with($current, self::callback(static fn (array $options): bool => $options['tags'] === ['a']));
 
+        $this->gateway
+            ->method('getDownloadLink')
+            ->with($current)
+            ->willReturn('https://res.cloudinary.com/demo/image/upload/media/new/sample');
+
         $this->createProvider()->updateOnRemote($resource);
 
         self::assertSame('media/new/sample', $resource->getProviderDataProperty('public_id'));
         self::assertSame('media/new', $resource->getFolder()?->getPath());
+        self::assertSame('https://res.cloudinary.com/demo/image/upload/media/new/sample', $resource->getUrl());
+        self::assertSame('sample', $resource->getName());
+    }
+
+    public function testUpdateOnRemoteInDynamicFolderModeKeepsTheNameAndFolderOfARenamedResource(): void
+    {
+        $resource = $this->createResource('a1b2', 'old-public-id', 7);
+        $resource->setFolder(Folder::fromPath('media'))->setName('Display name');
+
+        $current = new CloudinaryRemoteId('upload', 'image', 'new-public-id', CloudinaryProvider::FOLDER_MODE_DYNAMIC, 'a1b2');
+
+        $this->gateway->method('resolve')->willReturn($current);
+        $this->gateway->method('getDownloadLink')->willReturn('https://res.cloudinary.com/demo/image/upload/new-public-id');
+
+        $this->createProvider([], CloudinaryProvider::FOLDER_MODE_DYNAMIC)->updateOnRemote($resource);
+
+        self::assertSame('new-public-id', $resource->getProviderDataProperty('public_id'));
+        self::assertSame('https://res.cloudinary.com/demo/image/upload/new-public-id', $resource->getUrl());
+        self::assertSame('Display name', $resource->getName());
+        self::assertSame('media', $resource->getFolder()?->getPath());
+    }
+
+    public function testUpdateOnRemoteKeepsTheUrlIfThePublicIdDidNotChange(): void
+    {
+        $resource = $this->createResource('a1b2', 'media/sample', 7);
+
+        $this->gateway->method('resolve')->willReturnArgument(0);
+        $this->gateway->expects(self::never())->method('getDownloadLink');
+
+        $this->createProvider()->updateOnRemote($resource);
+
+        self::assertSame('https://res.cloudinary.com/demo/image/upload/media/sample', $resource->getUrl());
     }
 
     public function testUpdateOnRemoteOfAResourceGoneFromTheRemote(): void

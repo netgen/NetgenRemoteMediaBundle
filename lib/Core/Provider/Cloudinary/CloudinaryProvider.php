@@ -29,9 +29,12 @@ use function array_map;
 use function array_merge;
 use function basename;
 use function count;
+use function pathinfo;
 use function preg_match;
 use function sprintf;
 use function str_replace;
+
+use const PATHINFO_FILENAME;
 
 final class CloudinaryProvider extends AbstractProvider
 {
@@ -517,7 +520,8 @@ final class CloudinaryProvider extends AbstractProvider
 
     /**
      * Checks that the stored public ID still belongs to the resource before writing by it. If the resource was
-     * renamed meanwhile (a webhook notification was missed), the provider data of the resource is updated.
+     * renamed meanwhile (a webhook notification was missed), the provider data and the URL of the resource are
+     * updated. In fixed folder mode the public ID holds the folder and the name, so they're updated too.
      *
      * @throws RemoteResourceNotFoundException
      */
@@ -526,10 +530,14 @@ final class CloudinaryProvider extends AbstractProvider
         $cloudinaryRemoteId = $this->gateway->resolve($this->getCloudinaryRemoteId($resource));
 
         if ($cloudinaryRemoteId->getProviderData() !== $resource->getProviderData()) {
-            $resource->setProviderData($cloudinaryRemoteId->getProviderData());
+            $resource
+                ->setProviderData($cloudinaryRemoteId->getProviderData())
+                ->setUrl($this->gateway->getDownloadLink($cloudinaryRemoteId));
 
             if ($this->folderMode === self::FOLDER_MODE_FIXED) {
-                $resource->setFolder($cloudinaryRemoteId->getFolder());
+                $resource
+                    ->setFolder($cloudinaryRemoteId->getFolder())
+                    ->setName(pathinfo($cloudinaryRemoteId->getResourceId(), PATHINFO_FILENAME));
             }
         }
 
