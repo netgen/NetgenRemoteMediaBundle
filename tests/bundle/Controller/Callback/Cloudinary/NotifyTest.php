@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 namespace Netgen\Bundle\RemoteMediaBundle\Tests\Controller\Callback\Cloudinary;
 
+use Doctrine\Common\Collections\AbstractLazyCollection;
+use Doctrine\Common\Collections\ArrayCollection;
+use Doctrine\Common\Collections\Collection;
+use Doctrine\Common\Collections\Criteria;
+use Doctrine\Common\Collections\Selectable;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\EntityRepository;
 use Netgen\Bundle\RemoteMediaBundle\Controller\Callback\Cloudinary\Notify as NotifyController;
@@ -366,6 +371,71 @@ final class NotifyTest extends TestCase
         self::assertSame(['kept', 'new'], $resource->getTags());
     }
 
+    public function testTagsChangeSwitchesAResourceStoredBy3xAfterTheMigration(): void
+    {
+        // A 3.x pod stored it after the migration: no legacy remote ID, no provider data.
+        $resource = $this->notMigratedResources['upload|image|sample'] = new RemoteResource(
+            remoteId: 'upload|image|sample',
+            type: 'image',
+            url: 'https://res.cloudinary.com/demo/image/upload/sample',
+            md5: 'old',
+            id: 3,
+        );
+
+        $this->notify([
+            'notification_type' => 'resource_tags_changed',
+            'resources' => [
+                ['asset_id' => self::ASSET_ID, 'public_id' => 'sample', 'resource_type' => 'image', 'type' => 'upload', 'added' => ['new']],
+            ],
+        ]);
+
+        self::assertSame([$resource], $this->stored);
+        self::assertSame(self::ASSET_ID, $resource->getRemoteId());
+        self::assertSame('upload|image|sample', $resource->getLegacyRemoteId());
+        self::assertSame(['public_id' => 'sample', 'type' => 'upload', 'resource_type' => 'image'], $resource->getProviderData());
+        self::assertSame(['new'], $resource->getTags());
+    }
+
+    public function testFolderMoveOrRenameUpdatesTheFoldersInDynamicFolderMode(): void
+    {
+        $inFolder = $this->storeResource('a1', 'one', Folder::fromPath('folder1/my_folder'));
+        $inSubfolder = $this->storeResource('a2', 'two', Folder::fromPath('folder1/my_folder/sub'));
+        // Matched by LIKE, "_" is a wildcard there.
+        $similar = $this->storeResource('a3', 'three', Folder::fromPath('folder1/myXfolder/sub'));
+
+        $this->repository
+            ->expects(self::once())
+            ->method('matching')
+            ->willReturn($this->lazyCollection([$inFolder, $inSubfolder, $similar]));
+
+        $this->gateway->expects(self::once())->method('invalidateFoldersCache');
+
+        $this->notify(
+            [
+                'notification_type' => 'move_or_rename_asset_folder',
+                'from_path' => 'folder1/my_folder',
+                'to_path' => 'folder2/my_folder',
+                'status' => 'success',
+            ],
+            CloudinaryProvider::FOLDER_MODE_DYNAMIC,
+        );
+
+        self::assertSame([$inFolder, $inSubfolder], $this->stored);
+        self::assertSame('folder2/my_folder', $inFolder->getFolder()?->getPath());
+        self::assertSame('folder2/my_folder/sub', $inSubfolder->getFolder()?->getPath());
+        self::assertSame('folder1/myXfolder/sub', $similar->getFolder()?->getPath());
+    }
+
+    public function testFolderMoveOrRenameInFixedFolderModeOnlyInvalidatesTheFolderCache(): void
+    {
+        $this->repository->expects(self::never())->method('matching');
+        $this->gateway->expects(self::once())->method('invalidateFoldersCache');
+
+        $this->notify(['notification_type' => 'move_or_rename_asset_folder', 'from_path' => 'a/b', 'to_path' => 'a/c', 'status' => 'success']);
+
+        self::assertSame([], $this->stored);
+    }
+
     public function testContextChange(): void
     {
         $resource = $this->storeResource(self::ASSET_ID, 'fruit');
@@ -432,6 +502,26 @@ final class NotifyTest extends TestCase
         self::assertSame(Response::HTTP_OK, $response->getStatusCode());
 
         return $response;
+    }
+
+    /**
+     * @param RemoteResource[] $resources
+     */
+    private function lazyCollection(array $resources): AbstractLazyCollection&Selectable
+    {
+        return new class($resources) extends AbstractLazyCollection implements Selectable {
+            public function __construct(private readonly array $resources) {}
+
+            public function matching(Criteria $criteria): Collection
+            {
+                return $this->collection->matching($criteria);
+            }
+
+            protected function doInitialize(): void
+            {
+                $this->collection = new ArrayCollection($this->resources);
+            }
+        };
     }
 
     private function storeResource(string $assetId, string $name, ?Folder $folder = null): RemoteResource

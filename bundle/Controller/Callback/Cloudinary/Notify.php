@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Netgen\Bundle\RemoteMediaBundle\Controller\Callback\Cloudinary;
 
+use Doctrine\Common\Collections\Criteria;
 use Doctrine\ORM\EntityManagerInterface;
 use Netgen\RemoteMedia\API\ProviderInterface;
 use Netgen\RemoteMedia\API\Values\Folder;
@@ -25,6 +26,10 @@ use function basename;
 use function is_array;
 use function json_decode;
 use function pathinfo;
+use function str_starts_with;
+use function strlen;
+use function substr;
+use function trim;
 
 use const PATHINFO_FILENAME;
 
@@ -119,8 +124,12 @@ final class Notify extends AbstractController
 
             case self::FOLDER_CREATE:
             case self::FOLDER_DELETE:
-            case self::FOLDER_MOVE_RENAME:
                 $this->handleFoldersChanged();
+
+                break;
+
+            case self::FOLDER_MOVE_RENAME:
+                $this->handleFolderMovedOrRenamed($requestContent);
 
                 break;
         }
@@ -380,6 +389,52 @@ final class Notify extends AbstractController
         }
     }
 
+    /**
+     * Asset folders are moved and renamed in dynamic folder mode only. The notification has the old and the new
+     * path of the folder only, the resources in it and in its subfolders get the new path.
+     */
+    private function handleFolderMovedOrRenamed(array $requestContent): void
+    {
+        $this->handleFoldersChanged();
+
+        $fromPath = trim((string) ($requestContent['from_path'] ?? ''), '/');
+        $toPath = trim((string) ($requestContent['to_path'] ?? ''), '/');
+
+        if ($this->folderMode !== CloudinaryProvider::FOLDER_MODE_DYNAMIC || $fromPath === '' || $toPath === '' || $fromPath === $toPath) {
+            return;
+        }
+
+        if ($this->gateway instanceof CacheableGatewayInterface) {
+            $this->gateway->invalidateResourceListCache();
+        }
+
+        // The repository runs it as LIKE, which treats "_" and "%" in the path as wildcards, so the matches are checked once more.
+        $resources = $this->entityManager
+            ->getRepository(RemoteResource::class)
+            ->matching(
+                Criteria::create()->where(
+                    Criteria::expr()->orX(
+                        Criteria::expr()->eq('folder', $fromPath),
+                        Criteria::expr()->startsWith('folder', $fromPath . '/'),
+                    ),
+                ),
+            );
+
+        foreach ($resources as $resource) {
+            $folderPath = $resource->getFolder()?->getPath();
+
+            if ($folderPath !== $fromPath && !str_starts_with((string) $folderPath, $fromPath . '/')) {
+                continue;
+            }
+
+            $resource->setFolder(Folder::fromPath($toPath . substr((string) $folderPath, strlen($fromPath))));
+
+            $this->invalidateResourceCache(CloudinaryRemoteId::fromResource($resource, $this->folderMode));
+
+            $this->provider->store($resource);
+        }
+    }
+
     private function createRemoteId(array $data, string $publicId): CloudinaryRemoteId
     {
         return new CloudinaryRemoteId(
@@ -416,7 +471,17 @@ final class Notify extends AbstractController
             return null;
         }
 
+        // A resource stored by 3.x after the migration (eg. during a rolling deploy) has neither the legacy
+        // remote ID nor the provider data. Its remote ID is the legacy remote ID, which matches the notification.
+        if ($resource->getProviderData() === []) {
+            $resource->setProviderData($cloudinaryRemoteId->getProviderData());
+        }
+
         if ($assetId !== null) {
+            if ($resource->getLegacyRemoteId() === null) {
+                $resource->setLegacyRemoteId($resource->getRemoteId());
+            }
+
             $resource->setRemoteId($assetId);
         }
 
