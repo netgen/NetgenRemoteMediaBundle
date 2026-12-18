@@ -35,10 +35,47 @@ final class Version040200Test extends TestCase
         self::assertSame(
             [
                 "ALTER TABLE ngrm_remote_resource\n  ADD legacy_remote_id VARCHAR(768) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL,\n  ADD provider_data JSON DEFAULT NULL,\n  ADD UNIQUE INDEX UNIQ_4B1F1DB4679F4F31 (legacy_remote_id)",
-                "UPDATE ngrm_remote_resource SET\n  legacy_remote_id = remote_id,\n  provider_data = JSON_OBJECT(\n    'public_id', SUBSTRING(remote_id, CHAR_LENGTH(SUBSTRING_INDEX(remote_id, '|', 2)) + 1 + 1),\n    'type', SUBSTRING_INDEX(remote_id, '|', 1),\n    'resource_type', SUBSTRING_INDEX(SUBSTRING_INDEX(remote_id, '|', 2), '|', -1)\n  )",
+                "UPDATE ngrm_remote_resource SET\n  legacy_remote_id = remote_id,\n  provider_data = JSON_OBJECT(\n    'public_id', SUBSTRING(remote_id, CHAR_LENGTH(SUBSTRING_INDEX(remote_id, '|', 2)) + 1 + 1),\n    'type', SUBSTRING_INDEX(remote_id, '|', 1),\n    'resource_type', SUBSTRING_INDEX(SUBSTRING_INDEX(remote_id, '|', 2), '|', -1)\n  )\n  WHERE provider_data IS NULL",
                 "UPDATE ngrm_remote_resource\n  SET metadata = JSON_REMOVE(metadata, '$.signature', '$.overwritten')\n  WHERE JSON_TYPE(metadata) = 'OBJECT'",
             ],
             $this->plannedStatements($migration),
+        );
+    }
+
+    public function testUpCanRunAgainAfterTheColumnsWereAdded(): void
+    {
+        $migration = $this->createMigration(MySQL80Platform::class);
+
+        $schema = new Schema();
+        $table = $schema->createTable('ngrm_remote_resource');
+        $table->addColumn('remote_id', 'string');
+        $table->addColumn('legacy_remote_id', 'string');
+        $table->addColumn('provider_data', 'json');
+        $table->addUniqueIndex(['legacy_remote_id'], 'UNIQ_4B1F1DB4679F4F31');
+
+        $migration->up($schema);
+
+        $statements = $this->plannedStatements($migration);
+
+        self::assertCount(2, $statements);
+        self::assertStringStartsWith('UPDATE ngrm_remote_resource SET', $statements[0]);
+        self::assertStringEndsWith('WHERE provider_data IS NULL', $statements[0]);
+    }
+
+    public function testUpAddsOnlyTheMissingParts(): void
+    {
+        $migration = $this->createMigration(MySQL80Platform::class);
+
+        $schema = new Schema();
+        $table = $schema->createTable('ngrm_remote_resource');
+        $table->addColumn('remote_id', 'string');
+        $table->addColumn('legacy_remote_id', 'string');
+
+        $migration->up($schema);
+
+        self::assertSame(
+            "ALTER TABLE ngrm_remote_resource\n  ADD provider_data JSON DEFAULT NULL,\n  ADD UNIQUE INDEX UNIQ_4B1F1DB4679F4F31 (legacy_remote_id)",
+            $this->plannedStatements($migration)[0],
         );
     }
 
@@ -82,11 +119,26 @@ final class Version040200Test extends TestCase
 
         self::assertSame(
             [
-                "UPDATE ngrm_remote_resource\n  SET remote_id = CONCAT_WS('|', provider_data->>'$.type', provider_data->>'$.resource_type', provider_data->>'$.public_id')\n  WHERE JSON_TYPE(provider_data->'$.public_id') = 'STRING'",
+                "UPDATE ngrm_remote_resource\n  SET remote_id = CONCAT_WS('|', JSON_UNQUOTE(JSON_EXTRACT(provider_data, '$.type')), JSON_UNQUOTE(JSON_EXTRACT(provider_data, '$.resource_type')), JSON_UNQUOTE(JSON_EXTRACT(provider_data, '$.public_id')))\n  WHERE JSON_TYPE(JSON_EXTRACT(provider_data, '$.public_id')) = 'STRING'",
                 "ALTER TABLE ngrm_remote_resource\n  DROP INDEX UNIQ_4B1F1DB4679F4F31,\n  DROP legacy_remote_id,\n  DROP provider_data",
             ],
             $this->plannedStatements($migration),
         );
+    }
+
+    public function testDownAbortsAndListsTheResourcesWhichWouldGetTheSameRemoteId(): void
+    {
+        $migration = $this->createMigration(
+            MySQL80Platform::class,
+            [
+                ['ids' => '4,9', 'remote_id' => 'upload|image|media/dog.jpg'],
+            ],
+        );
+
+        $this->expectException(AbortMigration::class);
+        $this->expectExceptionMessage("1 remote IDs of 3.x would belong to more than one resource, nothing is changed:\nids 4,9: upload|image|media/dog.jpg");
+
+        $migration->down(new Schema());
     }
 
     public function testTheMigrationIsNotTransactional(): void
