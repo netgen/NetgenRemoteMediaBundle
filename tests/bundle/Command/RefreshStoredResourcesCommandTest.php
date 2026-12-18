@@ -60,7 +60,8 @@ final class RefreshStoredResourcesCommandTest extends TestCase
     {
         $resources = [
             new RemoteResource(
-                remoteId: 'upload|image|a87hg9xfxrd4itiim3t0',
+                remoteId: 'a87hg9xfxrd4itiim3t0',
+                providerData: ['public_id' => 'a87hg9xfxrd4itiim3t0', 'type' => 'upload', 'resource_type' => 'image'],
                 type: 'raw',
                 url: 'https://res.cloudinary.com/demo/image/upload/media/image/a87hg9xfxrd4itiim3t0.jpg',
                 md5: 'o03jp5093hn3850ds07l35j6043s823h',
@@ -122,7 +123,8 @@ final class RefreshStoredResourcesCommandTest extends TestCase
     {
         $resources = [
             new RemoteResource(
-                remoteId: 'upload|image|a87hg9xfxrd4itiim3t0',
+                remoteId: 'a87hg9xfxrd4itiim3t0',
+                providerData: ['public_id' => 'a87hg9xfxrd4itiim3t0', 'type' => 'upload', 'resource_type' => 'image'],
                 type: 'raw',
                 url: 'https://res.cloudinary.com/demo/image/upload/media/image/a87hg9xfxrd4itiim3t0.jpg',
                 md5: 'o03jp5093hn3850ds07l35j6043s823h',
@@ -210,11 +212,47 @@ final class RefreshStoredResourcesCommandTest extends TestCase
         );
     }
 
+    public function testResourcesStoredBy3xAfterTheMigrationAreSkippedAndNeverDeleted(): void
+    {
+        // A 3.x pod stored it after the migration: no legacy remote ID, no provider data.
+        $storedBy3x = new RemoteResource(
+            remoteId: 'upload|image|media/stored-by-3x',
+            type: 'image',
+            url: 'https://res.cloudinary.com/demo/image/upload/media/stored-by-3x.jpg',
+            md5: 'o03jp5093hn3850ds07l35j6043s823h',
+            id: 58,
+        );
+
+        $this->repositoryMock
+            ->method('count')
+            ->willReturn(1);
+
+        $this->repositoryMock
+            ->method('findBy')
+            ->willReturnOnConsecutiveCalls([$storedBy3x], []);
+
+        $this->providerMock
+            ->expects(self::never())
+            ->method('search');
+
+        $this->providerMock
+            ->expects(self::never())
+            ->method('remove');
+
+        $this->commandTester->execute(['--delete' => true]);
+
+        self::assertStringEndsWith(
+            '1 resources still have the remote ID of 3.x and were skipped. Run netgen:remote_media:cloudinary:backfill_asset_ids first.',
+            trim($this->commandTester->getDisplay()),
+        );
+    }
+
     public function testExecuteWithDelete(): void
     {
         $resources = [
             new RemoteResource(
-                remoteId: 'upload|image|a87hg9xfxrd4itiim3t0',
+                remoteId: 'a87hg9xfxrd4itiim3t0',
+                providerData: ['public_id' => 'a87hg9xfxrd4itiim3t0', 'type' => 'upload', 'resource_type' => 'image'],
                 type: 'raw',
                 url: 'https://res.cloudinary.com/demo/image/upload/media/image/a87hg9xfxrd4itiim3t0.jpg',
                 md5: 'o03jp5093hn3850ds07l35j6043s823h',
@@ -273,7 +311,8 @@ final class RefreshStoredResourcesCommandTest extends TestCase
     {
         $resources = [
             new RemoteResource(
-                remoteId: 'upload|image|a87hg9xfxrd4itiim3t0',
+                remoteId: 'a87hg9xfxrd4itiim3t0',
+                providerData: ['public_id' => 'a87hg9xfxrd4itiim3t0', 'type' => 'upload', 'resource_type' => 'image'],
                 type: 'raw',
                 url: 'https://res.cloudinary.com/demo/image/upload/media/image/a87hg9xfxrd4itiim3t0.zip',
                 md5: 'o03jp5093hn3850ds07l35j6043s823h',
@@ -281,7 +320,8 @@ final class RefreshStoredResourcesCommandTest extends TestCase
                 name: 'a87hg9xfxrd4itiim3t0',
             ),
             new RemoteResource(
-                remoteId: 'upload|image|a87hg9xfxrd4itiim3t1',
+                remoteId: 'a87hg9xfxrd4itiim3t1',
+                providerData: ['public_id' => 'a87hg9xfxrd4itiim3t1', 'type' => 'upload', 'resource_type' => 'image'],
                 type: 'image',
                 url: 'https://res.cloudinary.com/demo/image/upload/media/image/a87hg9xfxrd4itiim3t1.jpg',
                 md5: 'o03jp5093hn3850ds07l35j6043s323h',
@@ -289,7 +329,8 @@ final class RefreshStoredResourcesCommandTest extends TestCase
                 name: 'a87hg9xfxrd4itiim3t1',
             ),
             new RemoteResource(
-                remoteId: 'upload|image|a87hg9xfxrd4itiim3t2',
+                remoteId: 'a87hg9xfxrd4itiim3t2',
+                providerData: ['public_id' => 'a87hg9xfxrd4itiim3t2', 'type' => 'upload', 'resource_type' => 'image'],
                 type: 'video',
                 url: 'https://res.cloudinary.com/demo/image/upload/media/image/a87hg9xfxrd4itiim3t2.mp4',
                 md5: 'o03jp5093hn3850as07l35j6043s823h',
@@ -297,7 +338,8 @@ final class RefreshStoredResourcesCommandTest extends TestCase
                 name: 'a87hg9xfxrd4itiim3t2',
             ),
             new RemoteResource(
-                remoteId: 'upload|image|a87hg9xfxrd4itiim3t3',
+                remoteId: 'a87hg9xfxrd4itiim3t3',
+                providerData: ['public_id' => 'a87hg9xfxrd4itiim3t3', 'type' => 'upload', 'resource_type' => 'image'],
                 type: 'video',
                 url: 'https://res.cloudinary.com/demo/image/upload/media/image/a87hg9xfxrd4itiim3t3.mp4',
                 md5: 'o03jp5093hn3850zs07l35j6043s823h',
@@ -305,7 +347,8 @@ final class RefreshStoredResourcesCommandTest extends TestCase
                 name: 'a87hg9xfxrd4itiim3t3',
             ),
             new RemoteResource(
-                remoteId: 'upload|image|a87hg9xfxrd4itiim3t4',
+                remoteId: 'a87hg9xfxrd4itiim3t4',
+                providerData: ['public_id' => 'a87hg9xfxrd4itiim3t4', 'type' => 'upload', 'resource_type' => 'image'],
                 type: 'image',
                 url: 'https://res.cloudinary.com/demo/image/upload/media/image/a87hg9xfxrd4itiim3t4.jpg',
                 md5: 'o03jp5093hn3830zs07l35j6043s823h',
@@ -339,7 +382,8 @@ final class RefreshStoredResourcesCommandTest extends TestCase
 
         $resourcesFromCloudinary = [
             new RemoteResource(
-                remoteId: 'upload|image|a87hg9xfxrd4itiim3t0',
+                remoteId: 'a87hg9xfxrd4itiim3t0',
+                providerData: ['public_id' => 'a87hg9xfxrd4itiim3t0', 'type' => 'upload', 'resource_type' => 'image'],
                 type: 'raw',
                 url: 'https://res.cloudinary.com/demo/image/upload/media/image/a87hg9xfxrd4itiim3t0.zip',
                 md5: 'o03jp5093hn3850ds07l35j6043s823h',
@@ -347,7 +391,8 @@ final class RefreshStoredResourcesCommandTest extends TestCase
                 name: 'a87hg9xfxrd4itiim3t0',
             ),
             new RemoteResource(
-                remoteId: 'upload|image|a87hg9xfxrd4itiim3t1',
+                remoteId: 'a87hg9xfxrd4itiim3t1',
+                providerData: ['public_id' => 'a87hg9xfxrd4itiim3t1', 'type' => 'upload', 'resource_type' => 'image'],
                 type: 'image',
                 url: 'https://res.cloudinary.com/demo/image/upload/media/image/a87hg9xfxrd4itiim3t1.jpg',
                 md5: 'o03jp5093hn3850ds07l35j6043s323h',
@@ -355,7 +400,8 @@ final class RefreshStoredResourcesCommandTest extends TestCase
                 name: 'a87hg9xfxrd4itiim3t1',
             ),
             new RemoteResource(
-                remoteId: 'upload|image|a87hg9xfxrd4itiim3t2',
+                remoteId: 'a87hg9xfxrd4itiim3t2',
+                providerData: ['public_id' => 'a87hg9xfxrd4itiim3t2', 'type' => 'upload', 'resource_type' => 'image'],
                 type: 'video',
                 url: 'https://res.cloudinary.com/demo/image/upload/media/image/a87hg9xfxrd4itiim3t2.mp4',
                 md5: 'o03jp5093hn3850as07l35j6043s823h',

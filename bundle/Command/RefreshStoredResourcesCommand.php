@@ -150,11 +150,14 @@ final class RefreshStoredResourcesCommand extends Command
 
     /**
      * A resource stored before 4.0 keeps the remote ID of 3.x until the backfill switches it to the asset ID.
-     * It can't be matched by the remote ID, so it's skipped and never deleted.
+     * It can't be matched by the remote ID, so it's skipped and never deleted. A resource stored by 3.x after
+     * the migration (eg. during a rolling deploy) has neither the legacy remote ID nor the provider data.
      */
     private function isMigrated(RemoteResource $resource): bool
     {
-        if ($resource->getLegacyRemoteId() === null || $resource->getRemoteId() !== $resource->getLegacyRemoteId()) {
+        $notSwitched = $resource->getLegacyRemoteId() !== null && $resource->getRemoteId() === $resource->getLegacyRemoteId();
+
+        if (!$notSwitched && $resource->getProviderData() !== []) {
             return true;
         }
 
