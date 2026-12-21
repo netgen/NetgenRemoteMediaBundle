@@ -127,7 +127,10 @@ abstract class AbstractProvider implements ProviderInterface
     public function loadByRemoteId(string $remoteId): RemoteResource
     {
         if ($this->isLegacyRemoteId($remoteId)) {
-            $remoteResource = $this->resourceRepository->findOneBy(['legacyRemoteId' => $remoteId]);
+            // A resource which is not switched to the new remote ID yet (eg. stored by 3.x after the migration,
+            // or not found on the remote by the backfill) still has the legacy remote ID as its remote ID.
+            $remoteResource = $this->resourceRepository->findOneBy(['legacyRemoteId' => $remoteId])
+                ?? $this->resourceRepository->findOneBy(['remoteId' => $remoteId]);
 
             if ($remoteResource instanceof RemoteResource) {
                 $this->triggerLegacyRemoteIdDeprecation($remoteId, $remoteResource->getRemoteId());

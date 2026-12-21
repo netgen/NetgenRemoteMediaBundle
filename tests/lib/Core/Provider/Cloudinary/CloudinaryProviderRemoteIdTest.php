@@ -147,6 +147,15 @@ final class CloudinaryProviderRemoteIdTest extends AbstractTestCase
         self::assertCount(1, $this->deprecations);
     }
 
+    public function testLoadByLegacyRemoteIdFindsAResourceWhichIsNotSwitchedYet(): void
+    {
+        // Stored by 3.x after the migration, or not found on the remote by the backfill.
+        $resource = $this->storeResource('upload|image|media/sample', 'media/sample');
+
+        self::assertSame($resource, $this->createProvider()->loadByRemoteId('upload|image|media/sample'));
+        self::assertCount(1, $this->deprecations);
+    }
+
     public function testLoadByLegacyRemoteIdDoesNotUseTheCurrentPublicId(): void
     {
         $this->storeResource('a1b2', 'media/sample');
