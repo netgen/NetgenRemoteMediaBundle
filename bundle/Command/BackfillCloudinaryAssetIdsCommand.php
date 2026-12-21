@@ -23,8 +23,9 @@ use function array_chunk;
 use function array_column;
 use function array_count_values;
 use function array_fill;
+use function array_flip;
 use function array_key_exists;
-use function array_keys;
+use function array_map;
 use function array_unique;
 use function array_values;
 use function count;
@@ -401,14 +402,15 @@ final class BackfillCloudinaryAssetIdsCommand extends Command
                     foreach ($batch as $result) {
                         // Rows stored by 3.x after the migration (eg. during a rolling deploy) have neither the
                         // legacy remote ID nor the provider data. The legacy remote ID is kept only if no other
-                        // resource has it already.
+                        // resource has it already. The provider data is always built from the remote ID, which
+                        // matched the asset: a rename handled by 3.x changes the remote ID only.
                         $legacyRemoteId = array_key_exists($result['legacy_remote_id'], $takenLegacyRemoteIds)
                             && $takenLegacyRemoteIds[$result['legacy_remote_id']] !== $result['id']
                                 ? null
                                 : $result['legacy_remote_id'];
 
                         $connection->executeStatement(
-                            'UPDATE ngrm_remote_resource SET legacy_remote_id = COALESCE(legacy_remote_id, ?), provider_data = COALESCE(provider_data, ?), remote_id = ? WHERE id = ? AND remote_id = ?',
+                            'UPDATE ngrm_remote_resource SET legacy_remote_id = COALESCE(legacy_remote_id, ?), provider_data = ?, remote_id = ? WHERE id = ? AND remote_id = ?',
                             [
                                 $legacyRemoteId,
                                 json_encode(CloudinaryRemoteId::fromRemoteId($result['legacy_remote_id'])->getProviderData(), JSON_THROW_ON_ERROR),
@@ -471,8 +473,21 @@ final class BackfillCloudinaryAssetIdsCommand extends Command
                 array_values($batch),
             );
 
-            foreach (array_keys($batch) as $index) {
-                $results[$index]['status'] = self::STATUS_DELETED;
+            // A resource which got a location or its asset ID meanwhile is kept.
+            $kept = array_flip(
+                array_map(
+                    'intval',
+                    $this->connection->fetchFirstColumn(
+                        sprintf('SELECT id FROM ngrm_remote_resource WHERE id IN (%s)', $this->placeholders($batch)),
+                        array_values($batch),
+                    ),
+                ),
+            );
+
+            foreach ($batch as $index => $id) {
+                if (!array_key_exists($id, $kept)) {
+                    $results[$index]['status'] = self::STATUS_DELETED;
+                }
             }
         }
     }

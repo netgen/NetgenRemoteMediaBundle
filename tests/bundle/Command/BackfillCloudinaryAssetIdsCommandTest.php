@@ -22,6 +22,7 @@ use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Tester\CommandTester;
 
 use function array_map;
+use function array_values;
 use function file;
 use function gmdate;
 use function method_exists;
@@ -181,6 +182,35 @@ final class BackfillCloudinaryAssetIdsCommandTest extends TestCase
                 $this->connection->fetchAllAssociative('SELECT id, remote_id, legacy_remote_id, provider_data FROM ngrm_remote_resource ORDER BY id'),
             ),
         );
+    }
+
+    public function testForceRebuildsTheProviderDataOfAResourceRenamedBy3x(): void
+    {
+        // The migration filled the row, then a 3.x pod handled a rename notification: the remote ID changed, the provider data didn't.
+        $this->connection->insert('ngrm_remote_resource', ['id' => 1, 'remote_id' => 'upload|image|media/a.jpg', 'legacy_remote_id' => 'upload|image|media/old.jpg', 'provider_data' => '{"public_id":"media/old.jpg","type":"upload","resource_type":"image"}', 'md5' => 'md5-1']);
+        $this->willListAssets($this->assetPages());
+
+        $this->commandTester->execute(['--report' => $this->reportPath, '--force' => true]);
+
+        $this->commandTester->assertCommandIsSuccessful();
+        self::assertSame(
+            ['aaa', 'upload|image|media/old.jpg', '{"public_id":"media\/a.jpg","type":"upload","resource_type":"image"}'],
+            array_values($this->connection->fetchAssociative('SELECT remote_id, legacy_remote_id, provider_data FROM ngrm_remote_resource WHERE id = 1')),
+        );
+    }
+
+    public function testTheReportSaysDeletedOnlyForDeletedResources(): void
+    {
+        $this->insertResources();
+        $this->willListAssets($this->assetPages());
+        // The resource got a location between the listing and the delete.
+        $this->connection->executeStatement('CREATE TRIGGER keep BEFORE DELETE ON ngrm_remote_resource WHEN OLD.id = 4 BEGIN SELECT RAISE(IGNORE); END');
+
+        $this->commandTester->execute(['--report' => $this->reportPath, '--force' => true, '--delete-missing' => true]);
+
+        $this->commandTester->assertCommandIsSuccessful();
+        self::assertSame('missing', $this->report()[4][2]);
+        self::assertCount(7, $this->storedRows());
     }
 
     public function testRetriesWhenTheRateLimitIsReached(): void
