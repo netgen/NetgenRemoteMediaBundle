@@ -26,7 +26,7 @@ One way to solve this would be to create some kind of proxy which will receive t
 
 ## How the notifications are handled
 
-The resources are found by the `asset_id` of the notification, which is their remote ID. The callback doesn't call the Cloudinary API. A resource stored before 4.0 which the backfill command didn't switch yet is found by its `type`, `resource_type` and public ID, and gets the asset ID as its remote ID. If it has no `legacy_remote_id` and `provider_data` (3.x stored it after the migration), it gets them too.
+The resources are found by the `asset_id` of the notification, which is their remote ID. The callback doesn't call the Cloudinary API. A resource stored before 4.0 which the backfill command didn't switch yet is found by its `type`, `resource_type` and public ID, and gets the asset ID as its remote ID.
 
 * `upload`: an overwritten resource gets the new URL, name, version, size, MD5 and tags.
 * `delete`: the resource is deleted together with its locations.
