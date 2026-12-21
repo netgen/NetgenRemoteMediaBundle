@@ -44,7 +44,16 @@ final class Version040200Test extends TestCase
 
     public function testUpCanRunAgainAfterTheColumnsWereAdded(): void
     {
-        $migration = $this->createMigration(MySQL80Platform::class);
+        $connection = $this->createMock(Connection::class);
+        $connection->method('getDatabasePlatform')->willReturn($this->createMock(MySQL80Platform::class));
+        // Rows filled by the first run, and rows with asset IDs, are not checked again.
+        $connection
+            ->expects(self::once())
+            ->method('fetchAllAssociative')
+            ->with(self::stringContains('<> 2 AND provider_data IS NULL ORDER BY id'))
+            ->willReturn([]);
+
+        $migration = new Version040200($connection, new NullLogger());
 
         $schema = new Schema();
         $table = $schema->createTable('ngrm_remote_resource');
