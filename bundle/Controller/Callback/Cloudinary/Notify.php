@@ -478,7 +478,7 @@ final class Notify extends AbstractController
         }
 
         if ($assetId !== null) {
-            if ($resource->getLegacyRemoteId() === null) {
+            if ($resource->getLegacyRemoteId() === null && !$this->isLegacyRemoteIdTaken($resource->getRemoteId())) {
                 $resource->setLegacyRemoteId($resource->getRemoteId());
             }
 
@@ -486,6 +486,16 @@ final class Notify extends AbstractController
         }
 
         return $resource;
+    }
+
+    /**
+     * The legacy remote ID is unique. Another resource has it if it had the public ID before it was renamed.
+     */
+    private function isLegacyRemoteIdTaken(string $legacyRemoteId): bool
+    {
+        return $this->entityManager
+            ->getRepository(RemoteResource::class)
+            ->findOneBy(['legacyRemoteId' => $legacyRemoteId]) instanceof RemoteResource;
     }
 
     private function invalidateResourceCache(CloudinaryRemoteId $cloudinaryRemoteId): void

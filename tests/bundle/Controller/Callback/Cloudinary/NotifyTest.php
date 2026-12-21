@@ -108,7 +108,19 @@ final class NotifyTest extends TestCase
 
         $this->repository
             ->method('findOneBy')
-            ->willReturnCallback(fn (array $criteria): ?RemoteResource => $this->notMigratedResources[$criteria['remoteId'] ?? ''] ?? null);
+            ->willReturnCallback(function (array $criteria): ?RemoteResource {
+                if (isset($criteria['remoteId'])) {
+                    return $this->notMigratedResources[$criteria['remoteId']] ?? null;
+                }
+
+                foreach ([...$this->resources, ...$this->notMigratedResources] as $resource) {
+                    if ($resource->getLegacyRemoteId() === ($criteria['legacyRemoteId'] ?? null)) {
+                        return $resource;
+                    }
+                }
+
+                return null;
+            });
 
         $this->gateway
             ->method('getDownloadLink')
@@ -394,6 +406,34 @@ final class NotifyTest extends TestCase
         self::assertSame('upload|image|sample', $resource->getLegacyRemoteId());
         self::assertSame(['public_id' => 'sample', 'type' => 'upload', 'resource_type' => 'image'], $resource->getProviderData());
         self::assertSame(['new'], $resource->getTags());
+    }
+
+    public function testALegacyRemoteIdOfAnotherResourceIsNotTaken(): void
+    {
+        // The resource had the public ID "sample" at the migration and was renamed since.
+        $renamed = $this->storeResource('a1', 'renamed');
+        $renamed->setLegacyRemoteId('upload|image|sample');
+
+        // A 3.x pod stored another asset under the public ID "sample" after the migration.
+        $resource = $this->notMigratedResources['upload|image|sample'] = new RemoteResource(
+            remoteId: 'upload|image|sample',
+            type: 'image',
+            url: 'https://res.cloudinary.com/demo/image/upload/sample',
+            md5: 'old',
+            id: 3,
+        );
+
+        $this->notify([
+            'notification_type' => 'resource_tags_changed',
+            'resources' => [
+                ['asset_id' => self::ASSET_ID, 'public_id' => 'sample', 'resource_type' => 'image', 'type' => 'upload', 'added' => ['new']],
+            ],
+        ]);
+
+        self::assertSame([$resource], $this->stored);
+        self::assertSame(self::ASSET_ID, $resource->getRemoteId());
+        self::assertNull($resource->getLegacyRemoteId());
+        self::assertSame('upload|image|sample', $renamed->getLegacyRemoteId());
     }
 
     public function testFolderMoveOrRenameUpdatesTheFoldersInDynamicFolderMode(): void
