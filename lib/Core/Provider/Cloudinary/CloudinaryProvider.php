@@ -29,9 +29,12 @@ use function array_map;
 use function array_merge;
 use function basename;
 use function count;
+use function pathinfo;
 use function preg_match;
 use function sprintf;
 use function str_replace;
+
+use const PATHINFO_FILENAME;
 
 final class CloudinaryProvider extends AbstractProvider
 {
@@ -125,33 +128,45 @@ final class CloudinaryProvider extends AbstractProvider
     }
 
     /**
+     * Loads the resource by its asset ID. A legacy remote ID (`type|resource_type|public_id`) is deprecated,
+     * it's resolved by the public ID, so it finds whatever resource has the public ID now.
+     *
      * @throws RemoteResourceNotFoundException
      */
     #[\Override]
     public function loadFromRemote(string $remoteId): RemoteResource
     {
+        if (!CloudinaryRemoteId::isLegacyRemoteId($remoteId)) {
+            return $this->gateway->getByAssetId($remoteId);
+        }
+
         try {
-            return $this->gateway->get(
+            $resource = $this->gateway->get(
                 CloudinaryRemoteId::fromRemoteId($remoteId, $this->folderMode),
             );
         } catch (InvalidRemoteIdException $invalidRemoteIdException) {
             $this->logger->notice('[NGRM][Cloudinary] ' . $invalidRemoteIdException->getMessage());
+
+            throw new RemoteResourceNotFoundException($remoteId);
         }
 
-        throw new RemoteResourceNotFoundException($remoteId);
+        $this->triggerLegacyRemoteIdDeprecation($remoteId, $resource->getRemoteId());
+
+        return $resource->setLegacyRemoteId($remoteId);
     }
 
     #[\Override]
     public function moveOnRemote(RemoteResource $resource, ?Folder $destinationFolder): RemoteResource
     {
+        $cloudinaryRemoteId = $this->resolveForWrite($resource);
+
         if ($this->folderMode === self::FOLDER_MODE_FIXED) {
-            $cloudinaryRemoteId = CloudinaryRemoteId::fromRemoteId($resource->getRemoteId(), $this->folderMode);
             $newCloudinaryRemoteId = (clone $cloudinaryRemoteId)->move($destinationFolder);
 
             $this->gateway->rename($cloudinaryRemoteId, $newCloudinaryRemoteId);
 
             return $resource->refresh(
-                $this->loadFromRemote($newCloudinaryRemoteId->getRemoteId()),
+                $this->loadFromRemoteByRemoteId($newCloudinaryRemoteId),
             );
         }
 
@@ -159,22 +174,17 @@ final class CloudinaryProvider extends AbstractProvider
             'asset_folder' => $destinationFolder instanceof Folder ? $destinationFolder->getPath() : '/',
         ];
 
-        $this->gateway->update(
-            CloudinaryRemoteId::fromRemoteId($resource->getRemoteId(), $this->folderMode),
-            $options,
-        );
+        $this->gateway->update($cloudinaryRemoteId, $options);
 
         return $resource->refresh(
-            $this->loadFromRemote($resource->getRemoteId()),
+            $this->loadFromRemoteByRemoteId($cloudinaryRemoteId),
         );
     }
 
     #[\Override]
     public function deleteFromRemote(RemoteResource $resource): void
     {
-        $this->gateway->delete(
-            CloudinaryRemoteId::fromRemoteId($resource->getRemoteId(), $this->folderMode),
-        );
+        $this->gateway->delete($this->getCloudinaryRemoteId($resource));
     }
 
     #[\Override]
@@ -192,6 +202,8 @@ final class CloudinaryProvider extends AbstractProvider
     #[\Override]
     public function updateOnRemote(RemoteResource $resource): void
     {
+        $cloudinaryRemoteId = $this->resolveForWrite($resource);
+
         $options = [
             'context' => array_merge(
                 $resource->getContext(),
@@ -204,16 +216,12 @@ final class CloudinaryProvider extends AbstractProvider
             'tags' => $resource->getTags(),
         ];
 
+        // The Upload API replaces the tags with the given ones, but ignores an empty list.
         if (count($resource->getTags()) === 0) {
-            $this->gateway->removeAllTagsFromResource(
-                CloudinaryRemoteId::fromRemoteId($resource->getRemoteId(), $this->folderMode),
-            );
+            $this->gateway->removeAllTagsFromResource($cloudinaryRemoteId);
         }
 
-        $this->gateway->update(
-            CloudinaryRemoteId::fromRemoteId($resource->getRemoteId(), $this->folderMode),
-            $options,
-        );
+        $this->gateway->update($cloudinaryRemoteId, $options);
     }
 
     #[\Override]
@@ -225,7 +233,7 @@ final class CloudinaryProvider extends AbstractProvider
         }
 
         return $this->gateway->getDownloadLink(
-            CloudinaryRemoteId::fromRemoteId($resource->getRemoteId(), $this->folderMode),
+            $this->getCloudinaryRemoteId($resource),
             $options,
             $resource instanceof AuthenticatedRemoteResource ? $resource->getToken() : null,
         );
@@ -234,7 +242,7 @@ final class CloudinaryProvider extends AbstractProvider
     #[\Override]
     public function authenticateRemoteResource(RemoteResource $resource, AuthToken $token): AuthenticatedRemoteResource
     {
-        $url = $this->gateway->getAuthenticatedUrl(CloudinaryRemoteId::fromRemoteId($resource->getRemoteId(), $this->folderMode), $token);
+        $url = $this->gateway->getAuthenticatedUrl($this->getCloudinaryRemoteId($resource), $token);
 
         return new AuthenticatedRemoteResource($resource, $url, $token);
     }
@@ -243,7 +251,7 @@ final class CloudinaryProvider extends AbstractProvider
     public function authenticateRemoteResourceLocation(RemoteResourceLocation $location, AuthToken $token): RemoteResourceLocation
     {
         $url = $this->gateway->getAuthenticatedUrl(
-            CloudinaryRemoteId::fromRemoteId($location->getRemoteResource()->getRemoteId(), $this->folderMode),
+            $this->getCloudinaryRemoteId($location->getRemoteResource()),
             $token,
         );
 
@@ -261,6 +269,30 @@ final class CloudinaryProvider extends AbstractProvider
             captionOverride: $location->getCaptionOverride(),
             position: $location->getPosition(),
         );
+    }
+
+    #[\Override]
+    protected function isLegacyRemoteId(string $remoteId): bool
+    {
+        return CloudinaryRemoteId::isLegacyRemoteId($remoteId);
+    }
+
+    /**
+     * Until the remote ID of a resource stored before 4.0 is switched to the asset ID
+     * (by the backfill command or a webhook notification), it's the legacy remote ID.
+     */
+    #[\Override]
+    protected function findStoredResourceWithOldRemoteId(RemoteResource $resource): ?RemoteResource
+    {
+        if (CloudinaryRemoteId::isLegacyRemoteId($resource->getRemoteId()) || $resource->getProviderDataProperty('public_id') === null) {
+            return null;
+        }
+
+        $remoteResource = $this->resourceRepository->findOneBy([
+            'remoteId' => $this->getCloudinaryRemoteId($resource)->getLegacyRemoteId(),
+        ]);
+
+        return $remoteResource instanceof RemoteResource ? $remoteResource : null;
     }
 
     #[\Override]
@@ -312,7 +344,7 @@ final class CloudinaryProvider extends AbstractProvider
     protected function internalBuildVariation(RemoteResource $resource, array $transformations = []): RemoteResourceVariation
     {
         $variationUrl = $this->gateway->getVariationUrl(
-            CloudinaryRemoteId::fromRemoteId($resource->getRemoteId(), $this->folderMode),
+            $this->getCloudinaryRemoteId($resource),
             $transformations,
             $resource instanceof AuthenticatedRemoteResource ? $resource->getToken() : null,
         );
@@ -335,7 +367,7 @@ final class CloudinaryProvider extends AbstractProvider
         $options['start_offset'] = $startOffset ?? 'auto';
 
         $thumbnailUrl = $this->gateway->getVideoThumbnail(
-            CloudinaryRemoteId::fromRemoteId($resource->getRemoteId(), $this->folderMode),
+            $this->getCloudinaryRemoteId($resource),
             $options,
             $resource instanceof AuthenticatedRemoteResource ? $resource->getToken() : null,
         );
@@ -369,7 +401,7 @@ final class CloudinaryProvider extends AbstractProvider
         }
 
         return $this->gateway->getImageTag(
-            CloudinaryRemoteId::fromRemoteId($resource->getRemoteId(), $this->folderMode),
+            $this->getCloudinaryRemoteId($resource),
             $options,
             $resource instanceof AuthenticatedRemoteResource ? $resource->getToken() : null,
         );
@@ -398,7 +430,7 @@ final class CloudinaryProvider extends AbstractProvider
         }
 
         return $this->gateway->getVideoTag(
-            CloudinaryRemoteId::fromRemoteId($resource->getRemoteId(), $this->folderMode),
+            $this->getCloudinaryRemoteId($resource),
             $options,
             $resource instanceof AuthenticatedRemoteResource ? $resource->getToken() : null,
         );
@@ -427,7 +459,7 @@ final class CloudinaryProvider extends AbstractProvider
         }
 
         $thumbnailTag = $this->gateway->getImageTag(
-            CloudinaryRemoteId::fromRemoteId($resource->getRemoteId(), $this->folderMode),
+            $this->getCloudinaryRemoteId($resource),
             $options,
             $resource instanceof AuthenticatedRemoteResource ? $resource->getToken() : null,
         );
@@ -452,7 +484,7 @@ final class CloudinaryProvider extends AbstractProvider
         ];
 
         $tag = $this->gateway->getVideoTag(
-            CloudinaryRemoteId::fromRemoteId($resource->getRemoteId(), $this->folderMode),
+            $this->getCloudinaryRemoteId($resource),
             $options,
             $resource instanceof AuthenticatedRemoteResource ? $resource->getToken() : null,
         );
@@ -484,5 +516,46 @@ final class CloudinaryProvider extends AbstractProvider
         }
 
         return sprintf('<a href="%s"%s>%s</a>', $downloadLink, $htmlAttributesString, $filename);
+    }
+
+    /**
+     * Checks that the stored public ID still belongs to the resource before writing by it. If the resource was
+     * renamed meanwhile (a webhook notification was missed), the provider data and the URL of the resource are
+     * updated. In fixed folder mode the public ID holds the folder and the name, so they're updated too.
+     *
+     * @throws RemoteResourceNotFoundException
+     */
+    private function resolveForWrite(RemoteResource $resource): CloudinaryRemoteId
+    {
+        $cloudinaryRemoteId = $this->gateway->resolve($this->getCloudinaryRemoteId($resource));
+
+        if ($cloudinaryRemoteId->getProviderData() !== $resource->getProviderData()) {
+            $resource
+                ->setProviderData($cloudinaryRemoteId->getProviderData())
+                ->setUrl($this->gateway->getDownloadLink($cloudinaryRemoteId));
+
+            if ($this->folderMode === self::FOLDER_MODE_FIXED) {
+                $resource
+                    ->setFolder($cloudinaryRemoteId->getFolder())
+                    ->setName(pathinfo($cloudinaryRemoteId->getResourceId(), PATHINFO_FILENAME));
+            }
+        }
+
+        return $cloudinaryRemoteId;
+    }
+
+    /**
+     * @throws RemoteResourceNotFoundException
+     */
+    private function loadFromRemoteByRemoteId(CloudinaryRemoteId $cloudinaryRemoteId): RemoteResource
+    {
+        return $cloudinaryRemoteId->getAssetId() !== null
+            ? $this->gateway->getByAssetId($cloudinaryRemoteId->getAssetId())
+            : $this->gateway->get($cloudinaryRemoteId);
+    }
+
+    private function getCloudinaryRemoteId(RemoteResource $resource): CloudinaryRemoteId
+    {
+        return CloudinaryRemoteId::fromResource($resource, $this->folderMode);
     }
 }

@@ -15,7 +15,7 @@ Upgrade from 3.1 to 4.0
 
 ### Database
 
-* Version 4.0 ships the `Version040000` and `Version040100` migrations. Back up the `ngrm_remote_resource` and `ngrm_remote_resource_location` tables first, then run them with:
+* Version 4.0 ships the `Version040000`, `Version040100` and `Version040200` migrations. Back up the `ngrm_remote_resource` and `ngrm_remote_resource_location` tables first, then run them with:
 
     ```
     php bin/console doctrine:migrations:migrate --configuration=vendor/netgen/remote-media-bundle/migrations/doctrine.yaml
@@ -37,6 +37,63 @@ Upgrade from 3.1 to 4.0
 * The `down()` method converts the values back and restores the old column types.
 * Clear the cache pool of the bundle after the upgrade (`netgen_remote_media.cache.pool`, `cache.app` by default), for example with `php bin/console cache:pool:clear cache.app`. It contains remote resources serialized with the old folder property.
 * If the Doctrine metadata cache is stored outside of the Symfony cache directory (for example in Redis), clear it after the upgrade with `php bin/console doctrine:cache:clear-metadata`.
+
+### Cloudinary asset IDs as remote IDs
+
+In 3.x the remote ID of a Cloudinary resource was `<type>|<resource_type>|<public_id>`, eg. `upload|image|media/dog.jpg`. It changed whenever the resource was renamed or moved, so a renamed resource was lost locally. In 4.0 the remote ID is the Cloudinary asset ID (eg. `ede59e6d3befdc65a8adc2f381c0f96f`), which never changes. The public ID, `type` and `resource_type` are stored in the new `provider_data` JSON column and are used only to build the delivery URLs and to rename the resource.
+
+#### Database
+
+* `Version040200` adds the `legacy_remote_id` (unique) and `provider_data` (`JSON`) columns to `ngrm_remote_resource`. It copies every remote ID to `legacy_remote_id` and splits it into `provider_data`. The remote IDs themselves are not changed: they are switched to asset IDs by the backfill command below.
+* It also removes `signature` and `overwritten` from the stored `metadata`, they were values of one upload response only.
+* It runs on MySQL and MariaDB only and, like `Version040100`, not in a transaction. Before it changes anything it checks that every remote ID has the `<type>|<resource_type>|<public_id>` form. If not, it lists up to 20 of them and stops.
+* It can be run again after it failed halfway: it adds only the missing columns and index, and fills only the rows without `provider_data`.
+* The `down()` method rebuilds the remote IDs from `provider_data`, also of resources which have an asset ID by then, and drops both columns. If two resources would get the same remote ID (eg. a `duplicate` of the backfill report), it lists them and changes nothing. Merge or delete them and run it again.
+
+#### Backfill the asset IDs
+
+Run the backfill command after the migration:
+
+```
+php bin/console netgen:remote_media:cloudinary:backfill_asset_ids
+php bin/console netgen:remote_media:cloudinary:backfill_asset_ids --force
+```
+
+* It lists all assets of the cloud with the Search API, 500 per request, and matches them to the stored resources by `type`, `resource_type` and public ID. **The Search API counts against the Admin API rate limit**: a cloud with 100,000 assets needs about 200 requests. When fewer than `--min-remaining` (default 20) requests remain, it waits for the limit to reset. If another client used up the limit meanwhile, it waits and repeats the request up to 3 times.
+* Without `--force` it changes nothing and only writes the report. With `--force` it writes the asset IDs of the matched resources. The legacy remote ID stays in `legacy_remote_id`. The `provider_data` of every switched resource is rebuilt from its remote ID.
+* The report (`--report=<file>`, by default `ngrm_asset_id_backfill_<date>.csv` in the current directory) is opened before the assets are listed and written even if writing to the database fails. In a container, point it to a persistent volume or copy it out before the container is gone. It lists every resource which still has a legacy remote ID, with one of these statuses:
+    * `matched`: the asset was found, its asset ID is (or with `--force` will be) written.
+    * `duplicate`: the asset ID is already the remote ID of another stored resource. Both rows point to the same asset. They are not merged, move the locations of one to the other and delete it by hand.
+    * `candidate`: the public ID wasn't found, but an asset with the same MD5 (`etag`) was. The resource was probably renamed or moved on the cloud. Check it and fix it by hand.
+    * `missing`: the asset is gone from the cloud.
+    * `deleted`: a `missing` resource without locations, deleted with `--delete-missing`.
+* `--delete-missing` (only together with `--force`) deletes the `missing` resources which have no locations. Missing resources which are still used are only reported. Nothing is deleted if fewer assets were listed than the Search API counted.
+* The command can be run again any time. It only handles the resources which still have a legacy remote ID.
+
+Resources which the command doesn't switch also get the asset ID later, when they are loaded from the cloud and stored again (eg. by the form or a named object) or when a webhook notification about them arrives.
+
+`netgen:remote_media:refresh` skips the resources which still have a legacy remote ID or no `provider_data` and reports how many there are, run the backfill first. It never deletes them.
+
+#### Rollout
+
+1. Back up `ngrm_remote_resource` and `ngrm_remote_resource_location`.
+2. Stop the application. 3.x can't read the columns `Version040100` converts to `JSON`, so it must not run against the migrated database.
+3. Run the migrations.
+4. Run the backfill command without `--force` and check the report.
+5. Run it with `--force`. Add `--delete-missing` if wanted.
+6. Clear the cache pool of the bundle (`netgen_remote_media.cache.pool`), it contains resources with the old remote IDs.
+7. Start the application with 4.0.
+8. Fix the `duplicate` and `candidate` resources of the report by hand.
+
+#### Code changes
+
+* `RemoteResource::getRemoteId()` returns the asset ID. Code which parses the remote ID (eg. splits it by `|`) must use `getProviderData()` (`public_id`, `type` and `resource_type`) or `CloudinaryRemoteId::fromResource()` instead.
+* Remote IDs in the legacy form still work everywhere a remote ID is taken (`loadByRemoteId()`, `loadFromRemote()`, named objects, the form payload, search queries), but trigger a deprecation. Support for them will be removed in 5.0. Replace the legacy remote IDs in the configuration of named objects and in your code with asset IDs. The asset ID of a stored resource is its remote ID.
+* `loadByRemoteId()` with a legacy remote ID finds the resource by the remote ID it had before 4.0, even if it was renamed since, or a resource which is not switched to its asset ID yet. It doesn't look up resources by their current public ID.
+* `loadFromRemote()` returns a resource which is not stored yet. With a legacy remote ID, its remote ID is the asset ID, so check with `loadByRemoteId()` if the resource is already stored before you store it, or pass it to `store()`. `store()` also finds a resource stored before 4.0 which the backfill didn't switch yet: its remote ID is still the legacy remote ID of the current public ID.
+* `RemoteResourceFactory` (Cloudinary) requires `asset_id` in the data it creates a resource from.
+* `GatewayInterface` (Cloudinary) has the new `getByAssetId()` and `resolve()` methods. `get()` still loads by the public ID. Custom gateways and decorators must implement the new methods.
+* The resources are deleted by their asset ID on Cloudinary. Before they are updated or moved, their public ID is checked with a free Upload API call. If the resource was renamed on the cloud meanwhile, it's found by the asset ID (one Admin API call) and the new public ID and URL are stored, in the fixed folder mode also the folder and name.
 
 ### Code changes
 

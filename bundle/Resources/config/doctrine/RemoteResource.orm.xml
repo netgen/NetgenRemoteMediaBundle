@@ -14,6 +14,11 @@
                 <option name="collation">utf8mb4_bin</option>
             </options>
         </field>
+        <field name="legacyRemoteId" column="legacy_remote_id" type="string" length="768" nullable="true" unique="true">
+            <options>
+                <option name="collation">utf8mb4_bin</option>
+            </options>
+        </field>
         <field name="type" column="type" type="string" length="100" nullable="false" />
         <field name="url" column="url" type="text" length="65535" nullable="false" />
         <field name="name" column="name" type="string" length="255" nullable="false" />
@@ -28,6 +33,7 @@
         <field name="tags" column="tags" type="json" nullable="true" />
         <field name="metadata" column="metadata" type="json" nullable="true" />
         <field name="context" column="context" type="json" nullable="true" />
+        <field name="providerData" column="provider_data" type="json" nullable="true" />
 
         <field name="createdAt" column="created_at" type="datetime_immutable" />
         <field name="updatedAt" column="updated_at" type="datetime_immutable" />

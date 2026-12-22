@@ -260,23 +260,23 @@ final readonly class SearchExpression
         return '(' . implode(' OR ', $tags) . ')';
     }
 
+    /**
+     * Remote IDs are asset IDs. Legacy remote IDs (`type|resource_type|public_id`) are searched by the public ID.
+     */
     private function resolveResourceIds(Query $query): ?string
     {
         if (count($query->getRemoteIds()) === 0) {
             return null;
         }
 
-        $folderMode = $this->folderMode;
-        $resourceIds = array_unique(
-            array_map(
-                static fn ($remoteId): string => CloudinaryRemoteId::fromRemoteId($remoteId, $folderMode)->getResourceId(),
-                $query->getRemoteIds(),
-            ),
-        );
+        $conditions = [];
+        foreach (array_unique($query->getRemoteIds()) as $remoteId) {
+            $conditions[] = CloudinaryRemoteId::isLegacyRemoteId($remoteId)
+                ? sprintf('public_id:"%s"', CloudinaryRemoteId::fromRemoteId($remoteId, $this->folderMode)->getResourceId())
+                : sprintf('asset_id="%s"', $remoteId);
+        }
 
-        $resourceIds = array_map(static fn ($value): string => sprintf('public_id:"%s"', $value), $resourceIds);
-
-        return '(' . implode(' OR ', $resourceIds) . ')';
+        return '(' . implode(' OR ', array_unique($conditions)) . ')';
     }
 
     private function resolveMd5s(Query $query): ?string

@@ -219,12 +219,13 @@ The widget submits the whole selection as one hidden JSON field, `collectionPayl
 
 ```json
 [
-    {"locationId": 12, "remoteId": "upload|image|media/a.jpg", "altTextOverride": "A dog"},
-    {"remoteId": "upload|image|media/b.jpg", "cropSettings": "{\"wide\":{\"x\":0,\"y\":0,\"w\":800,\"h\":400}}"}
+    {"locationId": 12, "remoteId": "ede59e6d3befdc65a8adc2f381c0f96f", "altTextOverride": "A dog"},
+    {"remoteId": "4b2a06f05e9a1e3b6f8c2f6f1b0d7c1e", "cropSettings": "{\"wide\":{\"x\":0,\"y\":0,\"w\":800,\"h\":400}}"}
 ]
 ```
 
 * An entry without `locationId` creates a new location. An entry with the `locationId` of a location from the field's current value updates that location. Any other `locationId` is ignored and a new location is created.
+* `remoteId` is the remote ID of the resource, with Cloudinary its asset ID. A remote ID in the `<type>|<resource_type>|<public_id>` form of 3.x is still accepted, but deprecated.
 * Entry fields are `locationId`, `remoteId`, `type`, `altText`, `caption`, `altTextOverride`, `captionOverride`, `watermarkText`, `tags` (a list of strings), `cropSettings` (a JSON string), `source` and `loaded` (an object). A field with the wrong type makes the form invalid.
 * `altText`, `caption` and `tags` are the values of the resource in the cloud. If they differ from the stored ones, the resource is updated in the cloud. An empty or missing `altText`, `caption`, `altTextOverride` or `captionOverride` is stored as `null`, so code which submits the field must send the current `altText`, `caption` and `tags` to keep them. Missing `tags` are read as an empty list.
 * `loaded` holds the `altText`, `caption` and `tags` the widget loaded, before the editor changed them. If it's sent, only the values which differ from it are written, the others keep the current value of the resource. That's needed when the same resource is in several fields of one form: each field submits the values, and a field the editor didn't touch would otherwise undo a change made in another one. The widget always sends it.

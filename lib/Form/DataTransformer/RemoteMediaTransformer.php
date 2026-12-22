@@ -114,10 +114,20 @@ final class RemoteMediaTransformer implements DataTransformerInterface
         }
 
         try {
-            return $this->loadedFromRemote[$remoteId] = $this->provider->loadFromRemote($remoteId);
+            $remoteResource = $this->provider->loadFromRemote($remoteId);
         } catch (RemoteResourceNotFoundException) {
             return null;
         }
+
+        // A legacy remote ID resolves to a resource which can be stored already under its asset ID.
+        if ($remoteResource->getRemoteId() !== $remoteId) {
+            try {
+                $remoteResource = $this->provider->loadByRemoteId($remoteResource->getRemoteId());
+            } catch (RemoteResourceNotFoundException) {
+            }
+        }
+
+        return $this->loadedFromRemote[$remoteId] = $remoteResource;
     }
 
     /**

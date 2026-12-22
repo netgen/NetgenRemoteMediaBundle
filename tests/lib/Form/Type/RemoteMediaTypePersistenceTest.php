@@ -87,8 +87,8 @@ final class RemoteMediaTypePersistenceTest extends TestCase
 
     public function testReorderRemovalAndAdditionSurviveFlushAndReload(): void
     {
-        $galleryId = $this->storeGallery('upload|image|a.jpg', 'upload|image|b.jpg', 'upload|image|c.jpg');
-        $this->storeResource('upload|image|d.jpg');
+        $galleryId = $this->storeGallery('asset-a', 'asset-b', 'asset-c');
+        $this->storeResource('asset-d');
 
         $gallery = $this->loadGallery($galleryId);
         [$a, $b, $c] = $this->locationIds($gallery);
@@ -108,9 +108,9 @@ final class RemoteMediaTypePersistenceTest extends TestCase
         $form->submit([
             'images' => [
                 'collectionPayload' => json_encode([
-                    ['locationId' => $c, 'remoteId' => 'upload|image|c.jpg', 'watermarkText' => 'Now first'],
-                    ['remoteId' => 'upload|image|d.jpg', 'altTextOverride' => 'Added in between'],
-                    ['locationId' => $a, 'remoteId' => 'upload|image|a.jpg'],
+                    ['locationId' => $c, 'remoteId' => 'asset-c', 'watermarkText' => 'Now first'],
+                    ['remoteId' => 'asset-d', 'altTextOverride' => 'Added in between'],
+                    ['locationId' => $a, 'remoteId' => 'asset-a'],
                 ]),
             ],
         ]);
@@ -122,7 +122,7 @@ final class RemoteMediaTypePersistenceTest extends TestCase
 
         $reloaded = $this->loadGallery($galleryId);
 
-        self::assertSame(['upload|image|c.jpg', 'upload|image|d.jpg', 'upload|image|a.jpg'], $this->remoteIds($reloaded));
+        self::assertSame(['asset-c', 'asset-d', 'asset-a'], $this->remoteIds($reloaded));
         self::assertSame([0, 1, 2], $this->positions($reloaded));
 
         $reloadedIds = $this->locationIds($reloaded);
@@ -137,7 +137,7 @@ final class RemoteMediaTypePersistenceTest extends TestCase
         // The location of the removed image is gone, its resource stays.
         self::assertNull($this->entityManager->find(RemoteResourceLocation::class, $b));
         self::assertNotNull(
-            $this->entityManager->getRepository(RemoteResource::class)->findOneBy(['remoteId' => 'upload|image|b.jpg']),
+            $this->entityManager->getRepository(RemoteResource::class)->findOneBy(['remoteId' => 'asset-b']),
         );
 
         // A second edit which only swaps the first two images.
@@ -145,9 +145,9 @@ final class RemoteMediaTypePersistenceTest extends TestCase
         $form->submit([
             'images' => [
                 'collectionPayload' => json_encode([
-                    ['locationId' => $reloadedIds[1], 'remoteId' => 'upload|image|d.jpg'],
-                    ['locationId' => $reloadedIds[0], 'remoteId' => 'upload|image|c.jpg'],
-                    ['locationId' => $reloadedIds[2], 'remoteId' => 'upload|image|a.jpg'],
+                    ['locationId' => $reloadedIds[1], 'remoteId' => 'asset-d'],
+                    ['locationId' => $reloadedIds[0], 'remoteId' => 'asset-c'],
+                    ['locationId' => $reloadedIds[2], 'remoteId' => 'asset-a'],
                 ]),
             ],
         ]);
@@ -158,13 +158,13 @@ final class RemoteMediaTypePersistenceTest extends TestCase
 
         $reloaded = $this->loadGallery($galleryId);
 
-        self::assertSame(['upload|image|d.jpg', 'upload|image|c.jpg', 'upload|image|a.jpg'], $this->remoteIds($reloaded));
+        self::assertSame(['asset-d', 'asset-c', 'asset-a'], $this->remoteIds($reloaded));
         self::assertSame([$reloadedIds[1], $reloadedIds[0], $reloadedIds[2]], $this->locationIds($reloaded));
     }
 
     public function testSubmitWithoutPayloadKeepsStoredGallery(): void
     {
-        $galleryId = $this->storeGallery('upload|image|a.jpg', 'upload|image|b.jpg');
+        $galleryId = $this->storeGallery('asset-a', 'asset-b');
 
         $gallery = $this->loadGallery($galleryId);
         $locationIds = $this->locationIds($gallery);
@@ -178,13 +178,13 @@ final class RemoteMediaTypePersistenceTest extends TestCase
 
         $reloaded = $this->loadGallery($galleryId);
 
-        self::assertSame(['upload|image|a.jpg', 'upload|image|b.jpg'], $this->remoteIds($reloaded));
+        self::assertSame(['asset-a', 'asset-b'], $this->remoteIds($reloaded));
         self::assertSame($locationIds, $this->locationIds($reloaded));
     }
 
     public function testSubmitEmptyListEmptiesStoredGallery(): void
     {
-        $galleryId = $this->storeGallery('upload|image|a.jpg', 'upload|image|b.jpg');
+        $galleryId = $this->storeGallery('asset-a', 'asset-b');
 
         $form = $this->createForm($this->loadGallery($galleryId));
         $form->submit(['images' => ['collectionPayload' => '[]']]);
@@ -199,13 +199,13 @@ final class RemoteMediaTypePersistenceTest extends TestCase
 
     public function testLimitOneFieldReplacesItsOnlyLocation(): void
     {
-        $galleryId = $this->storeGallery('upload|image|a.jpg');
-        $this->storeResource('upload|image|b.jpg');
+        $galleryId = $this->storeGallery('asset-a');
+        $this->storeResource('asset-b');
 
         $form = $this->createForm($this->loadGallery($galleryId), ['upload_limit' => 1]);
         $form->submit([
             'images' => [
-                'collectionPayload' => json_encode([['remoteId' => 'upload|image|b.jpg']]),
+                'collectionPayload' => json_encode([['remoteId' => 'asset-b']]),
             ],
         ]);
 
@@ -215,14 +215,14 @@ final class RemoteMediaTypePersistenceTest extends TestCase
 
         $reloaded = $this->loadGallery($galleryId);
 
-        self::assertSame(['upload|image|b.jpg'], $this->remoteIds($reloaded));
+        self::assertSame(['asset-b'], $this->remoteIds($reloaded));
         self::assertSame([0], $this->positions($reloaded));
         self::assertCount(1, $this->entityManager->getRepository(RemoteResourceLocation::class)->findAll());
     }
 
     public function testRejectedSubmissionLeavesStoredGalleryUntouched(): void
     {
-        $galleryId = $this->storeGallery('upload|image|a.jpg', 'upload|image|b.jpg');
+        $galleryId = $this->storeGallery('asset-a', 'asset-b');
 
         $gallery = $this->loadGallery($galleryId);
         [$a, $b] = $this->locationIds($gallery);
@@ -231,8 +231,8 @@ final class RemoteMediaTypePersistenceTest extends TestCase
         $form->submit([
             'images' => [
                 'collectionPayload' => json_encode([
-                    ['locationId' => $b, 'remoteId' => 'upload|image|b.jpg', 'watermarkText' => 'Rejected'],
-                    ['locationId' => $a, 'remoteId' => 'upload|image|a.jpg'],
+                    ['locationId' => $b, 'remoteId' => 'asset-b', 'watermarkText' => 'Rejected'],
+                    ['locationId' => $a, 'remoteId' => 'asset-a'],
                 ]),
             ],
         ]);
@@ -241,7 +241,7 @@ final class RemoteMediaTypePersistenceTest extends TestCase
 
         // The rejected order is what gets rendered again.
         self::assertSame(
-            ['upload|image|b.jpg', 'upload|image|a.jpg'],
+            ['asset-b', 'asset-a'],
             array_map(
                 static fn (RemoteResourceLocation $location): string => $location->getRemoteResource()->getRemoteId(),
                 $form->createView()->children['images']->vars['remote_media_locations'],
@@ -253,7 +253,7 @@ final class RemoteMediaTypePersistenceTest extends TestCase
 
         $reloaded = $this->loadGallery($galleryId);
 
-        self::assertSame(['upload|image|a.jpg', 'upload|image|b.jpg'], $this->remoteIds($reloaded));
+        self::assertSame(['asset-a', 'asset-b'], $this->remoteIds($reloaded));
         self::assertNull($reloaded->getImages()[1]->getWatermarkText());
     }
 
@@ -286,12 +286,14 @@ final class RemoteMediaTypePersistenceTest extends TestCase
             $configuration,
         );
 
-        // The collation of the remote ID column exists only on MySQL. The field mapping is an array on ORM 2.
+        // The collation of the remote ID columns exists only on MySQL. The field mapping is an array on ORM 2.
         $metadata = $entityManager->getClassMetadata(RemoteResource::class);
-        if (is_array($metadata->fieldMappings['remoteId'])) {
-            unset($metadata->fieldMappings['remoteId']['options']['collation']);
-        } else {
-            unset($metadata->fieldMappings['remoteId']->options['collation']);
+        foreach (['remoteId', 'legacyRemoteId'] as $field) {
+            if (is_array($metadata->fieldMappings[$field])) {
+                unset($metadata->fieldMappings[$field]['options']['collation']);
+            } else {
+                unset($metadata->fieldMappings[$field]->options['collation']);
+            }
         }
 
         (new SchemaTool($entityManager))->createSchema($entityManager->getMetadataFactory()->getAllMetadata());

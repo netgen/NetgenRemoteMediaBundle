@@ -8,7 +8,6 @@ use Cloudinary\Api\Admin\AdminApi;
 use Cloudinary\Api\Exception\BadRequest as CloudinaryBadRequest;
 use Cloudinary\Api\Exception\NotFound as CloudinaryNotFound;
 use Cloudinary\Api\Search\SearchApi;
-use Cloudinary\Api\Upload\UploadApi;
 use Cloudinary\Asset\Image;
 use Cloudinary\Asset\Media;
 use Cloudinary\Configuration\Configuration;
@@ -176,6 +175,58 @@ final class CloudinaryApiGateway implements GatewayInterface
     }
 
     #[\Override]
+    public function getByAssetId(string $assetId): RemoteResource
+    {
+        try {
+            $response = $this->adminApi->assetByAssetId(
+                $assetId,
+                [
+                    'media_metadata' => true,
+                    'image_metadata' => true,
+                    'exif' => true,
+                ],
+            );
+
+            return $this->remoteResourceFactory->create((array) $response);
+        } catch (CloudinaryNotFound) {
+            throw new RemoteResourceNotFoundException($assetId);
+        }
+    }
+
+    #[\Override]
+    public function resolve(CloudinaryRemoteId $remoteId): CloudinaryRemoteId
+    {
+        $assetId = $remoteId->getAssetId();
+
+        if ($assetId === null) {
+            return $remoteId;
+        }
+
+        try {
+            $response = $this->uploadApi->explicit(
+                $remoteId->getResourceId(),
+                [
+                    'type' => $remoteId->getType(),
+                    'resource_type' => $remoteId->getResourceType(),
+                ],
+            );
+
+            if (($response['asset_id'] ?? null) === $assetId) {
+                return $remoteId;
+            }
+        } catch (CloudinaryNotFound) {
+        }
+
+        try {
+            $response = $this->adminApi->assetByAssetId($assetId);
+        } catch (CloudinaryNotFound) {
+            throw new RemoteResourceNotFoundException($assetId);
+        }
+
+        return CloudinaryRemoteId::fromCloudinaryData((array) $response, $remoteId->getFolderMode());
+    }
+
+    #[\Override]
     public function upload(string $fileUri, array $options): RemoteResource
     {
         $response = $this->uploadApi->upload($fileUri, $options);
@@ -241,6 +292,12 @@ final class CloudinaryApiGateway implements GatewayInterface
     #[\Override]
     public function delete(CloudinaryRemoteId $remoteId): void
     {
+        if ($remoteId->getAssetId() !== null) {
+            $this->uploadApi->destroyByAssetId($remoteId->getAssetId(), ['invalidate' => true]);
+
+            return;
+        }
+
         $options = [
             'invalidate' => true,
             'type' => $remoteId->getType(),

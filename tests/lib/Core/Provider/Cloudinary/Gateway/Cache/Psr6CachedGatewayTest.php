@@ -494,6 +494,120 @@ final class Psr6CachedGatewayTest extends AbstractTestCase
         $this->nonTaggableCachedGateway->get($remoteId);
     }
 
+    public function testGetByAssetIdNonCached(): void
+    {
+        $remoteResource = new RemoteResource(remoteId: 'a1b2', type: RemoteResource::TYPE_IMAGE, url: 'https://example.com/a.jpg', md5: 'md5');
+
+        $this->apiGatewayMock
+            ->expects(self::once())
+            ->method('getByAssetId')
+            ->with('a1b2')
+            ->willReturn($remoteResource);
+
+        self::assertRemoteResourceSame($remoteResource, $this->taggableCachedGateway->getByAssetId('a1b2'));
+        self::assertRemoteResourceSame($remoteResource, $this->taggableCachedGateway->getByAssetId('a1b2'));
+
+        $cacheItem = $this->taggableCache->getItem('ngremotemedia-cloudinary-asset-a1b2');
+
+        self::assertTrue($cacheItem->isHit());
+        self::assertSame(['ngremotemedia-cloudinary', 'ngremotemedia-cloudinary-asset-a1b2'], array_values($cacheItem->getMetadata()['tags']));
+    }
+
+    public function testGetByPublicIdIsTaggedWithTheAssetId(): void
+    {
+        $remoteId = CloudinaryRemoteId::fromRemoteId('upload|image|folder/test_image.jpg');
+        $remoteResource = new RemoteResource(remoteId: 'a1b2', type: RemoteResource::TYPE_IMAGE, url: 'https://example.com/a.jpg', md5: 'md5');
+
+        $this->apiGatewayMock
+            ->method('get')
+            ->willReturn($remoteResource);
+
+        $this->taggableCachedGateway->get($remoteId);
+
+        $cacheItem = $this->taggableCache->getItem('ngremotemedia-cloudinary-resource-upload-image-folder_test_image.jpg');
+
+        self::assertSame(
+            ['ngremotemedia-cloudinary', 'ngremotemedia-cloudinary-resource-upload-image-folder_test_image.jpg', 'ngremotemedia-cloudinary-asset-a1b2'],
+            array_values($cacheItem->getMetadata()['tags']),
+        );
+    }
+
+    public function testInvalidateResourceCacheByAssetIdInvalidatesBothCacheItems(): void
+    {
+        $remoteResource = new RemoteResource(remoteId: 'a1b2', type: RemoteResource::TYPE_IMAGE, url: 'https://example.com/a.jpg', md5: 'md5');
+
+        $this->apiGatewayMock
+            ->expects(self::exactly(3))
+            ->method('getByAssetId')
+            ->willReturn($remoteResource);
+
+        $this->apiGatewayMock
+            ->expects(self::exactly(2))
+            ->method('get')
+            ->willReturn($remoteResource);
+
+        $byPublicId = CloudinaryRemoteId::fromRemoteId('upload|image|old/test');
+
+        $this->taggableCachedGateway->getByAssetId('a1b2');
+        $this->taggableCachedGateway->get($byPublicId);
+
+        // A rename notification knows the asset ID and the new public ID only.
+        $this->taggableCachedGateway->invalidateResourceCache(
+            new CloudinaryRemoteId('upload', 'image', 'new/test', CloudinaryProvider::FOLDER_MODE_FIXED, 'a1b2'),
+        );
+
+        $this->taggableCachedGateway->getByAssetId('a1b2');
+        $this->taggableCachedGateway->get($byPublicId);
+
+        // Without the asset ID only the item of the public ID is invalidated.
+        $this->taggableCachedGateway->invalidateResourceCache($byPublicId);
+        $this->taggableCachedGateway->getByAssetId('a1b2');
+
+        $this->taggableCachedGateway->invalidateResourceCache(
+            new CloudinaryRemoteId('upload', 'image', 'x', CloudinaryProvider::FOLDER_MODE_FIXED, 'a1b2'),
+        );
+        $this->taggableCachedGateway->getByAssetId('a1b2');
+        $this->taggableCachedGateway->getByAssetId('a1b2');
+    }
+
+    public function testResolveIsNotCached(): void
+    {
+        $remoteId = new CloudinaryRemoteId('upload', 'image', 'test', CloudinaryProvider::FOLDER_MODE_FIXED, 'a1b2');
+
+        $this->apiGatewayMock
+            ->expects(self::exactly(2))
+            ->method('resolve')
+            ->with($remoteId)
+            ->willReturn($remoteId);
+
+        $this->taggableCachedGateway->resolve($remoteId);
+        $this->taggableCachedGateway->resolve($remoteId);
+    }
+
+    public function testUploadInvalidatesTheResourceOfTheAssetId(): void
+    {
+        $resource = new RemoteResource(
+            remoteId: 'a1b2',
+            type: 'image',
+            url: 'https://example.com/a.jpg',
+            md5: 'md5',
+            providerData: ['public_id' => 'test_image', 'type' => 'upload', 'resource_type' => 'image'],
+        );
+
+        $this->apiGatewayMock
+            ->expects(self::exactly(2))
+            ->method('getByAssetId')
+            ->willReturn($resource);
+
+        $this->apiGatewayMock
+            ->method('upload')
+            ->willReturn($resource);
+
+        $this->taggableCachedGateway->getByAssetId('a1b2');
+        $this->taggableCachedGateway->upload('test_image.jpg', []);
+        $this->taggableCachedGateway->getByAssetId('a1b2');
+    }
+
     public function testUpload(): void
     {
         $fileUri = 'test_image.jpg';
@@ -993,9 +1107,13 @@ final class Psr6CachedGatewayTest extends AbstractTestCase
 
     public function testInvalidateResourceCacheNonTaggable(): void
     {
-        $remoteId = CloudinaryRemoteId::fromRemoteId('upload|image|folder/test_image.jpg');
+        $remoteId = new CloudinaryRemoteId('upload', 'image', 'folder/test_image.jpg', assetId: 'abc123');
 
         $this->prepareCacheForInvalidationTest($this->nonTaggableCache);
+
+        $assetItem = $this->nonTaggableCache->getItem('ngremotemedia-cloudinary-asset-abc123');
+        $assetItem->set('test');
+        $this->nonTaggableCache->save($assetItem);
 
         $this->nonTaggableCachedGateway->invalidateResourceCache($remoteId);
 
@@ -1004,7 +1122,8 @@ final class Psr6CachedGatewayTest extends AbstractTestCase
         self::assertTrue($this->nonTaggableCache->getItem('ngremotemedia-cloudinary-folder_count-media')->isHit());
         self::assertTrue($this->nonTaggableCache->getItem('ngremotemedia-cloudinary-folder_list')->isHit());
         self::assertTrue($this->nonTaggableCache->getItem('ngremotemedia-cloudinary-folder_list-test')->isHit());
-        self::assertTrue($this->nonTaggableCache->getItem('ngremotemedia-cloudinary-resource-upload-image-folder_test_image.jpg')->isHit());
+        self::assertFalse($this->nonTaggableCache->getItem('ngremotemedia-cloudinary-resource-upload-image-folder_test_image.jpg')->isHit());
+        self::assertFalse($this->nonTaggableCache->getItem('ngremotemedia-cloudinary-asset-abc123')->isHit());
         self::assertTrue($this->nonTaggableCache->getItem('ngremotemedia-cloudinary-search-test|25||image,video|test_folder||tag1|||created_at=desc')->isHit());
         self::assertTrue($this->nonTaggableCache->getItem('ngremotemedia-cloudinary-search_count-test|25||image,video|test_folder||tag1|||created_at=desc')->isHit());
         self::assertTrue($this->nonTaggableCache->getItem('ngremotemedia-cloudinary-tag_list')->isHit());

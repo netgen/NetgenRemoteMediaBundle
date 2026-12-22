@@ -16,6 +16,7 @@ use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 
+use function array_filter;
 use function array_key_exists;
 use function array_map;
 use function count;
@@ -33,6 +34,8 @@ final class RefreshStoredResourcesCommand extends Command
 
     /** @var RemoteResource[] */
     private array $resourcesToDelete;
+
+    private int $notMigratedCount = 0;
 
     public function __construct(
         EntityManagerInterface $entityManager,
@@ -62,6 +65,7 @@ final class RefreshStoredResourcesCommand extends Command
         $this->progressBar->start();
 
         $this->resourcesToDelete = [];
+        $this->notMigratedCount = 0;
 
         do {
             $resources = $this->getBatch($this->batchSize, $offset);
@@ -74,6 +78,10 @@ final class RefreshStoredResourcesCommand extends Command
         } while (count($resources) > 0);
 
         $this->progressBar->finish();
+
+        if ($this->notMigratedCount > 0) {
+            $output->writeln(PHP_EOL . $this->notMigratedCount . ' resources still have the remote ID of 3.x and were skipped. Run netgen:remote_media:cloudinary:backfill_asset_ids first.');
+        }
 
         if (count($this->resourcesToDelete) > 0 && $delete === false) {
             $output->writeln(PHP_EOL . 'There are ' . count($this->resourcesToDelete) . ' resources no longer existing on remote. Use --delete to delete them.');
@@ -111,6 +119,12 @@ final class RefreshStoredResourcesCommand extends Command
      */
     private function refreshResources(array $resources): void
     {
+        $resources = array_filter($resources, $this->isMigrated(...));
+
+        if (count($resources) === 0) {
+            return;
+        }
+
         $remoteIds = array_map(
             static fn (RemoteResource $resource): string => $resource->getRemoteId(),
             $resources,
@@ -132,6 +146,25 @@ final class RefreshStoredResourcesCommand extends Command
             $this->provider->store($resource->refresh($remoteResource));
             $this->progressBar->advance();
         }
+    }
+
+    /**
+     * A resource stored before 4.0 keeps the remote ID of 3.x until the backfill switches it to the asset ID.
+     * It can't be matched by the remote ID, so it's skipped and never deleted. A resource stored by 3.x after
+     * the migration (eg. during a rolling deploy) has neither the legacy remote ID nor the provider data.
+     */
+    private function isMigrated(RemoteResource $resource): bool
+    {
+        $notSwitched = $resource->getLegacyRemoteId() !== null && $resource->getRemoteId() === $resource->getLegacyRemoteId();
+
+        if (!$notSwitched && $resource->getProviderData() !== []) {
+            return true;
+        }
+
+        ++$this->notMigratedCount;
+        $this->progressBar->advance();
+
+        return false;
     }
 
     /**

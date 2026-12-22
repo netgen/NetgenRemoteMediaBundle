@@ -41,9 +41,27 @@ interface GatewayInterface
     public function createFolder(string $path): void;
 
     /**
+     * Loads the resource by its public ID. Use getByAssetId() when the asset ID is known.
+     *
      * @throws RemoteResourceNotFoundException
      */
     public function get(CloudinaryRemoteId $remoteId): RemoteResource;
+
+    /**
+     * @throws RemoteResourceNotFoundException
+     */
+    public function getByAssetId(string $assetId): RemoteResource;
+
+    /**
+     * Checks that the public ID still belongs to the asset ID, before something is written by the public ID.
+     * Returns the remote ID with the current public ID, which differs if the resource was renamed meanwhile.
+     *
+     * The check is a free Upload API call, the Admin API is called only if the public ID changed.
+     * A remote ID without the asset ID is returned as it is.
+     *
+     * @throws RemoteResourceNotFoundException
+     */
+    public function resolve(CloudinaryRemoteId $remoteId): CloudinaryRemoteId;
 
     /**
      * @throws RemoteResourceExistsException
@@ -66,6 +84,9 @@ interface GatewayInterface
      */
     public function removeAllTagsFromResource(CloudinaryRemoteId $remoteId): void;
 
+    /**
+     * Deletes by the asset ID if it's known, by the public ID otherwise.
+     */
     public function delete(CloudinaryRemoteId $remoteId): void;
 
     public function getAuthenticatedUrl(CloudinaryRemoteId $remoteId, AuthToken $token): string;

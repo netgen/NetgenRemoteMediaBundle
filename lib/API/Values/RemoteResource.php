@@ -49,10 +49,24 @@ class RemoteResource
     private ?string $folder = null;
 
     /**
+     * The remote ID the resource had before the provider switched to an immutable remote ID.
+     * It's set once and never updated, so old references keep working after the resource is renamed.
+     */
+    private ?string $legacyRemoteId = null;
+
+    /**
+     * Nullable because the column is nullable, rows stored before 4.0 may have no provider data.
+     *
+     * @var array<string,mixed>|null
+     */
+    private ?array $providerData = [];
+
+    /**
      * @param string[] $tags
      * @param array<string,mixed> $metadata
      * @param array<string,mixed> $context
      * @param Collection|RemoteResourceLocation[] $locations
+     * @param array<string,mixed> $providerData Data the provider needs to address the resource on the remote, opaque to the core
      */
     public function __construct(
         private string $remoteId,
@@ -72,8 +86,10 @@ class RemoteResource
         private array $metadata = [],
         private array $context = [],
         private array|Collection $locations = [],
+        array $providerData = [],
     ) {
         $this->setFolder($folder);
+        $this->providerData = $providerData;
     }
 
     public function getId(): ?int
@@ -89,6 +105,25 @@ class RemoteResource
     public function setRemoteId(string $remoteId): self
     {
         $this->remoteId = $remoteId;
+
+        return $this;
+    }
+
+    /**
+     * @deprecated since 4.0, the remote ID is immutable now. Old remote IDs are still resolved by
+     *             ProviderInterface::loadByRemoteId() and ProviderInterface::loadFromRemote(), this will be removed in 5.0.
+     */
+    public function getLegacyRemoteId(): ?string
+    {
+        return $this->legacyRemoteId;
+    }
+
+    /**
+     * @internal
+     */
+    public function setLegacyRemoteId(?string $legacyRemoteId): self
+    {
+        $this->legacyRemoteId = $legacyRemoteId;
 
         return $this;
     }
@@ -355,6 +390,29 @@ class RemoteResource
     }
 
     /**
+     * @return array<string,mixed>
+     */
+    public function getProviderData(): array
+    {
+        return $this->providerData ?? [];
+    }
+
+    /**
+     * @param array<string,mixed> $providerData
+     */
+    public function setProviderData(array $providerData): self
+    {
+        $this->providerData = $providerData;
+
+        return $this;
+    }
+
+    public function getProviderDataProperty(string $name): mixed
+    {
+        return $this->getProviderData()[$name] ?? null;
+    }
+
+    /**
      * @return Collection|RemoteResourceLocation[]
      */
     public function getLocations(): array|Collection
@@ -379,7 +437,12 @@ class RemoteResource
             ->setTags($remoteResource->getTags())
             ->setMd5($remoteResource->getMd5())
             ->setMetadata($remoteResource->getMetadata())
-            ->setContext($remoteResource->getContext());
+            ->setContext($remoteResource->getContext())
+            ->setProviderData($remoteResource->getProviderData());
+
+        if ($this->legacyRemoteId === null && $remoteResource->legacyRemoteId !== null) {
+            $this->legacyRemoteId = $remoteResource->legacyRemoteId;
+        }
 
         return $this;
     }

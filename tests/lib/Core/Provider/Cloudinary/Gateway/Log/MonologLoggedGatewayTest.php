@@ -10,6 +10,7 @@ use Netgen\RemoteMedia\API\Search\Result;
 use Netgen\RemoteMedia\API\Values\AuthToken;
 use Netgen\RemoteMedia\API\Values\RemoteResource;
 use Netgen\RemoteMedia\API\Values\StatusData;
+use Netgen\RemoteMedia\Core\Provider\Cloudinary\CloudinaryProvider;
 use Netgen\RemoteMedia\Core\Provider\Cloudinary\CloudinaryRemoteId;
 use Netgen\RemoteMedia\Core\Provider\Cloudinary\Gateway\Log\MonologLoggedGateway;
 use Netgen\RemoteMedia\Core\Provider\Cloudinary\GatewayInterface;
@@ -192,6 +193,59 @@ final class MonologLoggedGatewayTest extends AbstractTestCase
             ->with("[API][LIMITED] createFolder(\"{$path}\") -> Cloudinary\\Api::create_folder(\"{$path}\")");
 
         $this->gateway->createFolder($path);
+    }
+
+    public function testGetByAssetId(): void
+    {
+        $remoteResource = new RemoteResource(remoteId: 'a1b2', type: RemoteResource::TYPE_IMAGE, url: 'https://example.com/a.jpg', md5: 'md5');
+
+        $this->apiGatewayMock
+            ->expects(self::once())
+            ->method('getByAssetId')
+            ->with('a1b2')
+            ->willReturn($remoteResource);
+
+        $this->loggerMock
+            ->expects(self::once())
+            ->method('info')
+            ->with('[API][LIMITED] getByAssetId("a1b2") -> Cloudinary\Api::resource_by_asset_id("a1b2")');
+
+        self::assertSame($remoteResource, $this->gateway->getByAssetId('a1b2'));
+    }
+
+    public function testResolve(): void
+    {
+        $remoteId = new CloudinaryRemoteId('upload', 'image', 'test', CloudinaryProvider::FOLDER_MODE_FIXED, 'a1b2');
+
+        $this->apiGatewayMock
+            ->expects(self::once())
+            ->method('resolve')
+            ->with($remoteId)
+            ->willReturn($remoteId);
+
+        $this->loggerMock
+            ->expects(self::once())
+            ->method('info')
+            ->with(self::stringStartsWith('[API][FREE] resolve("a1b2") -> Cloudinary\Uploader::explicit("upload|image|test")'));
+
+        self::assertSame($remoteId, $this->gateway->resolve($remoteId));
+    }
+
+    public function testDeleteByAssetId(): void
+    {
+        $remoteId = new CloudinaryRemoteId('upload', 'image', 'test', CloudinaryProvider::FOLDER_MODE_FIXED, 'a1b2');
+
+        $this->apiGatewayMock
+            ->expects(self::once())
+            ->method('delete')
+            ->with($remoteId);
+
+        $this->loggerMock
+            ->expects(self::once())
+            ->method('info')
+            ->with('[API][FREE] delete("a1b2") -> Cloudinary\Uploader::destroy_by_asset_id("a1b2")');
+
+        $this->gateway->delete($remoteId);
     }
 
     public function testGet(): void
